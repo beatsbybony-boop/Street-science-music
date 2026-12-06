@@ -16,7 +16,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cat StreetScience-v1.1-music.zip.part* > StreetScience-v1.1-music.zip
-          unzip -tq StreetScience-v1.1-music.zip
-          gh release delete v1.1-play --yes --cleanup-tag || true
-          gh release create v1.1-play StreetScience-v1.1-music.zip --title "Street Science v1.1 (play build)" --notes "Unzip and open StreetScience.cue in a PS1 emulator."
+          cat StreetScience-v1.2-music.zip.part* > StreetScience-v1.2-music.zip
+          unzip -tq StreetScience-v1.2-music.zip
+          gh release delete v1.2-play --yes --cleanup-tag || true
+          gh release create v1.2-play StreetScience-v1.2-music.zip --title "Street Science v1.2 (play build)" --notes "Unzip and open StreetScience.cue in a PS1 emulator."
