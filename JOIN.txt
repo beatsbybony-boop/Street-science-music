@@ -1,4 +1,4 @@
-Download all StreetScience-v0.4-music.zip.partNN files, then join them:
-Windows (cmd):  copy /b StreetScience-v0.4-music.zip.part* StreetScience-v0.4-music.zip
-Mac/Linux:      cat StreetScience-v0.4-music.zip.part* > StreetScience-v0.4-music.zip
+Download all StreetScience-v1.0-music.zip.partNN files, then join them:
+Windows (cmd):  copy /b StreetScience-v1.0-music.zip.part* StreetScience-v1.0-music.zip
+Mac/Linux:      cat StreetScience-v1.0-music.zip.part* > StreetScience-v1.0-music.zip
 Unzip and open StreetScience.cue in your PS1 emulator.
