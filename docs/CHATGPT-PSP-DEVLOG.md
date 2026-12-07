@@ -71,3 +71,10 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - The next host run now exercises starter-car driving, exiting the car, a short on-foot movement segment, opening the trading interface, and leaving the trade screen.
 - The workflow captures five separate screenshots so regressions in the third-person on-foot scene or trading HUD are visible in CI artifacts.
 - This is input-path/render smoke coverage only; it does not replace controller testing in PPSSPP or on a PSP.
+
+
+## Trade transaction validation (2026-12-07)
+
+- Extended the host script to move to a stocked item, buy one unit, sell it back, and capture the resulting trade screen before leaving the menu.
+- The script now brakes the starter car before attempting to exit; the first pass exposed that the player cannot exit while travelling above the game's safe exit speed. The corrected run confirms the on-foot character is rendered after the vehicle sequence.
+- Host screenshots cover spawn, driving, on-foot movement, trade menu, completed buy/sell transaction, and return from trade.
