@@ -46,7 +46,7 @@ def xy(x_sub, y_sub):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", default=str(MAP_C))
-    ap.add_argument("--out", default="build/lewistown_local_roads.geojson")
+    ap.add_argument("--out", default="build/lewistown_local_roads.json")
     args = ap.parse_args()
     source = Path(args.source).read_text(encoding="utf-8")
     nodes = parse_pairs(source, "const uint16_t node_pos[N_NODES][2]")
