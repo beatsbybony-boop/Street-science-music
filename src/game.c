@@ -206,7 +206,7 @@ void game_frame(const Pad*p,float dt){
   ppos=pl.car>=0?cars[pl.car].p:pl.p; uint32_t top,hor; sky_color(&top,&hor); gfx_begin(hor);
   float P[16],V[16],I[16]; mat_persp(P,0.95f,(float)SCR_W/SCR_H,0.4f,420); float yawv=pl.car>=0?cam_yaw:cam_yaw; float cd=pl.car>=0?7.6f+fabsf(cars[pl.car].v)*0.08f:cam_dist, ch=pl.car>=0?3.2f:2.6f+0.0f;
   V3 tgt=v3(ppos.x,ppos.y+(pl.car>=0?1.1f:1.35f),ppos.z); V3 fw=v3(sinf(yawv),0,cosf(yawv)); V3 eye=v3sub(tgt,v3add(v3mul(fw,cd),v3(0,-ch,0))); if(shake>0){ eye.x+=(RF()-0.5f)*shake*0.6f; eye.y+=(RF()-0.5f)*shake*0.4f; }
-  /* keep camera out of buildings */ for(float t=1;t>0.2f;t-=0.1f){ V3 q=v3add(tgt,v3mul(v3sub(eye,tgt),t)); if(!solid_at(q.x,q.z)&&q.y>0.6f){ eye=q; break; } }
+  /* keep camera out of buildings */ for(float t=1;t>0.2f;t-=0.1f){ V3 q=v3add(tgt,v3mul(v3sub(eye,tgt),t)); if(!solid_at(q.x,q.z)&&q.y>ground_y(q.x,q.z)+0.8f){ eye=q; break; } }
   mat_lookat(V,eye,v3add(tgt,v3mul(fw,6)),v3(0,1,0)); cam_r[0]=V[0];cam_r[1]=V[4];cam_r[2]=V[8]; cam_u[0]=V[1];cam_u[1]=V[5];cam_u[2]=V[9];
   gfx_mode2d(1); { Vtx q[6]; float h=SCR_H*0.62f; q[0]=(Vtx){0,0,top,0,0,0};q[1]=(Vtx){0,0,top,SCR_W,0,0};q[2]=(Vtx){0,0,hor,SCR_W,h,0};q[3]=q[0];q[4]=q[2];q[5]=(Vtx){0,0,hor,0,h,0}; gfx_tex(-1); gfx_tris(q,6);
     /* sun glow near horizon at golden hour */ } gfx_mode2d(0);
@@ -219,8 +219,8 @@ void game_frame(const Pad*p,float dt){
   float hx=(svc_pos[3][0]+0.5f)*TS,hz=(svc_pos[3][1]+0.5f)*TS; V3 hp_=v3(hx,ground_y(hx,hz)+0.1f,hz); draw_marker(hp_,tm,RGBA(60,230,120,255));
   /* cars */ for(int i=0;i<N_CARS;i++){ Car*c=&cars[i]; if(!c->used) continue; float dx=c->p.x-eye.x,dz=c->p.z-eye.z; if(dx*dx+dz*dz>120*120) continue; if(dx*fw.x+dz*fw.z<-8) continue;
     float car_ground=ground_y(c->p.x,c->p.z); draw_blob_shadow(v3(c->p.x,car_ground,c->p.z),3.1f,0.45f); V3 pp=c->p; pp.y=car_ground; draw_car(&models[c->mdl],pp,c->yaw,c->roll,c->pitch,c->spin,c->steer,amb,0,0);
-    if(daylight<0.5f||c->ai==AI_COP){ float k=c->ai==AI_COP?1:(0.5f-daylight)*2; float s=sinf(c->yaw),co=cosf(c->yaw); gfx_blend(1); for(int sx=-1;sx<=1;sx+=2){ V3 hl=v3(c->p.x+s*2.3f+co*sx*0.62f,0.65f,c->p.z+co*2.3f-s*sx*0.62f); if(daylight<0.5f) glow_quad(hl,0.7f,RGBA(255,246,200,(int)(200*k))); V3 tl=v3(c->p.x-s*2.34f+co*sx*0.68f,0.65f,c->p.z-co*2.34f-s*sx*0.68f); glow_quad(tl,0.5f,RGBA(255,40,40,(int)(170*(c->ai==AI_PLAYER&&p->held&B_SQUARE?1:0.5f)))); }
-      if(c->ai==AI_COP){ int ph=((int)(tm*8))&1; V3 lb=v3(c->p.x,1.9f,c->p.z); glow_quad(v3(lb.x+co*0.4f*(ph?1:-1),lb.y,lb.z-s*0.4f*(ph?1:-1)),1.6f,ph?RGBA(255,40,40,230):RGBA(70,110,255,230)); }
+    if(daylight<0.5f||c->ai==AI_COP){ float k=c->ai==AI_COP?1:(0.5f-daylight)*2; float s=sinf(c->yaw),co=cosf(c->yaw),cg=ground_y(c->p.x,c->p.z); gfx_blend(1); for(int sx=-1;sx<=1;sx+=2){ float hx=c->p.x+s*2.3f+co*sx*0.62f,hz=c->p.z+co*2.3f-s*sx*0.62f; V3 hl=v3(hx,ground_y(hx,hz)+0.65f,hz); if(daylight<0.5f) glow_quad(hl,0.7f,RGBA(255,246,200,(int)(200*k))); float tx=c->p.x-s*2.34f+co*sx*0.68f,tz=c->p.z-co*2.34f-s*sx*0.68f; V3 tl=v3(tx,ground_y(tx,tz)+0.65f,tz); glow_quad(tl,0.5f,RGBA(255,40,40,(int)(170*(c->ai==AI_PLAYER&&p->held&B_SQUARE?1:0.5f)))); }
+      if(c->ai==AI_COP){ int ph=((int)(tm*8))&1; V3 lb=v3(c->p.x,cg+1.9f,c->p.z); glow_quad(v3(lb.x+co*0.4f*(ph?1:-1),lb.y,lb.z-s*0.4f*(ph?1:-1)),1.6f,ph?RGBA(255,40,40,230):RGBA(70,110,255,230)); }
       gfx_blend(0); } }
   /* peds */ for(int i=0;i<N_PEDS;i++){ Ped*pd=&peds[i]; if(!pd->used) continue; float dx=pd->p.x-eye.x,dz=pd->p.z-eye.z; if(dx*dx+dz*dz>75*75) continue; if(dx*fw.x+dz*fw.z<-3) continue; draw_blob_shadow(pd->p,0.55f,0.4f);
     if(pd->down>0){ float M[16],T[16],Rr[16],Rx[16]; mat_trans(T,pd->p.x,pd->p.y+0.12f,pd->p.z); mat_roty(Rr,pd->yaw); mat_rotx(Rx,-1.5f); mat_mul(M,T,Rr); mat_mul(M,M,Rx); for(int k=0;k<BONY_N;k++){ float Pv[16],Mk[16]; mat_trans(Pv,0,0,0); mat_mul(Mk,M,Pv); mesh_draw(&npc[pd->cloth].part[k],Mk,amb,tr,tg,tb); } }
