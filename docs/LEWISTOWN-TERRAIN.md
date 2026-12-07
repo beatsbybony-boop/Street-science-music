@@ -22,6 +22,16 @@ relative to the minimum sample, so the PSP renderer can use compact signed
 16-bit values. Downloaded source tiles and the mosaic stay under `build/`
 and are not committed.
 
+## Source-map metadata audit
+
+The checked-in tree currently contains the generated `src/map_data.c` and
+`src/map_data.h`, but does not contain the referenced `tools/gen_map.py`
+or a separate OSM bounds/transform manifest. The map header's generated-file
+comment is therefore not enough to recover its geographic origin. Do not treat
+the provisional center below as verified. Recover the exact source-map
+bounding box and pixel/tile transform from the original map-generation source
+or its archived inputs before baking and enabling a real DEM.
+
 ## Alignment requirement
 
 The default center (40.5990 N, 77.5710 W) is an initial downtown-Lewistown
