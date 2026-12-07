@@ -216,6 +216,14 @@ void world_draw(V3 eye,V3 fwd,float tm){
         if(!tile_road(tx+1,ty)&&!tile_road(tx,ty-1)) road_corner_wedge(&gb[1],x1,z0,1,-1,4.71238898f,6.28318531f,sc);
         if(!tile_road(tx+1,ty)&&!tile_road(tx,ty+1)) road_corner_wedge(&gb[1],x1,z1,1,1,0.0f,1.57079633f,sc);
         if(!tile_road(tx-1,ty)&&!tile_road(tx,ty+1)) road_corner_wedge(&gb[1],x0,z1,-1,1,1.57079633f,3.14159265f,sc);
+        /* A narrow, continuous curb fillet softens the hard asphalt-to-
+         * sidewalk seam along straight edges as well as rounded corners. */
+        const float cw=0.24f;
+        uint32_t cc=C3(172*tr,170*tg,164*tb);
+        if(tile_walk(tx,ty-1)) bk_quad(&curb,v3(x0,ground_y(x0,z0)+0.028f,z0),v3(x1,ground_y(x1,z0)+0.028f,z0),v3(x1,ground_y(x1,z0+cw)+0.012f,z0+cw),v3(x0,ground_y(x0,z0+cw)+0.012f,z0+cw),x0*0.5f,z0*0.5f,x1*0.5f,(z0+cw)*0.5f,cc,cc,cc,cc);
+        if(tile_walk(tx,ty+1)) bk_quad(&curb,v3(x1,ground_y(x1,z1)+0.028f,z1),v3(x0,ground_y(x0,z1)+0.028f,z1),v3(x0,ground_y(x0,z1-cw)+0.012f,z1-cw),v3(x1,ground_y(x1,z1-cw)+0.012f,z1-cw),x1*0.5f,z1*0.5f,x0*0.5f,(z1-cw)*0.5f,cc,cc,cc,cc);
+        if(tile_walk(tx-1,ty)) bk_quad(&curb,v3(x0,ground_y(x0,z1)+0.028f,z1),v3(x0,ground_y(x0,z0)+0.028f,z0),v3(x0+cw,ground_y(x0+cw,z0)+0.012f,z0),v3(x0+cw,ground_y(x0+cw,z1)+0.012f,z1),x0*0.5f,z1*0.5f,(x0+cw)*0.5f,z0*0.5f,cc,cc,cc,cc);
+        if(tile_walk(tx+1,ty)) bk_quad(&curb,v3(x1,ground_y(x1,z0)+0.028f,z0),v3(x1,ground_y(x1,z1)+0.028f,z1),v3(x1-cw,ground_y(x1-cw,z1)+0.012f,z1),v3(x1-cw,ground_y(x1-cw,z0)+0.012f,z0),x1*0.5f,z0*0.5f,(x1-cw)*0.5f,z1*0.5f,cc,cc,cc,cc);
       }
       /* curbs & banks: neighbours lower */
       for(int k=tx;k<=e;k++){ float ax=k*TS,bx=(k+1)*TS;
