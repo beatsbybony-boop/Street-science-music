@@ -183,3 +183,11 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - Previously, entering intersections used 0.50, shifting one side of each clipped patch inward and making the contour asymmetric. The corrected interpolation keeps both sides on the same isocontour and should reduce unintended road narrowing at diagonal transitions.
 - No additional geometry or draw calls; this fixes the existing mesh clipping math.
 - Code commit: fb1b5d49be970dcc24c20d1beee223f36e6f45c0. PSP and host-render validation pending.
+
+
+## Storefront sign legibility pass (2026-12-07)
+
+- Corrected the procedural sign lettering to use the font atlas's full 8-pixel glyph advance; the previous 7-pixel advance caused adjacent letters to overwrite one another.
+- Added a restrained inset keyline to the painted signboard so the board reads as a framed shop sign at the game's low resolution.
+- This remains within the existing 64x64 facade texture and adds no geometry, texture slots, or draw calls.
+- Code commit: c14e65cff5769c0b71cd98624cfd61955cd61f9d. PSP and host-render validation pending.
