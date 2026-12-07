@@ -126,3 +126,11 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - Geometry is emitted only when the mapped anchor is still a building tile and is part of the visible roof run; no floating landmark is added if the map footprint changes.
 - Uses original low-poly geometry and existing daylight shading; no image assets or external models.
 - Commit: `41916bd386c0c2a1ecb3ab5aa66ddeee50fa9787`. PSP and host-render checks pending.
+
+
+## Projecting storefront awnings (2026-12-07)
+
+- Added shallow low-poly canvas awnings to exposed ground-floor commercial facade runs, projecting from the wall with a front fascia and alternating muted panels.
+- Awnings are emitted only for commercial-style buildings, not house-like or selected civic/industrial wall styles; the geometry stays in the facade-run scope and uses the existing roof/detail batch.
+- This supplements the existing painted awning texture with actual depth and visible shadow-casting geometry.
+- Code commit: `279e02719486d7c38e4956b5da260a8469573f61`. PSP and host-render checks pending.
