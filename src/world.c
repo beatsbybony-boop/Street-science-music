@@ -229,6 +229,30 @@ void world_draw(V3 eye,V3 fwd,float tm){
         int e=tx; while(e+1<=cx+R&&e+1<MAP_W&&MAP_HT(e+1,ty)>0&&building_h(e+1,ty)==H&&MAP_ROOF(e+1,ty)==MAP_ROOF(tx,ty)&&MAP_WALL(e+1,ty)==MAP_WALL(tx,ty))e++;
         uint32_t rc=shc(roofcol[rf],0.95f,tr,tg,tb); float x0=tx*TS,x1=(e+1)*TS,z0=ty*TS,z1=(ty+1)*TS;
         bk_quad(&roofb,v3(x0,H,z1),v3(x1,H,z1),v3(x1,H,z0),v3(x0,H,z0),0,0,(e-tx+1)*0.5f,0.5f,rc,rc,rc,rc);
+        /* Small deterministic rooftop plant: HVAC housings and vent stacks
+         * break up the endless flat roof planes without adding image assets.
+         * Only larger roof runs receive equipment, keeping the PSP budget low. */
+        if(e-tx>=2 && ((hash2(tx,ty)&3u)!=0u)){
+          float rw=x1-x0, rz=TS;
+          float bx=x0+rw*(0.28f+(hash2(tx+7,ty+3)%35)*0.01f);
+          float bz=z0+rz*(0.30f+(hash2(tx+2,ty+11)%35)*0.01f);
+          float bw=rw>TS*4?1.65f:1.15f, bd=0.92f, bh=0.62f;
+          uint32_t sidec=shc((const uint8_t[]){92,94,96},0.88f,tr,tg,tb);
+          uint32_t topc=shc((const uint8_t[]){145,147,148},0.95f,tr,tg,tb);
+          uint32_t darkc=shc((const uint8_t[]){54,57,60},0.82f,tr,tg,tb);
+          float xa=bx-bw*0.5f, xb=bx+bw*0.5f, za=bz-bd*0.5f, zb=bz+bd*0.5f;
+          bk_quad(&roofb,v3(xa,H,zb),v3(xb,H,zb),v3(xb,H+bh,zb),v3(xa,H+bh,zb),0,0,1,1,sidec,sidec,sidec,sidec);
+          bk_quad(&roofb,v3(xb,H,za),v3(xa,H,za),v3(xa,H+bh,za),v3(xb,H+bh,za),0,0,1,1,darkc,darkc,darkc,darkc);
+          bk_quad(&roofb,v3(xa,H,za),v3(xa,H,zb),v3(xa,H+bh,zb),v3(xa,H+bh,za),0,0,1,1,sidec,sidec,sidec,sidec);
+          bk_quad(&roofb,v3(xb,H,zb),v3(xb,H,za),v3(xb,H+bh,za),v3(xb,H+bh,zb),0,0,1,1,darkc,darkc,darkc,darkc);
+          bk_quad(&roofb,v3(xa,H+bh,zb),v3(xb,H+bh,zb),v3(xb,H+bh,za),v3(xa,H+bh,za),0,0,1,1,topc,topc,topc,topc);
+          /* Paired condenser fans on the equipment lid. */
+          for(int fan=0;fan<2;fan++){
+            float fx=bx+(fan?0.25f:-0.25f), fy=H+bh+0.012f;
+            float fr=0.13f;
+            bk_quad(&roofb,v3(fx-fr,fy,bz-fr),v3(fx+fr,fy,bz-fr),v3(fx+fr,fy,bz+fr),v3(fx-fr,fy,bz+fr),0,0,1,1,darkc,darkc,darkc,darkc);
+          }
+        }
         /* parapet band along top on exposed sides */
         for(int k=tx;k<=e;k++){ float ax=k*TS,bx=(k+1)*TS;
           if(!tile_building(k,ty-1)||building_h(k,ty-1)<H-0.1f){ uint32_t c=shc(wallcol[st],0.55f,tr,tg,tb); bk_quad(&roofb,v3(ax,H+0.5f,z0),v3(bx,H+0.5f,z0),v3(bx,H,z0),v3(ax,H,z0),0,0,0.01f,0.01f,c,c,c,c); }
