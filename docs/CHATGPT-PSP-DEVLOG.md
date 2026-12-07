@@ -175,3 +175,11 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - All changes are baked into the existing 64x64 facade textures; no new geometry, texture slots, UV changes, or draw calls.
 - This is a general architectural variation pass, not a claim that any one facade reproduces a named Lewistown building. Specific landmark storefronts still need verified footprints and reference photography.
 - Code commit: 9ae84e5150b540d51e9642592ae57018c86e753c. PSP and host-render validation pending.
+
+
+## Road contour clipping correction (2026-12-07)
+
+- Corrected the entering-edge interpolation in the clipped asphalt contour mesh to use the same 0.25 coverage threshold as the exiting edge and the polygon inclusion test.
+- Previously, entering intersections used 0.50, shifting one side of each clipped patch inward and making the contour asymmetric. The corrected interpolation keeps both sides on the same isocontour and should reduce unintended road narrowing at diagonal transitions.
+- No additional geometry or draw calls; this fixes the existing mesh clipping math.
+- Code commit: fb1b5d49be970dcc24c20d1beee223f36e6f45c0. PSP and host-render validation pending.
