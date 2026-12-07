@@ -357,8 +357,11 @@ void world_draw(V3 eye,V3 fwd,float tm){
         }
         /* walls: north (z0 side facing -z) and south for this run; west/east per tile */
         int floors=(int)((buildingHeight-0.3f)/3.4f); if(floors<1)floors=1; float fh=buildingHeight/floors; int house=(st==17||st==16||st==6||st==7||st==8);
+        /* Stable per-building material variation prevents long streets of
+         * identical mapped facade styles from reading as repeated clones. */
+        float facadeTone=0.94f+(hash2(tx,ty)%13)*0.01f;
         for(int side=0;side<2;side++){ int k=tx; while(k<=e){ int ny=side?ty+1:ty-1; if(tile_building(k,ny)&&building_h(k,ny)>=H-0.1f){k++;continue;} int s2=k; while(k<=e&&!(tile_building(k,ny)&&building_h(k,ny)>=H-0.1f))k++; float ax=s2*TS,bx=k*TS,z=side?z1:z0; float len=(bx-ax)/4.8f; float sh=side?0.82f:0.62f;
-            uint32_t c=shc((const uint8_t[]){255,255,255},sh,tr,tg,tb);
+            uint32_t c=shc((const uint8_t[]){255,255,255},sh*facadeTone,tr,tg,tb);
             for(int f=0;f<floors;f++){ float y0=baseY+f*fh,y1=baseY+(f+1)*fh; int gf=(f==0); Bk*b=&facb[st][gf];
               if(side) bk_quad(b,v3(bx,y0,z),v3(ax,y0,z),v3(ax,y1,z),v3(bx,y1,z),0,0,len,1,c,c,c,c); else bk_quad(b,v3(ax,y0,z),v3(bx,y0,z),v3(bx,y1,z),v3(ax,y1,z),0,0,len,1,c,c,c,c); }
             /* Shallow projecting shop awnings: geometry, not just a painted
