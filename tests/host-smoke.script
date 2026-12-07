@@ -1,3 +1,5 @@
+# Audit every incoming approach at every multi-exit junction before rendering scenes.
+traffic-audit
 # Start, inspect downtown Monument Square, then validate driving, on-foot movement and trading.
 time 12
 shot artifacts/01-spawn.ppm
