@@ -229,6 +229,31 @@ void world_draw(V3 eye,V3 fwd,float tm){
         int e=tx; while(e+1<=cx+R&&e+1<MAP_W&&MAP_HT(e+1,ty)>0&&building_h(e+1,ty)==H&&MAP_ROOF(e+1,ty)==MAP_ROOF(tx,ty)&&MAP_WALL(e+1,ty)==MAP_WALL(tx,ty))e++;
         uint32_t rc=shc(roofcol[rf],0.95f,tr,tg,tb); float x0=tx*TS,x1=(e+1)*TS,z0=ty*TS,z1=(ty+1)*TS;
         bk_quad(&roofb,v3(x0,H,z1),v3(x1,H,z1),v3(x1,H,z0),v3(x0,H,z0),0,0,(e-tx+1)*0.5f,0.5f,rc,rc,rc,rc);
+        /* Landmark silhouette: a compact courthouse belfry on the mapped
+         * courthouse roof. The map's COURT_X/Y anchor is authoritative; the
+         * building guard prevents floating geometry if map data changes. */
+        if(ty==COURT_Y && tx<=COURT_X && e>=COURT_X && MAP_HT(COURT_X,COURT_Y)>0){
+          float cx2=(COURT_X+0.5f)*TS, cz2=(COURT_Y+0.5f)*TS;
+          float tw=2.7f, th=2.25f, cap=1.15f;
+          float xa=cx2-tw*0.5f, xb=cx2+tw*0.5f;
+          float za=cz2-tw*0.5f, zb=cz2+tw*0.5f;
+          uint32_t stone=shc((const uint8_t[]){174,169,157},0.98f,tr,tg,tb);
+          uint32_t shade=shc((const uint8_t[]){112,110,105},0.78f,tr,tg,tb);
+          uint32_t trim=shc((const uint8_t[]){205,198,181},1.0f,tr,tg,tb);
+          float ty0=H+0.08f, ty1=ty0+th;
+          /* Four raised belfry faces with a light cornice. */
+          bk_quad(&roofb,v3(xa,ty0,za),v3(xb,ty0,za),v3(xb,ty1,za),v3(xa,ty1,za),0,0,1,1,stone,stone,stone,stone);
+          bk_quad(&roofb,v3(xb,ty0,zb),v3(xa,ty0,zb),v3(xa,ty1,zb),v3(xb,ty1,zb),0,0,1,1,shade,shade,shade,shade);
+          bk_quad(&roofb,v3(xa,ty0,zb),v3(xa,ty0,za),v3(xa,ty1,za),v3(xa,ty1,zb),0,0,1,1,stone,stone,stone,stone);
+          bk_quad(&roofb,v3(xb,ty0,za),v3(xb,ty0,zb),v3(xb,ty1,zb),v3(xb,ty1,za),0,0,1,1,shade,shade,shade,shade);
+          bk_quad(&roofb,v3(xa-0.16f,ty1,za-0.16f),v3(xb+0.16f,ty1,za-0.16f),v3(xb+0.16f,ty1,zb+0.16f),v3(xa-0.16f,ty1,zb+0.16f),0,0,1,1,trim,trim,trim,trim);
+          /* Four sloped cap panels converge to a short peak. */
+          float peak=ty1+cap;
+          bk_quad(&roofb,v3(xa-0.18f,ty1,za-0.18f),v3(xb+0.18f,ty1,za-0.18f),v3(cx2,peak,cz2),v3(cx2,peak,cz2),0,0,1,1,shade,shade,shade,shade);
+          bk_quad(&roofb,v3(xb+0.18f,ty1,za-0.18f),v3(xb+0.18f,ty1,zb+0.18f),v3(cx2,peak,cz2),v3(cx2,peak,cz2),0,0,1,1,stone,stone,stone,stone);
+          bk_quad(&roofb,v3(xb+0.18f,ty1,zb+0.18f),v3(xa-0.18f,ty1,zb+0.18f),v3(cx2,peak,cz2),v3(cx2,peak,cz2),0,0,1,1,shade,shade,shade,shade);
+          bk_quad(&roofb,v3(xa-0.18f,ty1,zb+0.18f),v3(xa-0.18f,ty1,za-0.18f),v3(cx2,peak,cz2),v3(cx2,peak,cz2),0,0,1,1,stone,stone,stone,stone);
+        }
         /* Small deterministic rooftop plant: HVAC housings and vent stacks
          * break up the endless flat roof planes without adding image assets.
          * Only larger roof runs receive equipment, keeping the PSP budget low. */
