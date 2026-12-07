@@ -289,7 +289,26 @@ void world_draw(V3 eye,V3 fwd,float tm){
         for(int side=0;side<2;side++){ int k=tx; while(k<=e){ int ny=side?ty+1:ty-1; if(tile_building(k,ny)&&building_h(k,ny)>=H-0.1f){k++;continue;} int s2=k; while(k<=e&&!(tile_building(k,ny)&&building_h(k,ny)>=H-0.1f))k++; float ax=s2*TS,bx=k*TS,z=side?z1:z0; float len=(bx-ax)/4.8f; float sh=side?0.82f:0.62f;
             uint32_t c=shc((const uint8_t[]){255,255,255},sh,tr,tg,tb);
             for(int f=0;f<floors;f++){ float y0=baseY+f*fh,y1=baseY+(f+1)*fh; int gf=(f==0); Bk*b=&facb[st][gf];
-              if(side) bk_quad(b,v3(bx,y0,z),v3(ax,y0,z),v3(ax,y1,z),v3(bx,y1,z),0,0,len,1,c,c,c,c); else bk_quad(b,v3(ax,y0,z),v3(bx,y0,z),v3(bx,y1,z),v3(ax,y1,z),0,0,len,1,c,c,c,c); } } }
+              if(side) bk_quad(b,v3(bx,y0,z),v3(ax,y0,z),v3(ax,y1,z),v3(bx,y1,z),0,0,len,1,c,c,c,c); else bk_quad(b,v3(ax,y0,z),v3(bx,y0,z),v3(bx,y1,z),v3(ax,y1,z),0,0,len,1,c,c,c,c); } }
+            /* Shallow projecting shop awnings: geometry, not just a painted
+             * texture stripe. Alternate muted canvas panels across the run. */
+            if(!house && st!=10 && st!=11 && st!=12 && st!=13 && st!=14){
+              float ay=baseY+2.22f, dep=0.34f;
+              float oz=side?(z+dep):(z-dep);
+              int panels=(int)((bx-ax)/1.05f); if(panels<1)panels=1;
+              for(int q=0;q<panels;q++){
+                float xa=ax+(bx-ax)*q/panels, xb=ax+(bx-ax)*(q+1)/panels;
+                uint32_t ac=(q&1)?shc((const uint8_t[]){224,218,197},0.92f,tr,tg,tb):shc((const uint8_t[]){153+(st*17)%65,62+(st*11)%48,49+(st*7)%42},0.96f,tr,tg,tb);
+                if(side){
+                  bk_quad(&roofb,v3(xa,ay,z),v3(xb,ay,z),v3(xb,ay,oz),v3(xa,ay,oz),0,0,1,1,ac,ac,ac,ac);
+                  bk_quad(&roofb,v3(xa,ay,oz),v3(xb,ay,oz),v3(xb,ay-0.10f,oz),v3(xa,ay-0.10f,oz),0,0,1,1,ac,ac,ac,ac);
+                }else{
+                  bk_quad(&roofb,v3(xb,ay,z),v3(xa,ay,z),v3(xa,ay,oz),v3(xb,ay,oz),0,0,1,1,ac,ac,ac,ac);
+                  bk_quad(&roofb,v3(xb,ay,oz),v3(xa,ay,oz),v3(xa,ay-0.10f,oz),v3(xb,ay-0.10f,oz),0,0,1,1,ac,ac,ac,ac);
+                }
+              }
+            }
+          } }
         for(int side=0;side<2;side++){ int nx=side?e+1:tx-1; int px=side?e+1:tx; for(int ty2=ty;ty2<=ty;ty2++){ if(tile_building(nx,ty2)&&building_h(nx,ty2)>=H-0.1f) continue; float x=px*TS; float len=TS/4.8f; float sh=side?0.5f:0.95f; uint32_t c=shc((const uint8_t[]){255,255,255},sh,tr,tg,tb);
             for(int f=0;f<floors;f++){ float y0=baseY+f*fh,y1=baseY+(f+1)*fh; Bk*b=&facb[st][f==0];
               if(side) bk_quad(b,v3(x,y0,z0),v3(x,y0,z1),v3(x,y1,z1),v3(x,y1,z0),0,0,len,1,c,c,c,c); else bk_quad(b,v3(x,y0,z1),v3(x,y0,z0),v3(x,y1,z0),v3(x,y1,z1),0,0,len,1,c,c,c,c); } } }
