@@ -85,3 +85,11 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - Added a separate host-rendered capture at the map's Monument Square coordinate before returning to the starter-house spawn for the driving/on-foot/trading sequence.
 - The host captures are actual 480x272 frames produced by the game's C game/world/model code through `gfx_host.c`, a PC software implementation of the same graphics API. They are useful for checking game logic, scene composition, HUD, and geometry, but are not PSP/PPSSPP screenshots and do not prove PSP frame rate or device compatibility.
 - Corrected this terrain document's runtime status: terrain sampling is integrated, but the checked-in 129x129 DEM remains flat until the missing original map georeference is recovered and real USGS samples are safely aligned.
+
+
+## Street surface smoothing pass (2026-12-07)
+- Replaced per-tile stepped base-height lookup with bilinear interpolation between tile centres. Ground meshes, pedestrians, vehicles and placed props now share a continuous base surface, reducing abrupt height changes at sidewalk/plaza/terrain transitions.
+- Ground tile corner heights now come from the same continuous `ground_y` sampler rather than mixing a tile's centre height with DEM-only corner samples.
+- Changed sidewalk concrete from oversized, high-contrast 32px square joints to finer, staggered, low-contrast joints. This targets the visibly oversized paving blocks in the 480x272 host driving/on-foot captures while keeping the low-poly PSP budget.
+- These changes are on `chatgpt-psp-dev` only. PSP build and host preview are being checked; host frames are software-renderer captures, not PPSSPP/hardware evidence.
+- Remaining visual work: bevel/round road-corner geometry and improve curb transitions. The current DEM grid is still flat until the original map georeference is recovered, so this pass does not create real hills.
