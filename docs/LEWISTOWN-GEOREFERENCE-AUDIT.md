@@ -130,3 +130,28 @@ invent a Lewistown extent while the game-to-world transform is unresolved.
 Once four or more map control points establish that transform, the fitted
 extent can be passed directly to this downloader for a real centerline
 comparison. No geographic alignment or terrain heights are asserted yet.
+
+## Preliminary landmark-coordinate rejection test
+
+On 2026-12-07, a trial affine fit was made using the six-entry landmark table's
+Monument Square, Embassy Theatre, Mitchell Field, Train Station and Stone Arch
+Bridge positions, paired with published coordinates for those named places.
+The fit was rejected: its RMS residual was approximately 56 m and the largest
+individual residual was approximately 85 m, far above the tool's 8 m acceptance
+limit. The fitted axes also imply roughly 5.4-5.9 m per map tile, rather than the
+2.4 m runtime tile spacing.
+
+This is a useful negative result, not a georeference. It means at least one of
+the landmark tile positions, coordinate sources, or assumed tile-coordinate
+convention is not precise/consistent enough for terrain baking. Do not loosen
+the 8 m threshold or use this fit. Next alignment work must use surveyed feature
+locations or matched road intersections from the actual source data, and confirm
+what the generated landmark coordinates represent before fitting.
+
+Coordinate references reviewed for this test include the Embassy Theatre
+National Register coordinates, the Amtrak Lewistown station address/location,
+the Mitchell Field map location, and the Old Stone Arch Bridge location:
+https://en.wikipedia.org/wiki/Embassy_Theatre_(Lewistown)
+https://www.amtrak.com/stations/lew.html
+https://mapcarta.com/W119971834
+https://historicbridges.org/b_h_fipsm.php?bsearch=42087
