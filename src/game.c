@@ -128,7 +128,6 @@ int game_debug_traffic_check(void){
   fprintf(stderr,"traffic simulation: spawned=%d alive=%d moved=%d min_displacement=%.2f max_displacement=%.2f\\n",traffic_test_count,alive,moved,minmove,maxmove);
   return alive==traffic_test_count&&moved==traffic_test_count?traffic_test_count:-1;
 }
-}
 #endif
 static void car_ai(Car*c,float dt){
   if(c->ai==AI_TRAFFIC){ V3 a=tilev(node_pos[c->na][0]/64.0f,node_pos[c->na][1]/64.0f),b=tilev(node_pos[c->nb][0]/64.0f,node_pos[c->nb][1]/64.0f); V3 ab=v3sub(b,a); float len=v3len(ab)+0.01f; V3 dir=v3mul(ab,1/len);
