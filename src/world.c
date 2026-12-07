@@ -400,7 +400,7 @@ void world_draw(V3 eye,V3 fwd,float tm){
               }
             }
           } }
-        for(int side=0;side<2;side++){ int nx=side?e+1:tx-1; int px=side?e+1:tx; for(int ty2=ty;ty2<=ty;ty2++){ if(tile_building(nx,ty2)&&building_h(nx,ty2)>=H-0.1f) continue; float x=px*TS; float len=TS/4.8f; float sh=side?0.5f:0.95f; uint32_t c=shc((const uint8_t[]){255,255,255},sh,tr,tg,tb);
+        for(int side=0;side<2;side++){ int nx=side?e+1:tx-1; int px=side?e+1:tx; for(int ty2=ty;ty2<=ty;ty2++){ if(tile_building(nx,ty2)&&building_h(nx,ty2)>=H-0.1f) continue; float x=px*TS; float len=TS/4.8f; float sh=side?0.5f:0.95f; uint32_t c=shc((const uint8_t[]){255,255,255},sh*facadeTone,tr,tg,tb);
             for(int f=0;f<floors;f++){ float y0=baseY+f*fh,y1=baseY+(f+1)*fh; Bk*b=&facb[st][f==0];
               if(side) bk_quad(b,v3(x,y0,z0),v3(x,y0,z1),v3(x,y1,z1),v3(x,y1,z0),0,0,len,1,c,c,c,c); else bk_quad(b,v3(x,y0,z1),v3(x,y0,z0),v3(x,y1,z0),v3(x,y1,z1),0,0,len,1,c,c,c,c); } } }
         /* ground beneath building (so no gaps) */
