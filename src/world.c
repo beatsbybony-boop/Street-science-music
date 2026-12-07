@@ -284,6 +284,31 @@ void world_draw(V3 eye,V3 fwd,float tm){
         float roofTone=0.92f+(hash2(tx,ty)%17)*0.01f;
         uint32_t rc=shc(roofcol[rf],0.95f*roofTone,tr,tg,tb); float x0=tx*TS,x1=(e+1)*TS,z0=ty*TS,z1=(ty+1)*TS;
         bk_quad(&roofb,v3(x0,H,z1),v3(x1,H,z1),v3(x1,H,z0),v3(x0,H,z0),0,0,(e-tx+1)*0.5f,0.5f,rc,rc,rc,rc);
+        /* One chimney on the leading corner of each mapped residential
+         * footprint. Boundary tests prevent repeats on each tile row or
+         * floating chimneys on attached neighboring houses. */
+        int residential=(st==17||st==16||st==6||st==7||st==8);
+        if(residential && !tile_building(tx-1,ty) &&
+           (!tile_building(tx,ty-1)||building_h(tx,ty-1)<H-0.1f) &&
+           (hash2(tx,ty)&1u)==0u){
+          float chx=x0+(x1-x0)*0.22f, chz=z0+TS*0.70f;
+          float cw=0.34f, ch=0.92f, cd=0.38f;
+          float ya=H+0.02f, yb=ya+ch;
+          float xa=chx-cw*0.5f, xb=chx+cw*0.5f;
+          float za=chz-cd*0.5f, zb=chz+cd*0.5f;
+          uint32_t brick=shc((const uint8_t[]){139,80,68},0.92f,tr,tg,tb);
+          uint32_t dark=shc((const uint8_t[]){76,67,60},0.88f,tr,tg,tb);
+          uint32_t cap=shc((const uint8_t[]){184,174,157},0.94f,tr,tg,tb);
+          bk_quad(&roofb,v3(xa,ya,zb),v3(xb,ya,zb),v3(xb,yb,zb),v3(xa,yb,zb),0,0,1,1,brick,brick,brick,brick);
+          bk_quad(&roofb,v3(xb,ya,za),v3(xa,ya,za),v3(xa,yb,za),v3(xb,yb,za),0,0,1,1,dark,dark,dark,dark);
+          bk_quad(&roofb,v3(xa,ya,za),v3(xa,ya,zb),v3(xa,yb,zb),v3(xa,yb,za),0,0,1,1,brick,brick,brick,brick);
+          bk_quad(&roofb,v3(xb,ya,zb),v3(xb,ya,za),v3(xb,yb,za),v3(xb,yb,zb),0,0,1,1,dark,dark,dark,dark);
+          bk_quad(&roofb,v3(xa-0.06f,yb,zb+0.06f),v3(xb+0.06f,yb,zb+0.06f),v3(xb+0.06f,yb,za-0.06f),v3(xa-0.06f,yb,za-0.06f),0,0,1,1,cap,cap,cap,cap);
+          /* Dark flue opening inset into the cap. */
+          bk_quad(&roofb,v3(chx-0.07f,yb+0.004f,chz-0.07f),v3(chx+0.07f,yb+0.004f,chz-0.07f),
+            v3(chx+0.07f,yb+0.004f,chz+0.07f),v3(chx-0.07f,yb+0.004f,chz+0.07f),
+            0,0,1,1,dark,dark,dark,dark);
+        }
         /* Landmark silhouette: a compact courthouse belfry on the mapped
          * courthouse roof. The map's COURT_X/Y anchor is authoritative; the
          * building guard prevents floating geometry if map data changes. */
