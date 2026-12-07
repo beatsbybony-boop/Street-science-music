@@ -289,7 +289,9 @@ void world_draw(V3 eye,V3 fwd,float tm){
       tx=e+1; } }
   /* flush */
   gfx_blend(0);
-  for(int i=0;i<8;i++) if(gb[i].n){ gfx_tex(tex_ground[i]); gfx_tris(gb[i].v,gb[i].n); }
+  /* Draw the concrete shoulder underlay before the clipped asphalt patches. */
+  if(gb[1].n){ gfx_tex(tex_ground[1]); gfx_tris(gb[1].v,gb[1].n); }
+  for(int i=0;i<8;i++) if(i!=1&&gb[i].n){ gfx_tex(tex_ground[i]); gfx_tris(gb[i].v,gb[i].n); }
   gfx_tex(tex_curb); gfx_tris(curb.v,curb.n);
   gfx_tex(-1); gfx_tris(decal_y.v,decal_y.n); gfx_tris(decal_w.v,decal_w.n); gfx_tris(rail_b.v,rail_b.n);
   gfx_tex(tex_roof); gfx_tris(roofb.v,roofb.n);
