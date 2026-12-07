@@ -89,10 +89,29 @@ first be independently recovered and checked against multiple landmarks.
    direction in a versioned georeference manifest.
 3. Cross-check at least three widely separated landmarks and several road
    intersections against the county's 10-foot contour service and current imagery.
-4. Query the county contour features (and/or obtain the PASDA 3 m DEM), transform
-   them into the verified game-map coordinate system, and resample to the runtime
-   129 x 129 grid.
+4. Use the PASDA 2017 1 m Mifflin County bare-earth DEM (or compare it with the
+   2019 2.5 ft North Central DEM) and transform it into the verified game-map CRS.
 5. Inspect a hillshade/road overlay and confirm plausible elevation ranges before
    enabling terrain in the PSP build.
+
+## New georeference and bake tools
+
+- `tools/fit_map_georef.py` fits a six-parameter affine tile-to-UTM transform from
+  a CSV of at least four independent controls (`tile_x,tile_y,longitude,latitude`).
+  It rejects collinear controls and any fit with a maximum residual above 8 m.
+  Tile coordinates refer to tile centres.
+- `tools/bake_lidar_terrain.py` samples a local bare-earth GeoTIFF through that
+  verified transform and writes the runtime 129 x 129 decimetre grid. It rejects
+  unverified manifests, missing DEM coverage, invalid values, and implausible relief.
+
+Example workflow once the control CSV and DEM tile are in hand:
+
+```sh
+python -m pip install numpy pyproj rasterio
+python tools/fit_map_georef.py controls.csv --out build/lewistown_georef.json
+python tools/bake_lidar_terrain.py path/to/mifflin_bare_earth.tif --georef build/lewistown_georef.json
+```
+
+These tools do not invent a transform or silently enable the flat-grid replacement.
 
 Until those checks pass, do not replace `src/terrain_data.h` with guessed elevations.
