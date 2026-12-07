@@ -207,3 +207,11 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - The full glyph height now sits within the sign face with side keylines and separate outer top/bottom rules.
 - Texture-only change; no geometry, UV, texture-slot, or draw-call changes.
 - Code commit: 5476fa27558b98ad76dd2bb426cfa8e92016174b. Build validation pending.
+
+
+## Per-building facade material variation (2026-12-07)
+
+- Added a stable, subtle brightness variation derived from each building's map position.
+- Applies consistently to both visible wall orientations, reducing the repeated-clone appearance where adjacent buildings share a facade style.
+- Uses existing vertex tinting and facade batches; no new textures, polygons, UV changes, or draw calls.
+- Code commit: 3bc54598343303a704a84b3a7a4dce4508caec31. Build validation pending.
