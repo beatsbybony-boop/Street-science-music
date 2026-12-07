@@ -121,6 +121,24 @@ static void bk_reset(Bk*b){ b->n=0; }
 static Vtx* bk_add(Bk*b,int k){ if(b->n+k>b->cap){ b->cap=b->cap?b->cap*2:2048; while(b->cap<b->n+k)b->cap*=2; b->v=realloc(b->v,b->cap*sizeof(Vtx)); } Vtx*r=b->v+b->n; b->n+=k; return r; }
 static void bk_quad(Bk*b,V3 a,V3 bb,V3 c,V3 d,float u0,float v0,float u1,float v1,uint32_t ca,uint32_t cb,uint32_t cc,uint32_t cd){
   Vtx*v=bk_add(b,6); v[0]=(Vtx){u0,v1,ca,a.x,a.y,a.z}; v[1]=(Vtx){u1,v1,cb,bb.x,bb.y,bb.z}; v[2]=(Vtx){u1,v0,cc,c.x,c.y,c.z}; v[3]=v[0]; v[4]=v[2]; v[5]=(Vtx){u0,v0,cd,d.x,d.y,d.z}; }
+/* Paint the sidewalk wedge outside a rounded road corner.  The asphalt
+ * tile remains continuous underneath; this overlay turns the map's square
+ * raster corners into a small, multi-segment curb return. */
+static void road_corner_wedge(Bk*b,float x,float z,int sx,int sz,float a0,float a1,uint32_t col){
+  const float r=0.72f, step=(a1-a0)/6.0f;
+  float cx=x+sx*r, cz=z+sz*r;
+  V3 centre=v3(x,ground_y(x,z)+0.045f,z);
+  for(int i=0;i<6;i++){
+    float aa=a0+i*step, ab=aa+step;
+    float ax=cx+cosf(aa)*r, az=cz+sinf(aa)*r;
+    float bx=cx+cosf(ab)*r, bz=cz+sinf(ab)*r;
+    V3 A=v3(ax,ground_y(ax,az)+0.045f,az), B=v3(bx,ground_y(bx,bz)+0.045f,bz);
+    Vtx*v=bk_add(b,3);
+    v[0]=(Vtx){x*0.5f,z*0.5f,col,centre.x,centre.y,centre.z};
+    v[1]=(Vtx){ax*0.5f,az*0.5f,col,A.x,A.y,A.z};
+    v[2]=(Vtx){bx*0.5f,bz*0.5f,col,B.x,B.y,B.z};
+  }
+}
 static uint32_t C3(float r,float g,float b){ int R=r>255?255:r<0?0:(int)r,G=g>255?255:g<0?0:(int)g,B=b>255?255:b<0?0:(int)b; return RGBA(R,G,B,255); }
 static uint32_t shc(const uint8_t*c,float k,float tr,float tg,float tb){ int r=c[0]*k*tr,g=c[1]*k*tg,b=c[2]*k*tb; return RGBA(r>255?255:r,g>255?255:g,b>255?255:b,255); }
 static uint8_t midmark[MAP_H][MAP_W]; /* 1: centre line along z (vertical), 2: along x */
@@ -172,6 +190,16 @@ void world_draw(V3 eye,V3 fwd,float tm){
       uint32_t c=gcol; if(cl==2||cl==7){ int hsh=hash2(tx,ty)%24; int r=255-hsh,gg=255-hsh/2; c=C3(r*tr,gg*tg,255*tb);}
       float y00=ground_y(x0,z0), y10=ground_y(x1,z0), y11=ground_y(x1,z1), y01=ground_y(x0,z1);
       bk_quad(&gb[cl],v3(x0,y01,z1),v3(x1,y11,z1),v3(x1,y10,z0),v3(x0,y00,z0),tx*rep+uo,ty*rep,(tx+1)*rep+uo,(ty+1)*rep,c,c,c,c);
+      /* Round exposed outside corners of asphalt runs.  A six-segment
+       * concrete return is cheap on PSP and removes the square pixel-step
+       * silhouette where a street turns into a sidewalk or plaza. */
+      if(cl==0){
+        uint32_t sc=C3(178*tr,176*tg,170*tb);
+        if(!tile_road(tx-1,ty)&&!tile_road(tx,ty-1)) road_corner_wedge(&gb[1],x0,z0,-1,-1,3.14159265f,4.71238898f,sc);
+        if(!tile_road(tx+1,ty)&&!tile_road(tx,ty-1)) road_corner_wedge(&gb[1],x1,z0,1,-1,4.71238898f,6.28318531f,sc);
+        if(!tile_road(tx+1,ty)&&!tile_road(tx,ty+1)) road_corner_wedge(&gb[1],x1,z1,1,1,0.0f,1.57079633f,sc);
+        if(!tile_road(tx-1,ty)&&!tile_road(tx,ty+1)) road_corner_wedge(&gb[1],x0,z1,-1,1,1.57079633f,3.14159265f,sc);
+      }
       /* curbs & banks: neighbours lower */
       for(int k=tx;k<=e;k++){ float ax=k*TS,bx=(k+1)*TS;
         float ny=tile_gy(k,ty-1); if(gy-ny>0.01f){ uint32_t cc=cl==3?gcol:C3(215*tr,213*tg,208*tb); bk_quad(&curb,v3(ax,ny,z0),v3(bx,ny,z0),v3(bx,gy,z0),v3(ax,gy,z0),0,0,1,1,cc,cc,cc,cc); }
