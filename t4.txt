@@ -1,0 +1,6 @@
+tp 190 262 3.14
+run 3 0 0 0
+car
+run 20 0 -1 1
+time 18.2
+shot m1.ppm

@@ -1,0 +1,55 @@
+name: test-psp
+on:
+  push: { branches: [psp-test] }
+permissions: { contents: write }
+jobs:
+  build-evboots:
+    runs-on: ubuntu-latest
+    container: ghcr.io/pspdev/pspdev:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build autotest EBOOTs
+        run: |
+          for n in 1 2 3; do
+            make clean >/dev/null 2>&1 || true
+            rm -f src/*.o
+            make -j2 CFLAGS="-O2 -G0 -fno-strict-aliasing -w -DAUTOTEST=$n" >/dev/null
+            mkdir -p out/t$n && cp EBOOT.PBP out/t$n/
+          done
+          make clean >/dev/null 2>&1 || true; rm -f src/*.o
+          ls -la out/*
+      - uses: actions/upload-artifact@v4
+        with: { name: autotest-ebooks, path: out }
+  run-ppsspp:
+    needs: build-evboots
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: autotest-ebooks, path: out }
+      - uses: actions/cache@v4
+        id: cache
+        with: { path: ppsspp-build, key: ppsspp-headless-v1 }
+      - name: Build PPSSPPHeadless
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cmake build-essential libsdl2-dev libgl1-mesa-dev libglu1-mesa-dev libfontconfig1-dev libcurl4-openssl-dev zlib1g-dev python3 pkg-config >/dev/null
+          git clone -q --depth 1 --recurse-submodules --shallow-submodules https://github.com/hrydgard/ppsspp.git ppsspp
+          mkdir -p ppsspp-build && cd ppsspp-build
+          cmake ../ppsspp -DHEADLESS=ON -DUSING_QT_UI=OFF -DUSE_WAYLAND_WSI=OFF -DUSING_X11_VULKAN=OFF -DCMAKE_BUILD_TYPE=Release >/dev/null
+          make -j4 PPSSPPHeadless 2>&1 | tail -3
+      - name: Run tests
+        run: |
+          sudo apt-get install -y -qq libsdl2-2.0-0 >/dev/null 2>&1 || true
+          mkdir -p res
+          cd ppsspp-build
+          ls
+          for n in 1 2 3; do
+            ./PPSSPPHeadless --graphics=software --timeout=240 --screenshot-save=../res/shot$n.png ../out/t$n/EBOOT.PBP > ../res/log$n.txt 2>&1 || echo "exit $?" >> ../res/log$n.txt
+          done
+          cd ..; ls -la res; tail -n 8 res/log*.txt
+      - name: Publish results
+        run: |
+          rm -rf /tmp/pub && mkdir /tmp/pub && cp res/* /tmp/pub/
+          cd /tmp/pub && git init -q -b psp-test-results && git config user.email a@b.c && git config user.name ci && git add -A && git commit -qm "results $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" psp-test-results
