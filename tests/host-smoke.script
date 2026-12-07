@@ -1,4 +1,4 @@
-# Spawn, enter and drive the starter lowrider, brake to a stop, exit, walk, then exercise trading.
+# Spawn, drive, brake, exit, walk, then exercise a buy/sell transaction in the trade menu.
 time 12
 shot artifacts/01-spawn.ppm
 car
@@ -11,5 +11,17 @@ run 24 0 -1 1
 shot artifacts/03-on-foot.ppm
 trade
 shot artifacts/04-trading.ppm
+run 1 0 0 512
+run 1 0 0 0
+run 1 0 0 512
+run 1 0 0 0
+run 1 0 0 512
+run 1 0 0 0
+run 1 0 0 512
+run 1 0 0 0
+run 1 0 0 1
+run 1 0 0 0
+run 1 0 0 2
+shot artifacts/05-trade-transaction.ppm
 run 1 0 0 8
-shot artifacts/05-after-trade.ppm
+shot artifacts/06-after-trade.ppm
