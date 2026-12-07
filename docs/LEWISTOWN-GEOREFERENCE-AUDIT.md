@@ -115,3 +115,18 @@ python tools/bake_lidar_terrain.py path/to/mifflin_bare_earth.tif --georef build
 These tools do not invent a transform or silently enable the flat-grid replacement.
 
 Until those checks pass, do not replace `src/terrain_data.h` with guessed elevations.
+
+## County road centerline retrieval
+
+The official County `roads_101326` FeatureServer is confirmed in the Hosted
+services directory. A new utility, `tools/fetch_mifflin_roads.py`, discovers
+its polyline layers and downloads features intersecting an explicitly supplied
+EPSG:3857 bounding box. It requests road attributes and geometry in EPSG:3857,
+handles multiple feature layers and batches object IDs to respect service
+record limits.
+
+The script intentionally requires `--bbox XMIN YMIN XMAX YMAX`; it does not
+invent a Lewistown extent while the game-to-world transform is unresolved.
+Once four or more map control points establish that transform, the fitted
+extent can be passed directly to this downloader for a real centerline
+comparison. No geographic alignment or terrain heights are asserted yet.
