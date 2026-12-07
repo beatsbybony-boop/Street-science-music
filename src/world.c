@@ -136,6 +136,21 @@ static uint32_t road_edge_tint(int tx,int ty,int corner,uint32_t road,uint32_t s
   int sr=(shoulder&255),sg=(shoulder>>8)&255,sb=(shoulder>>16)&255;
   return RGBA((int)(sr+(rr-sr)*t),(int)(sg+(rg-sg)*t),(int)(sb+(rb-sb)*t),255);
 }
+static uint32_t road_surface_tint(float x,float z,uint32_t road,uint32_t shoulder){
+  float gx=x/TS-0.5f, gz=z/TS-0.5f;
+  int ix=(int)floorf(gx), iz=(int)floorf(gz);
+  float fx=gx-ix, fz=gz-iz;
+  float a=tile_road(ix,iz)*(1.0f-fx)+tile_road(ix+1,iz)*fx;
+  float b=tile_road(ix,iz+1)*(1.0f-fx)+tile_road(ix+1,iz+1)*fx;
+  float t=a*(1.0f-fz)+b*fz;
+  /* Smoothstep preserves full asphalt through the lane centre and feathers
+   * the perimeter across the final portion of the neighbouring cell. */
+  t=t<0.12f?0.0f:t>0.88f?1.0f:(t-0.12f)/0.76f;
+  t=t*t*(3.0f-2.0f*t);
+  int rr=road&255, rg=(road>>8)&255, rb=(road>>16)&255;
+  int sr=shoulder&255, sg=(shoulder>>8)&255, sb=(shoulder>>16)&255;
+  return RGBA((int)(sr+(rr-sr)*t),(int)(sg+(rg-sg)*t),(int)(sb+(rb-sb)*t),255);
+}
 static void road_corner_wedge(Bk*b,float x,float z,int sx,int sz,float a0,float a1,uint32_t col){
   const float r=0.72f, step=(a1-a0)/6.0f;
   float cx=x+sx*r, cz=z+sz*r;
@@ -202,10 +217,30 @@ void world_draw(V3 eye,V3 fwd,float tm){
       uint32_t c=gcol; if(cl==2||cl==7){ int hsh=hash2(tx,ty)%24; int r=255-hsh,gg=255-hsh/2; c=C3(r*tr,gg*tg,255*tb);}
       float y00=ground_y(x0,z0), y10=ground_y(x1,z0), y11=ground_y(x1,z1), y01=ground_y(x0,z1);
       if(cl==0){
+        /* Subdivide asphalt into a small regular patch grid and evaluate a
+         * continuous road-coverage field at every vertex.  This removes the
+         * harsh one-cell colour steps on diagonal streets and gives the
+         * road/shoulder boundary a soft, rounded falloff without expensive
+         * per-frame contour tracing or dynamic allocation. */
+        const int ROAD_SUB=4;
         uint32_t shoulder=C3(154*tr,153*tg,151*tb);
-        uint32_t c0=road_edge_tint(tx,ty,0,c,shoulder),c1=road_edge_tint(tx,ty,1,c,shoulder);
-        uint32_t c2=road_edge_tint(tx,ty,2,c,shoulder),c3=road_edge_tint(tx,ty,3,c,shoulder);
-        bk_quad(&gb[cl],v3(x0,y01,z1),v3(x1,y11,z1),v3(x1,y10,z0),v3(x0,y00,z0),tx*rep+uo,ty*rep,(tx+1)*rep+uo,(ty+1)*rep,c3,c2,c1,c0);
+        for(int rz=0;rz<ROAD_SUB;rz++) for(int rx=0;rx<ROAD_SUB;rx++){
+          float xa=x0+(x1-x0)*(float)rx/ROAD_SUB;
+          float xb=x0+(x1-x0)*(float)(rx+1)/ROAD_SUB;
+          float za=z0+(z1-z0)*(float)rz/ROAD_SUB;
+          float zb=z0+(z1-z0)*(float)(rz+1)/ROAD_SUB;
+          float ua=tx*rep+uo+rep*(float)rx/ROAD_SUB;
+          float ub=tx*rep+uo+rep*(float)(rx+1)/ROAD_SUB;
+          float va=ty*rep+rep*(float)rz/ROAD_SUB;
+          float vb=ty*rep+rep*(float)(rz+1)/ROAD_SUB;
+          uint32_t ca=road_surface_tint(xa,za,c,shoulder);
+          uint32_t cb=road_surface_tint(xb,za,c,shoulder);
+          uint32_t cc=road_surface_tint(xb,zb,c,shoulder);
+          uint32_t cd=road_surface_tint(xa,zb,c,shoulder);
+          bk_quad(&gb[cl],v3(xa,ground_y(xa,zb),zb),v3(xb,ground_y(xb,zb),zb),
+                  v3(xb,ground_y(xb,za),za),v3(xa,ground_y(xa,za),za),
+                  ua,vb,ub,va,cd,cc,cb,ca);
+        }
       } else bk_quad(&gb[cl],v3(x0,y01,z1),v3(x1,y11,z1),v3(x1,y10,z0),v3(x0,y00,z0),tx*rep+uo,ty*rep,(tx+1)*rep+uo,(ty+1)*rep,c,c,c,c);
       /* Round exposed outside corners of asphalt runs.  A six-segment
        * concrete return is cheap on PSP and removes the square pixel-step
