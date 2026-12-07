@@ -5,7 +5,21 @@ The runtime terrain grid is 129 x 129 and is sampled bilinearly. The best local
 reference found so far is Mifflin County's official 10-foot contour feature
 service; a 3 m Pennsylvania lidar-derived DEM is also catalogued by PASDA.
 
-## Preferred local elevation reference
+## Preferred local elevation references
+
+**First choice: PASDA USGS QL2 LiDAR for Mifflin County, PA 2017.** The dedicated
+county dataset includes 1 m bare-earth DEM tiles derived from a survey with nominal
+0.7 m pulse spacing. Its horizontal CRS is NAD83(2011) UTM Zone 18 and its vertical
+datum is NAVD88 GEOID12B in metres. It is local and substantially finer than 10 m
+USGS 3DEP:
+https://www.pasda.psu.edu/uci/SearchResults.aspx?originator=U+S+Geological+Survey
+
+**Comparison source: Pennsylvania North Central LiDAR 2019 QL2 DEM - South.** Its
+bare-earth DEM has 2.5 ft (about 0.76 m) cells and includes regional Mifflin coverage:
+https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=1824
+
+The county contour layer is an additional validation source, not a substitute for
+the bare-earth raster when producing the final heightfield.
 
 Mifflin County publishes a Lewistown-specific 10-foot contour layer:
 
@@ -27,7 +41,29 @@ Lewistown tile and download access are confirmed. USGS 3DEP 1/3-arc-second
 
 `https://catalog.data.gov/dataset/1-3rd-arc-second-digital-elevation-models-dems-usgs-national-map-3dep-downloadable-data-co`
 
-## Current bake tool
+## Georeference fitting and local LiDAR bake
+
+The original game-map transform is still absent, so the flat runtime grid remains
+intentionally unchanged. Two new tools make the recovery and bake reproducible:
+
+1. `tools/fit_map_georef.py` reads control points in `tile_x,tile_y,longitude,latitude`
+   CSV format, fits an affine tile-centre-to-UTM transform, and writes a JSON manifest.
+   It requires four or more independent controls, rejects collinear points, and rejects
+   fits whose maximum residual exceeds 8 m.
+2. `tools/bake_lidar_terrain.py` samples a local bare-earth GeoTIFF at all 129 x 129
+   terrain grid vertices using that manifest. It refuses missing DEM coverage, invalid
+   elevations, an unverified manifest, or implausible relief.
+
+Install the dependencies and run only after the controls have been checked against
+the county road/imagery layers:
+
+```sh
+python -m pip install numpy pyproj rasterio
+python tools/fit_map_georef.py controls.csv --out build/lewistown_georef.json
+python tools/bake_lidar_terrain.py path/to/mifflin_bare_earth.tif --georef build/lewistown_georef.json
+```
+
+## Current USGS fallback bake tool
 
 Install Python 3, then:
 
@@ -75,9 +111,10 @@ building bases, road markings, railway details, trees, streetlights, parked/movi
 cars, pedestrians, and the chase camera. The checked-in grid is still deliberately
 flat (all zeroes), so no real Lewistown elevation is visible in the game yet.
 
-The next implementation task is to recover or reconstruct the game-map transform,
-query the county's 10-foot contours and/or obtain the PASDA 3 m DEM, generate the
-129 x 129 height field, and validate it visually before switching the grid on.
+The next implementation task is to match the game's named road network against
+Mifflin County GIS roads and imagery to obtain four or more independent control
+points, then obtain the PASDA 2017/2019 bare-earth DEM tiles, generate the 129 x 129
+height field, and validate it visually before switching the grid on.
 
 ## Source and attribution
 
