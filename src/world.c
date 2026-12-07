@@ -82,8 +82,20 @@ typedef struct { Vtx*v; int n,cap; } Bk;
 static Bk gb[8], curb, roofb, facb[18][2], decal_y, decal_w, rail_b;
 static void bk_reset(Bk*b){ b->n=0; }
 static Vtx* bk_add(Bk*b,int k){ if(b->n+k>b->cap){ b->cap=b->cap?b->cap*2:2048; while(b->cap<b->n+k)b->cap*=2; b->v=realloc(b->v,b->cap*sizeof(Vtx)); } Vtx*r=b->v+b->n; b->n+=k; return r; }
+typedef struct { V3 p; float u,v; uint32_t c; } Cn;
+static V3 g_eye;
+static uint32_t cmix(uint32_t a,uint32_t b){ return RGBA((((a&255)+(b&255))>>1),((((a>>8)&255)+((b>>8)&255))>>1),((((a>>16)&255)+((b>>16)&255))>>1),((((a>>24)&255)+((b>>24)&255))>>1)); }
+static Cn cmid(Cn a,Cn b){ Cn m; m.p=v3mul(v3add(a.p,b.p),0.5f); m.u=(a.u+b.u)*0.5f; m.v=(a.v+b.v)*0.5f; m.c=cmix(a.c,b.c); return m; }
+static void quad_rec(Bk*bk,Cn A,Cn B,Cn C,Cn D,int depth){
+  /* PSP rejects triangles with vertices far outside the guard band, so split big quads near the camera */
+  float l1=v3len(v3sub(B.p,A.p)),l2=v3len(v3sub(D.p,A.p)); V3 ctr=v3mul(v3add(A.p,C.p),0.5f); float d=v3len(v3sub(ctr,g_eye)); float lim=d*0.55f; if(lim<2.5f)lim=2.5f;
+  if(depth<7&&(l1>lim||l2>lim)){
+    if(l1>=l2){ Cn M1=cmid(A,B),M2=cmid(D,C); quad_rec(bk,A,M1,M2,D,depth+1); quad_rec(bk,M1,B,C,M2,depth+1); }
+    else { Cn M1=cmid(A,D),M2=cmid(B,C); quad_rec(bk,A,B,M2,M1,depth+1); quad_rec(bk,M1,M2,C,D,depth+1); }
+    return; }
+  Vtx*v=bk_add(bk,6); v[0]=(Vtx){A.u,A.v,A.c,A.p.x,A.p.y,A.p.z}; v[1]=(Vtx){B.u,B.v,B.c,B.p.x,B.p.y,B.p.z}; v[2]=(Vtx){C.u,C.v,C.c,C.p.x,C.p.y,C.p.z}; v[3]=v[0]; v[4]=v[2]; v[5]=(Vtx){D.u,D.v,D.c,D.p.x,D.p.y,D.p.z}; }
 static void bk_quad(Bk*b,V3 a,V3 bb,V3 c,V3 d,float u0,float v0,float u1,float v1,uint32_t ca,uint32_t cb,uint32_t cc,uint32_t cd){
-  Vtx*v=bk_add(b,6); v[0]=(Vtx){u0,v1,ca,a.x,a.y,a.z}; v[1]=(Vtx){u1,v1,cb,bb.x,bb.y,bb.z}; v[2]=(Vtx){u1,v0,cc,c.x,c.y,c.z}; v[3]=v[0]; v[4]=v[2]; v[5]=(Vtx){u0,v0,cd,d.x,d.y,d.z}; }
+  Cn A={a,u0,v1,ca},B={bb,u1,v1,cb},C={c,u1,v0,cc},D={d,u0,v0,cd}; quad_rec(b,A,B,C,D,0); }
 static uint32_t C3(float r,float g,float b){ int R=r>255?255:r<0?0:(int)r,G=g>255?255:g<0?0:(int)g,B=b>255?255:b<0?0:(int)b; return RGBA(R,G,B,255); }
 static uint32_t shc(const uint8_t*c,float k,float tr,float tg,float tb){ int r=c[0]*k*tr,g=c[1]*k*tg,b=c[2]*k*tb; return RGBA(r>255?255:r,g>255?255:g,b>255?255:b,255); }
 static uint8_t midmark[MAP_H][MAP_W]; /* 1: centre line along z (vertical), 2: along x */
@@ -99,7 +111,7 @@ void world_draw(V3 eye,V3 fwd,float tm){
   float dl=daylight; float tr=0.62f+0.5f*dl,tg=0.56f+0.44f*dl,tb=0.70f+0.20f*dl; tr+=0.06f; tb-=0.06f; if(dl>0.45f&&dl<0.85f){ tr+=0.12f; tb-=0.08f; }
   float amb=0.55f+0.45f*dl; (void)amb;
   for(int i=0;i<8;i++)bk_reset(&gb[i]); bk_reset(&curb); bk_reset(&roofb); for(int s=0;s<18;s++)for(int g=0;g<2;g++)bk_reset(&facb[s][g]); bk_reset(&decal_y); bk_reset(&decal_w); bk_reset(&rail_b);
-  int R=world_R; int cx=(int)floorf(eye.x/TS),cy=(int)floorf(eye.z/TS);
+  g_eye=eye; int R=world_R; int cx=(int)floorf(eye.x/TS),cy=(int)floorf(eye.z/TS);
   uint32_t white=0; (void)white; int night=dl<0.45f;
   uint32_t gcol=C3(255*tr,255*tg,255*tb);
   for(int ty=cy-R;ty<=cy+R;ty++){ if(ty<0||ty>=MAP_H) continue;
