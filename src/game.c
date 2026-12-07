@@ -26,7 +26,7 @@ static unsigned R(void){ seed=seed*1664525u+1013904223u; return seed>>8; }
 static float RF(void){ return (R()&65535)/65535.0f; }
 static void say(const char*a){ strncpy(banner,a,63); banner_t=3.5f; }
 static void say_lines(const char*a,const char*b,const char*c){ strncpy(msg[0],a?a:"",63);strncpy(msg[1],b?b:"",63);strncpy(msg[2],c?c:"",63); msg_t=5.0f; }
-static V3 tilev(float tx,float ty){ return v3(tx*TS,0,ty*TS); }
+static V3 tilev(float tx,float ty){ float x=tx*TS,z=ty*TS; return v3(x,ground_y(x,z),z); }
 /* ---------- static props ---------- */
 typedef struct { float x,z; } P2; static P2 *trees; static int ntree; static P2 *lamps; static int nlamp;
 static void build_props(void){
@@ -211,7 +211,7 @@ void game_frame(const Pad*p,float dt){
     /* sun glow near horizon at golden hour */ } gfx_mode2d(0);
   gfx_set_cam(P,V); mat_id(I); gfx_model(I); gfx_fog(70,260,hor); static float tm; tm+=dt; world_draw(eye,fw,tm);
   float tr=0.62f+0.5f*daylight,tg=0.58f+0.46f*daylight,tb=0.72f+0.28f*daylight; if(tr>1.05f)tr=1.05f; if(tg>1.02f)tg=1.02f; if(tb>1.0f)tb=1.0f; float amb=0.5f+0.4f*daylight;
-  /* props */ for(int i=0;i<ntree;i++){ float dx=trees[i].x-eye.x,dz=trees[i].z-eye.z; if(dx*dx+dz*dz>70*70) continue; if(dx*fw.x+dz*fw.z<-5) continue; float M[16]; mat_trans(M,trees[i].x,0,trees[i].z); mesh_draw(&tree_m,M,amb,tr,tg,tb); }
+  /* props */ for(int i=0;i<ntree;i++){ float dx=trees[i].x-eye.x,dz=trees[i].z-eye.z; if(dx*dx+dz*dz>70*70) continue; if(dx*fw.x+dz*fw.z<-5) continue; float M[16]; mat_trans(M,trees[i].x,ground_y(trees[i].x,trees[i].z),trees[i].z); mesh_draw(&tree_m,M,amb,tr,tg,tb); }
   for(int i=0;i<nlamp;i++){ float dx=lamps[i].x-eye.x,dz=lamps[i].z-eye.z; if(dx*dx+dz*dz>90*90) continue; if(dx*fw.x+dz*fw.z<-5) continue; float M[16],Rr[16],T[16]; int ty=(int)(lamps[i].z/TS),tx=(int)(lamps[i].x/TS); float ang=tile_road(tx+1,ty)?-1.5708f:tile_road(tx-1,ty)?1.5708f:tile_road(tx,ty+1)?3.14159f*0:0; mat_trans(T,lamps[i].x,ground_y(lamps[i].x,lamps[i].z),lamps[i].z); mat_roty(Rr,ang+1.5708f); mat_mul(M,T,Rr); mesh_draw(&lamp_m,M,amb,1,1,1);
     if(daylight<0.5f){ float k=(0.5f-daylight)*2; gfx_blend(1); glow_quad(v3(lamps[i].x+sinf(ang+1.5708f)*0.95f,5.7f,lamps[i].z+cosf(ang+1.5708f)*0.95f),1.4f,RGBA(255,230,160,(int)(200*k))); Vtx*v=gfx_alloc(6); uint32_t gc=RGBA(255,220,140,(int)(90*k)); float y=0.05f; V3 c=v3(lamps[i].x+sinf(ang+1.5708f)*2,y,lamps[i].z+cosf(ang+1.5708f)*2); float r=5; v[0]=(Vtx){0,0,gc,c.x-r,y,c.z-r};v[1]=(Vtx){1,0,gc,c.x+r,y,c.z-r};v[2]=(Vtx){1,1,gc,c.x+r,y,c.z+r};v[3]=v[0];v[4]=v[2];v[5]=(Vtx){0,1,gc,c.x-r,y,c.z+r}; gfx_tex(tex_glow); gfx_tris(v,6); gfx_blend(0); } }
   /* markers */ for(int s=0;s<6;s++){ V3 mp=v3((spot_pos[s][0]+0.5f)*TS,0.1f,(spot_pos[s][1]+0.5f)*TS); if(v3len(v3sub(mp,eye))<200) draw_marker(mp,tm,RGBA(255,210,40,255)); }
