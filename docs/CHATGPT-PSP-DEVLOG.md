@@ -110,3 +110,11 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 
 - Follow-up tuning keeps the contour threshold broad (0.30 road coverage) so the corner treatment rounds isolated/diagonal edges without visibly pinching ordinary straight road width.
 - Tuned the road-contour isovalue down to 0.25 after the first host preview showed too much concrete intrusion at narrow road corners; this keeps the lane width closer to the source map while retaining corner clipping where the coverage field actually drops away.
+
+
+## Procedural downtown rooftop detail pass (2026-12-07)
+
+- Added deterministic rooftop HVAC housings with paired condenser-fan details to larger building roof runs in `src/world.c`.
+- Details are generated from existing map/building geometry and procedural colors; no generated image textures or external assets are required.
+- The new roof equipment is deliberately sparse and deterministic to keep the PSP geometry budget controlled.
+- Commit: `66c1061e81e9f6fbec5536cd8388f48ea57e0643`. PSP/host CI verification is pending for this commit.
