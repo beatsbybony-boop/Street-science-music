@@ -136,20 +136,55 @@ static uint32_t road_edge_tint(int tx,int ty,int corner,uint32_t road,uint32_t s
   int sr=(shoulder&255),sg=(shoulder>>8)&255,sb=(shoulder>>16)&255;
   return RGBA((int)(sr+(rr-sr)*t),(int)(sg+(rg-sg)*t),(int)(sb+(rb-sb)*t),255);
 }
-static uint32_t road_surface_tint(float x,float z,uint32_t road,uint32_t shoulder){
+typedef struct { float x,z,u,v,cov; } RoadPt;
+static float road_coverage(float x,float z){
   float gx=x/TS-0.5f, gz=z/TS-0.5f;
   int ix=(int)floorf(gx), iz=(int)floorf(gz);
   float fx=gx-ix, fz=gz-iz;
   float a=tile_road(ix,iz)*(1.0f-fx)+tile_road(ix+1,iz)*fx;
   float b=tile_road(ix,iz+1)*(1.0f-fx)+tile_road(ix+1,iz+1)*fx;
-  float t=a*(1.0f-fz)+b*fz;
-  /* Smoothstep preserves full asphalt through the lane centre and feathers
-   * the perimeter across the final portion of the neighbouring cell. */
-  t=t<0.12f?0.0f:t>0.88f?1.0f:(t-0.12f)/0.76f;
-  t=t*t*(3.0f-2.0f*t);
-  int rr=road&255, rg=(road>>8)&255, rb=(road>>16)&255;
-  int sr=shoulder&255, sg=(shoulder>>8)&255, sb=(shoulder>>16)&255;
-  return RGBA((int)(sr+(rr-sr)*t),(int)(sg+(rg-sg)*t),(int)(sb+(rb-sb)*t),255);
+  return a*(1.0f-fz)+b*fz;
+}
+static RoadPt road_lerp(RoadPt a,RoadPt b,float t){
+  RoadPt p={a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t,
+    a.u+(b.u-a.u)*t,a.v+(b.v-a.v)*t,0.5f};
+  return p;
+}
+/* Clip each small road patch against the bilinear road-coverage contour.
+ * The sidewalk tile is drawn underneath, so the resulting asphalt boundary
+ * is genuinely rounded rather than merely darkened at the tile corners. */
+static void road_patch(Bk *b,float x0,float x1,float z0,float z1,
+                       float u0,float u1,float v0,float v1,
+                       uint32_t asphalt,uint32_t shoulder){
+  const int SUB=6;
+  for(int iz=0;iz<SUB;iz++) for(int ix=0;ix<SUB;ix++){
+    float xa=x0+(x1-x0)*(float)ix/SUB, xb=x0+(x1-x0)*(float)(ix+1)/SUB;
+    float za=z0+(z1-z0)*(float)iz/SUB, zb=z0+(z1-z0)*(float)(iz+1)/SUB;
+    float ua=u0+(u1-u0)*(float)ix/SUB, ub=u0+(u1-u0)*(float)(ix+1)/SUB;
+    float va=v0+(v1-v0)*(float)iz/SUB, vb=v0+(v1-v0)*(float)(iz+1)/SUB;
+    RoadPt in[4]={{xa,zb,ua,vb,road_coverage(xa,zb)},
+                  {xb,zb,ub,vb,road_coverage(xb,zb)},
+                  {xb,za,ub,va,road_coverage(xb,za)},
+                  {xa,za,ua,va,road_coverage(xa,za)}};
+    RoadPt out[8]; int n=0;
+    for(int k=0;k<4;k++){
+      RoadPt a=in[k], q=in[(k+1)&3]; int ai=a.cov>=0.5f, qi=q.cov>=0.5f;
+      if(ai&&qi) out[n++]=q;
+      else if(ai&&!qi) out[n++]=road_lerp(a,q,(0.5f-a.cov)/(q.cov-a.cov));
+      else if(!ai&&qi){ out[n++]=road_lerp(a,q,(0.5f-a.cov)/(q.cov-a.cov)); out[n++]=q; }
+    }
+    if(n<3) continue;
+    for(int k=1;k<n-1;k++){
+      RoadPt p[3]={out[0],out[k],out[k+1]}; Vtx *v=bk_add(b,3);
+      for(int j=0;j<3;j++){
+        float t=p[j].cov;
+        int ar=asphalt&255,ag=(asphalt>>8)&255,ab=(asphalt>>16)&255;
+        int sr=shoulder&255,sg=(shoulder>>8)&255,sb=(shoulder>>16)&255;
+        uint32_t col=RGBA((int)(sr+(ar-sr)*t),(int)(sg+(ag-sg)*t),(int)(sb+(ab-sb)*t),255);
+        v[j]=(Vtx){p[j].u,p[j].v,col,p[j].x,ground_y(p[j].x,p[j].z)+0.012f,p[j].z};
+      }
+    }
+  }
 }
 static void road_corner_wedge(Bk*b,float x,float z,int sx,int sz,float a0,float a1,uint32_t col){
   const float r=0.72f, step=(a1-a0)/6.0f;
@@ -217,40 +252,19 @@ void world_draw(V3 eye,V3 fwd,float tm){
       uint32_t c=gcol; if(cl==2||cl==7){ int hsh=hash2(tx,ty)%24; int r=255-hsh,gg=255-hsh/2; c=C3(r*tr,gg*tg,255*tb);}
       float y00=ground_y(x0,z0), y10=ground_y(x1,z0), y11=ground_y(x1,z1), y01=ground_y(x0,z1);
       if(cl==0){
-        /* Subdivide asphalt into a small regular patch grid and evaluate a
-         * continuous road-coverage field at every vertex.  This removes the
-         * harsh one-cell colour steps on diagonal streets and gives the
-         * road/shoulder boundary a soft, rounded falloff without expensive
-         * per-frame contour tracing or dynamic allocation. */
-        const int ROAD_SUB=4;
         uint32_t shoulder=C3(154*tr,153*tg,151*tb);
-        for(int rz=0;rz<ROAD_SUB;rz++) for(int rx=0;rx<ROAD_SUB;rx++){
-          float xa=x0+(x1-x0)*(float)rx/ROAD_SUB;
-          float xb=x0+(x1-x0)*(float)(rx+1)/ROAD_SUB;
-          float za=z0+(z1-z0)*(float)rz/ROAD_SUB;
-          float zb=z0+(z1-z0)*(float)(rz+1)/ROAD_SUB;
-          float ua=tx*rep+uo+rep*(float)rx/ROAD_SUB;
-          float ub=tx*rep+uo+rep*(float)(rx+1)/ROAD_SUB;
-          float va=ty*rep+rep*(float)rz/ROAD_SUB;
-          float vb=ty*rep+rep*(float)(rz+1)/ROAD_SUB;
-          uint32_t ca=road_surface_tint(xa,za,c,shoulder);
-          uint32_t cb=road_surface_tint(xb,za,c,shoulder);
-          uint32_t cc=road_surface_tint(xb,zb,c,shoulder);
-          uint32_t cd=road_surface_tint(xa,zb,c,shoulder);
-          bk_quad(&gb[cl],v3(xa,ground_y(xa,zb),zb),v3(xb,ground_y(xb,zb),zb),
-                  v3(xb,ground_y(xb,za),za),v3(xa,ground_y(xa,za),za),
-                  ua,vb,ub,va,cd,cc,cb,ca);
-        }
+        /* Keep a concrete shoulder beneath the clipped asphalt. */
+        bk_quad(&gb[1],v3(x0,y01,z1),v3(x1,y11,z1),v3(x1,y10,z0),v3(x0,y00,z0),
+                tx*0.5f,ty*0.5f,(tx+1)*0.5f,(ty+1)*0.5f,
+                shoulder,shoulder,shoulder,shoulder);
+        road_patch(&gb[0],x0,x1,z0,z1,tx*rep+uo,(tx+1)*rep+uo,
+                   ty*rep,(ty+1)*rep,c,shoulder);
       } else bk_quad(&gb[cl],v3(x0,y01,z1),v3(x1,y11,z1),v3(x1,y10,z0),v3(x0,y00,z0),tx*rep+uo,ty*rep,(tx+1)*rep+uo,(ty+1)*rep,c,c,c,c);
       /* Round exposed outside corners of asphalt runs.  A six-segment
        * concrete return is cheap on PSP and removes the square pixel-step
        * silhouette where a street turns into a sidewalk or plaza. */
       if(cl==0){
         uint32_t sc=C3(178*tr,176*tg,170*tb);
-        if(!tile_road(tx-1,ty)&&!tile_road(tx,ty-1)) road_corner_wedge(&gb[1],x0,z0,-1,-1,3.14159265f,4.71238898f,sc);
-        if(!tile_road(tx+1,ty)&&!tile_road(tx,ty-1)) road_corner_wedge(&gb[1],x1,z0,1,-1,4.71238898f,6.28318531f,sc);
-        if(!tile_road(tx+1,ty)&&!tile_road(tx,ty+1)) road_corner_wedge(&gb[1],x1,z1,1,1,0.0f,1.57079633f,sc);
-        if(!tile_road(tx-1,ty)&&!tile_road(tx,ty+1)) road_corner_wedge(&gb[1],x0,z1,-1,1,1.57079633f,3.14159265f,sc);
         /* A narrow, continuous curb fillet softens the hard asphalt-to-
          * sidewalk seam along straight edges as well as rounded corners. */
         const float cw=0.24f;
