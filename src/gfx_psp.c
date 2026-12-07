@@ -31,7 +31,7 @@ void gfx_init(void){
   sceGuBlendFunc(GU_ADD,GU_SRC_ALPHA,GU_ONE_MINUS_SRC_ALPHA,0,0);
   sceGuAlphaFunc(GU_GREATER,8,0xff); sceGuEnable(GU_ALPHA_TEST);
   sceGuTexFilter(GU_LINEAR,GU_LINEAR);
-  sceGuTexFunc(GU_TEX_MODULATE,GU_TCC_RGBA);
+  sceGuTexFunc(GU_TFX_MODULATE,GU_TCC_RGBA);
   sceGuFinish(); sceGuSync(0,0); sceDisplayWaitVblankStart(); sceGuDisplay(GU_TRUE);
 }
 void gfx_begin(uint32_t c){
