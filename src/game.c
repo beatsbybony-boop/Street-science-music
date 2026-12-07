@@ -86,12 +86,12 @@ static void car_collisions(float dt){
     /* peds */ if(fabsf(a->v)>2.5f) for(int k=0;k<N_PEDS;k++){ Ped*p=&peds[k]; if(!p->used||p->down>0) continue; V3 d=v3sub(p->p,a->p); if(d.x*d.x+d.z*d.z<2.2f*2.2f){ float f=d.x*sinf(a->yaw)+d.z*cosf(a->yaw); if(fabsf(f)<2.6f) ped_hit_by_car(p,a); } } } }
 /* ---------- peds ---------- */
 static void ped_hit_by_car(Ped*p,Car*c){ if(p->down>0) return; p->down=8; p->hp=0; if(c->ai==AI_PLAYER){ heat+=1.2f; say("HIT AND RUN!"); } shake=0.2f; }
-static void spawn_ped(V3 around){ for(int i=0;i<N_PEDS;i++) if(!peds[i].used){ for(int t=0;t<20;t++){ float a=RF()*6.28f,d=18+RF()*45; float x=around.x+cosf(a)*d,z=around.z+sinf(a)*d; int tx=(int)(x/TS),ty=(int)(z/TS); if(!tile_walk(tx,ty)&&!(MAP_GROUND(tx,ty)==T_GRASS&&!MAP_HT(tx,ty)&&(R()&3)==0)) continue; Ped*p=&peds[i]; memset(p,0,sizeof*p); p->used=1; p->p=v3(x,ground_y(x,z),z); p->yaw=RF()*6.28f; p->cloth=R()%6; p->hp=20; p->speed=1.0f+RF()*0.6f; return; } return; } }
+static void spawn_ped(V3 around){ for(int i=0;i<N_PEDS;i++) if(!peds[i].used){ for(int t=0;t<20;t++){ float a=RF()*6.28f,d=18+RF()*45; float x=around.x+cosf(a)*d,z=around.z+sinf(a)*d; int tx=(int)floorf(x/TS),ty=(int)floorf(z/TS); if(tx<0||ty<0||tx>=MAP_W||ty>=MAP_H) continue; int tg=MAP_GROUND(tx,ty); if(!tile_walk(tx,ty)&&!(tg==T_GRASS&&!MAP_HT(tx,ty)&&(R()&3)==0)) continue; Ped*p=&peds[i]; memset(p,0,sizeof*p); p->used=1; p->p=v3(x,ground_y(x,z),z); p->yaw=RF()*6.28f; p->cloth=R()%6; p->hp=20; p->speed=1.0f+RF()*0.6f; return; } return; } }
 static void ped_update(Ped*p,float dt){
   if(p->down>0){ p->down-=dt; if(p->down<=0) p->used=0; return; }
   p->turn-=dt; if(p->turn<=0){ p->turn=1+RF()*4; p->yaw+=(RF()-0.5f)*2.4f; }
   float sp=p->flee>0?4.2f:p->speed; if(p->flee>0)p->flee-=dt; float nx=p->p.x+sinf(p->yaw)*sp*dt,nz=p->p.z+cosf(p->yaw)*sp*dt; int tx=(int)(nx/TS),ty=(int)(nz/TS);
-  int okt=tile_walk(tx,ty)||tile_road(tx,ty)&&(MAP_GROUND(tx,ty)==T_XWALK_H||MAP_GROUND(tx,ty)==T_XWALK_V)||(MAP_GROUND(tx,ty)==T_GRASS&&!MAP_HT(tx,ty)); if(!okt||solid_at(nx,nz)){ p->yaw+=2.0f+RF(); } else { p->p.x=nx;p->p.z=nz; p->p.y=ground_y(nx,nz);} p->walk+=sp*dt*3.2f;
+  int okt=0; if(tx>=0&&ty>=0&&tx<MAP_W&&ty<MAP_H){ int tg=MAP_GROUND(tx,ty); okt=tile_walk(tx,ty)||(tile_road(tx,ty)&&(tg==T_XWALK_H||tg==T_XWALK_V))||(tg==T_GRASS&&!MAP_HT(tx,ty)); } if(!okt||solid_at(nx,nz)){ p->yaw+=2.0f+RF(); } else { p->p.x=nx;p->p.z=nz; p->p.y=ground_y(nx,nz);} p->walk+=sp*dt*3.2f;
   if(v3len(v3sub(p->p,pl.p))>90) p->used=0; }
 /* ---------- player ---------- */
 static V3 house_pos(void){ return tilev(svc_pos[3][0]+0.5f,svc_pos[3][1]+2.5f); }
