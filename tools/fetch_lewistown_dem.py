@@ -87,18 +87,19 @@ def main():
         dst_transform, dst_width, dst_height = calculate_default_transform(
             src.crs, dst_crs, src.width, src.height, *src.bounds,
             resolution=10.0)
-        projected = np.full((dst_height, dst_width), src.nodata or -9999,
+        nodata_value = src.nodata if src.nodata is not None else -9999.0
+        projected = np.full((dst_height, dst_width), nodata_value,
                             dtype=np.float32)
         reproject(
             source=rasterio.band(src, 1), destination=projected,
             src_transform=src.transform, src_crs=src.crs,
             dst_transform=dst_transform, dst_crs=dst_crs,
-            src_nodata=src.nodata, dst_nodata=src.nodata or -9999,
+            src_nodata=src.nodata, dst_nodata=nodata_value,
             resampling=Resampling.bilinear)
         profile = src.profile.copy()
         profile.update(crs=dst_crs, transform=dst_transform,
                        width=dst_width, height=dst_height,
-                       dtype="float32", count=1, nodata=src.nodata or -9999)
+                       dtype="float32", count=1, nodata=nodata_value)
     projected_tmp = cache / "projected_mosaic.tif"
     with rasterio.open(projected_tmp, "w", **profile) as dst:
         dst.write(projected, 1)
