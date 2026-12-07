@@ -109,3 +109,4 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - This is a geometry change rather than the earlier subtle vertex-tint polish. It increases road-surface triangles; PSP CI and host smoke results are being checked before treating it as validated.
 
 - Follow-up tuning keeps the contour threshold broad (0.30 road coverage) so the corner treatment rounds isolated/diagonal edges without visibly pinching ordinary straight road width.
+- Tuned the road-contour isovalue down to 0.25 after the first host preview showed too much concrete intrusion at narrow road corners; this keeps the lane width closer to the source map while retaining corner clipping where the coverage field actually drops away.
