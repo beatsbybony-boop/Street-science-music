@@ -32,7 +32,7 @@ typedef struct { float x,z; } P2; static P2 *trees; static int ntree; static P2 
 static void build_props(void){
   trees=malloc(sizeof(P2)*9000); lamps=malloc(sizeof(P2)*3000);
   for(int y=1;y<MAP_H-1;y++)for(int x=1;x<MAP_W-1;x++){ int g=MAP_GROUND(x,y); unsigned h=(x*73856093u)^(y*19349663u); h=(h^(h>>11))*2654435761u; h^=h>>15;
-    if((g==T_GRASS||g==T_PARK)&&!MAP_HT(x,y)&&(h%23)==0&&ntree<9000){ trees[ntree++]=(P2){(x+0.5f)*TS+((h>>8)%100-50)*0.01f,(y+0.5f)*TS+((h>>16)%100-50)*0.01f}; }
+    if((g==T_GRASS||g==T_PARK)&&!MAP_HT(x,y)&&(h%23)==0&&ntree<9000){ trees[ntree++]=(P2){(x+0.5f)*TS+((int)((h>>8)%100)-50)*0.01f,(y+0.5f)*TS+((int)((h>>16)%100)-50)*0.01f}; }
     if(g==T_WALK&&(h%11)==0&&nlamp<3000&&(tile_road(x-1,y)||tile_road(x+1,y)||tile_road(x,y-1)||tile_road(x,y+1))&&((x+y)%5)==0){ lamps[nlamp++]=(P2){(x+0.5f)*TS,(y+0.5f)*TS}; } }
   /* tree mesh: trunk + canopy blobs */
   m_tube(&tree_m,v3(0,0,0),v3(0,2.6f,0),0.18f,0.12f,RGBA(86,60,40,255),6,1);
