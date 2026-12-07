@@ -89,14 +89,14 @@ static void facade_post(uint32_t*p,int style,int night,int gf,int house){
   if(gf&&!house){ /* painted band at the base (like VCS storefronts) + signboard */
     const uint8_t*w=wallcol[style]; for(int y=50;y<64;y++)for(int x=0;x<64;x++){ int d=(int)(rnd()%7)-3; p[y*64+x]=PX(clampi(w[0]*45/100+d+30),clampi(w[1]*35/100+d),clampi(w[2]*35/100+d)); }
     static const uint8_t signcol[6][3]={{42,76,61},{48,64,91},{112,45,48},{56,56,54},{202,185,145},{126,83,47}}; const uint8_t *bc=signcol[style%6]; 
-    for(int y=2;y<14;y++)for(int x=2;x<62;x++) p[y*64+x]=PX(bc[0],bc[1],bc[2]); for(int x=2;x<62;x++){ p[2*64+x]=PX(30,20,20); p[13*64+x]=PX(30,20,20);} 
-    /* The font atlas uses true 8px glyph cells; keep one full cell per
-     * character so adjacent shop-sign letters do not overwrite each other. */
+    for(int y=1;y<15;y++)for(int x=2;x<62;x++) p[y*64+x]=PX(bc[0],bc[1],bc[2]); for(int x=2;x<62;x++){ p[1*64+x]=PX(30,20,20); p[14*64+x]=PX(30,20,20);}
+    /* Use the font atlas's complete 8x12 glyphs; the sign face is tall
+     * enough to avoid clipping ascenders and descenders at PSP resolution. */
     const char*nm=shopnames[(style*5+gf+night*0)%12]; int len=(int)strlen(nm); int x0=32-len*4; uint32_t tc=(style%6==4)?PX(48,42,35):PX(244,232,204);
     /* Fine inset keyline gives the painted board a readable sign frame. */
-    for(int x=4;x<60;x++){ p[3*64+x]=PX(112,104,91); p[12*64+x]=PX(112,104,91); }
-    for(int y=3;y<=12;y++){ p[y*64+4]=PX(112,104,91); p[y*64+59]=PX(112,104,91); }
-    for(int k=0;k<len;k++){ int c=nm[k]-32; for(int yy=0;yy<12;yy++)for(int xx=0;xx<8;xx++){ if(font_px[c*96+yy*8+xx]){ int px=x0+k*8+xx,py=1+yy; if(px>=5&&px<59&&py>3&&py<12) p[py*64+px]=tc; } } } }
+    for(int x=4;x<60;x++){ p[2*64+x]=PX(112,104,91); p[13*64+x]=PX(112,104,91); }
+    for(int y=2;y<=13;y++){ p[y*64+4]=PX(112,104,91); p[y*64+59]=PX(112,104,91); }
+    for(int k=0;k<len;k++){ int c=nm[k]-32; for(int yy=0;yy<12;yy++)for(int xx=0;xx<8;xx++){ if(font_px[c*96+yy*8+xx]){ int px=x0+k*8+xx,py=2+yy; if(px>=5&&px<59&&py>2&&py<14) p[py*64+px]=tc; } } } }
   if(!gf){ for(int k=0;k<2;k++) if(rnd()%100<30){ int x0=k?40:12; for(int y=52;y<58;y++)for(int x=x0;x<x0+12;x++) p[y*64+x]=PX(150,154,160); } }
 }
 void world_init(void){
