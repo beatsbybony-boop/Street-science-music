@@ -22,6 +22,32 @@ static void make_facade(uint32_t*p,int style,int night,int gf,int house){
           if(mx||my) c=PX(w[0]*40/100,w[1]*40/100,w[2]*40/100); else if(lit){ int g=(y-y0)*60/ht; c=PX(255,clampi(222-g),clampi(150-g)); } else { int g=(y-y0)*50/ht; c=night?PX(26+g/3,34+g/3,58+g/2):PX(clampi(90+(50-g)),clampi(120+(50-g)),clampi(150+(40-g))); } }
         else if(y>=y0+ht) c=PX(clampi(w[0]+50),clampi(w[1]+50),clampi(w[2]+50)); else c=PX(w[0]*55/100,w[1]*55/100,w[2]*55/100);
         p[y*64+x]=c; } }
+    /* Upper-storey masonry articulation: corner quoins, window lintels,
+     * and projecting sill courses vary subtly by facade style. These are
+     * baked into the existing 64px facade texture (no extra geometry). */
+    {
+      uint32_t light=PX(clampi(w[0]+42),clampi(w[1]+42),clampi(w[2]+42));
+      uint32_t mid=PX(clampi(w[0]+18),clampi(w[1]+18),clampi(w[2]+18));
+      uint32_t dark=PX(clampi(w[0]*62/100),clampi(w[1]*62/100),clampi(w[2]*62/100));
+      int quoins=(style%4==0||style%4==1);
+      if(quoins) for(int y=0;y<64;y+=8) for(int q=0;q<2;q++){
+        int x=q?60:1;
+        for(int yy=y;yy<y+6&&yy<64;yy++) for(int xx=x;xx<x+3;xx++)
+          p[yy*64+xx]=((y/8)&1)?light:mid;
+      }
+      for(int k=0;k<2;k++){
+        int x0=k?38:10, x1=x0+16;
+        for(int x=x0-4;x<x1+4;x++){
+          p[9*64+x]=light; p[10*64+x]=mid;
+          p[49*64+x]=dark; p[50*64+x]=light;
+        }
+        if(style%3==1){
+          for(int y=11;y<50;y++) { p[y*64+x0-4]=mid; p[y*64+x1+3]=dark; }
+        }
+      }
+      if(style%5==2||style%5==3)
+        for(int x=0;x<64;x++){ p[5*64+x]=mid; p[6*64+x]=light; }
+    }
     for(int x=0;x<64;x++){ p[x]=PX(clampi(w[0]+30),clampi(w[1]+30),clampi(w[2]+30)); p[63*64+x]=PX(w[0]*70/100,w[1]*70/100,w[2]*70/100); } /* floor line */
   } else if(!house){ /* shopfront: big glass window, door, awning */
     uint8_t aw[3]={(uint8_t)(style*53%200+40),(uint8_t)(style*91%200+40),(uint8_t)(style*29%200+40)};
