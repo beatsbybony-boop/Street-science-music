@@ -15,16 +15,20 @@ static const uint8_t roofcol[14][3]={{74,72,78},{150,152,156},{96,120,150},{80,1
 static void make_facade(uint32_t*p,int style,int night,int gf,int house){
   const uint8_t*w=wallcol[style]; unsigned seed=style*77+night*5+gf; rs=seed*9973+1;
   for(int y=0;y<64;y++)for(int x=0;x<64;x++){ int d=(int)(rnd()%9)-4; if((y%8)==7)d-=10; if(((y/8)&1?(x+4):x)%16==15)d-=8; p[y*64+x]=PX(clampi(w[0]+d),clampi(w[1]+d),clampi(w[2]+d)); }
-  if(!gf){ /* two windows: x 8..24 and 40..56, y 14..50 */
-    for(int k=0;k<2;k++){ int x0=k?38:10, wd=16, y0=12, ht=36; int lit=night?(rnd()%100<48):(rnd()%100<8);
+  if(!gf){ /* style-dependent upper-storey sash proportions */
+    int win_x[2], win_w=(style%3==0)?14:((style%3==1)?18:16);
+    int y0=(style%4==0)?14:12, ht=(style%4==0)?32:36;
+    win_x[0]=(64-(2*win_w+12))/2; win_x[1]=win_x[0]+win_w+12;
+    for(int k=0;k<2;k++){ int x0=win_x[k], wd=win_w; int lit=night?(rnd()%100<48):(rnd()%100<8);
       for(int y=y0-3;y<y0+ht+3;y++)for(int x=x0-3;x<x0+wd+3;x++){ int in=x>=x0&&x<x0+wd&&y>=y0&&y<y0+ht; uint32_t c;
         if(in){ int mx=(x==x0+wd/2||x==x0+wd/2-1), my=(y==y0+ht/2);
-          if(mx||my) c=PX(w[0]*40/100,w[1]*40/100,w[2]*40/100); else if(lit){ int g=(y-y0)*60/ht; c=PX(255,clampi(222-g),clampi(150-g)); } else { int g=(y-y0)*50/ht; c=night?PX(26+g/3,34+g/3,58+g/2):PX(clampi(90+(50-g)),clampi(120+(50-g)),clampi(150+(40-g))); } }
+          int transom=(style%3==1 && y==y0+ht/4);
+          int lower_sash=(style%3==2 && y==y0+(ht*2)/3);
+          if(mx||my||transom||lower_sash) c=PX(w[0]*40/100,w[1]*40/100,w[2]*40/100); else if(lit){ int g=(y-y0)*60/ht; c=PX(255,clampi(222-g),clampi(150-g)); } else { int g=(y-y0)*50/ht; c=night?PX(26+g/3,34+g/3,58+g/2):PX(clampi(90+(50-g)),clampi(120+(50-g)),clampi(150+(40-g))); } }
         else if(y>=y0+ht) c=PX(clampi(w[0]+50),clampi(w[1]+50),clampi(w[2]+50)); else c=PX(w[0]*55/100,w[1]*55/100,w[2]*55/100);
         p[y*64+x]=c; } }
-    /* Upper-storey masonry articulation: corner quoins, window lintels,
-     * and projecting sill courses vary subtly by facade style. These are
-     * baked into the existing 64px facade texture (no extra geometry). */
+    /* Upper-storey masonry articulation: vary window widths, lintels,
+     * sills and sash divisions by wall style, all inside the existing atlas. */
     {
       uint32_t light=PX(clampi(w[0]+42),clampi(w[1]+42),clampi(w[2]+42));
       uint32_t mid=PX(clampi(w[0]+18),clampi(w[1]+18),clampi(w[2]+18));
@@ -36,13 +40,21 @@ static void make_facade(uint32_t*p,int style,int night,int gf,int house){
           p[yy*64+xx]=((y/8)&1)?light:mid;
       }
       for(int k=0;k<2;k++){
-        int x0=k?38:10, x1=x0+16;
+        int x0=win_x[k], x1=x0+win_w;
+        int top=y0-3, sill=y0+ht+2;
         for(int x=x0-4;x<x1+4;x++){
-          p[9*64+x]=light; p[10*64+x]=mid;
-          p[49*64+x]=dark; p[50*64+x]=light;
+          p[top*64+x]=light; p[(top+1)*64+x]=mid;
+          p[sill*64+x]=dark; p[(sill+1)*64+x]=light;
         }
         if(style%3==1){
-          for(int y=11;y<50;y++) { p[y*64+x0-4]=mid; p[y*64+x1+3]=dark; }
+          for(int y=y0;y<y0+ht;y++) { p[y*64+x0-4]=mid; p[y*64+x1+3]=dark; }
+        }
+        /* A small keystone and stepped cap on selected older masonry fronts. */
+        if(style%5==0){
+          int midx=x0+win_w/2;
+          p[(top-1)*64+midx]=light;
+          if(midx>0) p[(top-2)*64+midx-1]=mid;
+          if(midx<63) p[(top-2)*64+midx+1]=mid;
         }
       }
       if(style%5==2||style%5==3)
