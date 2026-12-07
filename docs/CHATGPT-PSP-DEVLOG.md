@@ -230,3 +230,10 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - Added a deterministic, restrained brightness variation to each mapped roof run. Roofs retain their existing material palette and texture; the change reduces large areas of identical flat roof tone when viewed from elevated camera angles.
 - Uses the existing roof vertex color path only, with no extra textures, polygons, UV changes, or draw calls.
 - Code commit: `9589e41678cb4399246edc674100b1171094b19f`.
+
+
+## Rooftop condenser fan geometry (2026-12-07)
+
+- Replaced the two square dark marks on each rooftop HVAC lid with low-poly octagonal fan faces, four radial blade strips, and a small central hub. The equipment remains in the existing roof/detail vertex batch and uses existing materials.
+- This gives close and elevated views a more recognizable rooftop mechanical detail while keeping geometry modest for PSP rendering.
+- Code commit: `e2f03c171bc9e3db958807bb7bd0e9f7b65c26aa`.
