@@ -18,14 +18,10 @@ def macro(name):
 
 
 def initializer(name):
-    match = re.search(
-        r"\b" + re.escape(name) + r"\s*=\s*\{(.*?)\n\};",
-        SOURCE,
-        re.S,
-    )
-    if not match:
-        raise AssertionError(f"could not find initializer for {name}")
-    return match.group(1)
+    start = SOURCE.index(name)
+    opening = SOURCE.index("{", start)
+    closing = SOURCE.index("};", opening)
+    return SOURCE[opening + 1:closing]
 
 
 def integer_rows(name):
