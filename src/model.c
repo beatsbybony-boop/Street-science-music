@@ -113,6 +113,28 @@ void build_car(CarModel*c,int kind,uint32_t col,uint32_t trim){
   m_box(B,v3(0,0.5f,2.31f),v3(0.9f,0.22f,0.04f),RGBA(30,30,34,255)); for(int k=-3;k<=3;k++) m_box(B,v3(k*0.12f,0.5f,2.335f),v3(0.03f,0.2f,0.02f),chrome);
   for(int sx=-1;sx<=1;sx+=2){ m_box(B,v3(sx*0.98f,1.12f,0.75f),v3(0.14f,0.1f,0.16f),dk); m_box(B,v3(sx*1.005f,0.5f,0.1f),v3(0.01f,0.5f,0.02f),RGBA(10,10,14,255)); m_box(B,v3(sx*1.005f,0.5f,-0.9f),v3(0.01f,0.5f,0.02f),RGBA(10,10,14,255)); m_box(B,v3(sx*1.005f,0.76f,-0.4f),v3(0.01f,0.04f,0.22f),chrome); m_box(B,v3(sx*0.6f,0.6f,2.335f),v3(0.4f,0.24f,0.01f),RGBA(60,60,64,255)); }
   if(kind==CK_LOWRIDER){ m_box(B,v3(0,0.62f,-2.34f),v3(1.9f,0.04f,0.02f),chrome); }
+  /* Mid-2000s street-car detailing: door handles, side mouldings, mirror housings,
+     window pillars and rocker trim. Kept as simple PSP-friendly geometry. */
+  for(int sx=-1;sx<=1;sx+=2){
+    /* front/rear door gaps and handles */
+    m_box(B,v3(sx*1.012f,0.78f,-0.43f),v3(0.018f,0.018f,0.22f),chrome);
+    m_box(B,v3(sx*1.012f,0.78f,0.88f),v3(0.018f,0.018f,0.18f),chrome);
+    /* continuous lower body moulding catches light along the sill */
+    m_box(B,v3(sx*1.006f,0.39f,-0.12f),v3(0.025f,0.055f,1.72f),dk);
+    m_box(B,v3(sx*1.02f,0.405f,-0.12f),v3(0.012f,0.012f,1.62f),trim?trim:chrome);
+    /* mirror stem and housing */
+    m_tube(B,v3(sx*0.94f,1.10f,0.98f),v3(sx*1.10f,1.17f,1.02f),0.035f,0.035f,dk,6,1);
+    m_box(B,v3(sx*1.12f,1.18f,1.03f),v3(0.12f,0.09f,0.19f),dk);
+    m_box(B,v3(sx*1.185f,1.19f,1.03f),v3(0.012f,0.045f,0.13f),chrome);
+    /* window beltline and B-pillar definition */
+    m_box(B,v3(sx*0.94f,0.99f,-0.18f),v3(0.025f,0.025f,1.82f),chrome);
+    m_box(B,v3(sx*0.82f,1.28f,-0.40f),v3(0.025f,0.36f,0.055f),dk);
+  }
+  /* front/rear plate recesses and lamp separation */
+  m_box(B,v3(0,0.47f,-2.425f),v3(0.52f,0.12f,0.018f),RGBA(32,34,38,255));
+  m_box(B,v3(0,0.47f,-2.438f),v3(0.40f,0.075f,0.012f),RGBA(210,214,205,255));
+  m_box(B,v3(0,0.47f,2.405f),v3(0.48f,0.12f,0.018f),RGBA(32,34,38,255));
+
   /* trim stripe */
   if(trim){ m_box(B,v3(0,0.97f,1.0f),v3(0.5f,0.02f,1.0f),trim); }
   c->wheel_x=wx; c->wheel_zf=wz; c->wheel_zr=-wz; c->wheel_r=wr; c->wid=2.0f;
