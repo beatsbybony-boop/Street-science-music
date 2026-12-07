@@ -85,7 +85,7 @@ def main():
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"type": "FeatureCollection", "features": features},
-                              separators=(",", ":")) + "\\n", encoding="utf-8")
+                              separators=(",", ":")) + "\n", encoding="utf-8")
     print(json.dumps({"output": str(out), "layers": layer_report,
                       "feature_count": len(features), "spatial_reference": "EPSG:3857"}))
 
