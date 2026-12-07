@@ -34,6 +34,18 @@ def main():
     controls = manifest.get("controls", [])
     if len(controls) < 4 or manifest.get("max_residual_m", 1e9) > 8.0:
         raise SystemExit("Manifest does not meet the four-control / 8 m residual requirement.")
+    runtime_tile_m = 2.4
+    manifest_tile_m = float(manifest.get("tile_size_m_runtime", -1))
+    scales = (float(manifest.get("tile_x_scale_m", -1)),
+              float(manifest.get("tile_y_scale_m", -1)))
+    if abs(manifest_tile_m - runtime_tile_m) > 1e-4:
+        raise SystemExit("Manifest runtime tile size does not match world.h TS=2.4 m.")
+    if any(s <= 0 or abs(s - runtime_tile_m) > runtime_tile_m * 0.10
+           for s in scales):
+        raise SystemExit(
+            "Fitted geographic scale does not match the 2.4 m runtime tile size "
+            "within 10%; refusing to bake a horizontally distorted DEM."
+        )
 
     # Terrain grid vertices span map edges. Convert each edge coordinate to
     # the corresponding tile-centre coordinate used by the fitted transform.
