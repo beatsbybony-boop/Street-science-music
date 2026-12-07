@@ -16,7 +16,7 @@ extern const uint8_t style_h[256], style_roof[256], style_wall[256];
 #define MAP_DECO(x, y) (map_a[y][x] >> 6)
 #define MAP_ROOF(x, y) style_roof[map_b[y][x]]
 #define MAP_WALL(x, y) style_wall[map_b[y][x]]
-#define N_NODES 918
+#define N_NODES 962
 extern const uint16_t node_pos[N_NODES][2];
 extern const int16_t node_link[N_NODES][6];
 extern const char *const street_name[222];
