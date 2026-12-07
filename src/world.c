@@ -155,11 +155,11 @@ void world_draw(V3 eye,V3 fwd,float tm){
       float nw=tile_gy(tx-1,ty); if(gy-nw>0.01f){ uint32_t cc=C3(200*tr,198*tg,194*tb); bk_quad(&curb,v3(x0,nw,z1),v3(x0,nw,z0),v3(x0,gy,z0),v3(x0,gy,z1),0,0,1,1,cc,cc,cc,cc); }
       float ne=tile_gy(e+1,ty); if(gy-ne>0.01f){ uint32_t cc=C3(180*tr,178*tg,174*tb); bk_quad(&curb,v3(x1,ne,z0),v3(x1,ne,z1),v3(x1,gy,z1),v3(x1,gy,z0),0,0,1,1,cc,cc,cc,cc); }
       /* markings */
-      for(int k=tx;k<=e;k++){ if(cl!=0) break; float ax=k*TS,bx=(k+1)*TS; int mk=midmark[ty][k]; uint32_t y=RGBA(238,196,40,255),w=RGBA(232,230,222,255); float yy=0.025f;
+      for(int k=tx;k<=e;k++){ if(cl!=0) break; float ax=k*TS,bx=(k+1)*TS; int mk=midmark[ty][k]; uint32_t y=RGBA(238,196,40,255),w=RGBA(232,230,222,255); float yy=ground_y(ax+TS*0.5f,z0+TS*0.5f)+0.025f;
         if((mk&1)&&((ty%2)==0)){ float cx2=ax+TS*0.5f-((mk&4)?TS*0.5f:0); bk_quad(&decal_y,v3(cx2-0.07f,yy,z1),v3(cx2+0.07f,yy,z1),v3(cx2+0.07f,yy,z0),v3(cx2-0.07f,yy,z0),0,0,1,1,y,y,y,y); }
         if((mk&2)&&((k%2)==0)){ float cz2=z0+TS*0.5f-((mk&8)?TS*0.5f:0); bk_quad(&decal_y,v3(ax,yy,cz2+0.07f),v3(bx,yy,cz2+0.07f),v3(bx,yy,cz2-0.07f),v3(ax,yy,cz2-0.07f),0,0,1,1,y,y,y,y); }
         int gg=MAP_GROUND(k,ty); if(gg==T_XWALK_H||gg==T_XWALK_V){ for(int s=0;s<3;s++){ if(gg==T_XWALK_H){ float zz=z0+TS*(0.17f+0.33f*s); bk_quad(&decal_w,v3(ax,yy,zz+0.35f),v3(bx,yy,zz+0.35f),v3(bx,yy,zz-0.35f),v3(ax,yy,zz-0.35f),0,0,1,1,w,w,w,w);} else { float xx=ax+TS*(0.17f+0.33f*s); bk_quad(&decal_w,v3(xx-0.35f,yy,z1),v3(xx+0.35f,yy,z1),v3(xx+0.35f,yy,z0),v3(xx-0.35f,yy,z0),0,0,1,1,w,w,w,w);} } } }
-      if(cl==5){ for(int k=tx;k<=e;k++){ float ax=k*TS; uint32_t t=C3(110*tr,80*tg,60*tb); bk_quad(&decal_y,v3(ax+0.1f,0.03f,z1),v3(ax+0.5f,0.03f,z1),v3(ax+0.5f,0.03f,z0),v3(ax+0.1f,0.03f,z0),0,0,1,1,t,t,t,t); uint32_t r=C3(150*tr,150*tg,156*tb); bk_quad(&rail_b,v3(ax,0.08f,z0+0.7f),v3(ax+TS,0.08f,z0+0.7f),v3(ax+TS,0.08f,z0+0.8f),v3(ax,0.08f,z0+0.8f),0,0,1,1,r,r,r,r); bk_quad(&rail_b,v3(ax,0.08f,z0+1.6f),v3(ax+TS,0.08f,z0+1.6f),v3(ax+TS,0.08f,z0+1.7f),v3(ax,0.08f,z0+1.7f),0,0,1,1,r,r,r,r); } }
+      if(cl==5){ for(int k=tx;k<=e;k++){ float ax=k*TS; float rail_y=ground_y(ax+TS*0.5f,z0+TS*0.5f); uint32_t t=C3(110*tr,80*tg,60*tb); bk_quad(&decal_y,v3(ax+0.1f,rail_y+0.03f,z1),v3(ax+0.5f,rail_y+0.03f,z1),v3(ax+0.5f,rail_y+0.03f,z0),v3(ax+0.1f,rail_y+0.03f,z0),0,0,1,1,t,t,t,t); uint32_t r=C3(150*tr,150*tg,156*tb); bk_quad(&rail_b,v3(ax,rail_y+0.08f,z0+0.7f),v3(ax+TS,rail_y+0.08f,z0+0.7f),v3(ax+TS,rail_y+0.08f,z0+0.8f),v3(ax,rail_y+0.08f,z0+0.8f),0,0,1,1,r,r,r,r); bk_quad(&rail_b,v3(ax,rail_y+0.08f,z0+1.6f),v3(ax+TS,rail_y+0.08f,z0+1.6f),v3(ax+TS,rail_y+0.08f,z0+1.7f),v3(ax,rail_y+0.08f,z0+1.7f),0,0,1,1,r,r,r,r); } }
       tx=e+1; } }
   /* flush */
   gfx_blend(0);
