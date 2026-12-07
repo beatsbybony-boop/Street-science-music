@@ -148,6 +148,7 @@ static void draw_radar(float cx,float cy,float rad,float yaw){
   a[0]=(Vtx){0,0,w,cx+s2*6,cy-c2*6,0}; a[1]=(Vtx){0,0,w,cx+(-c2*4.5f)-s2*4,cy+(-s2*4.5f)+c2*4,0}; a[2]=(Vtx){0,0,w,cx+(c2*4.5f)-s2*4,cy+(s2*4.5f)+c2*4,0}; gfx_tex(-1); gfx_tris(a,3); }
 /* ---------- main frame ---------- */
 void game_debug_teleport(float tx,float ty,float yaw){ pl.p=tilev(tx,ty); pl.yaw=yaw; cam_yaw=yaw; }
+void game_debug_get_position(float *x,float *z){ if(x)*x=pl.p.x; if(z)*z=pl.p.z; }
 void game_debug_set_time(float h){ gtime=h*60; }
 void game_debug_enter_car(void){ int c=near_car(pl.p,12); if(c>=0){ pl.car=c; cars[c].ai=AI_PLAYER; } }
 void game_debug_open_trade(void){ open_trade(0); }
