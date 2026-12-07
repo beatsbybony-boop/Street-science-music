@@ -1,0 +1,2 @@
+AUTOTEST 2 done: 160 frames in 7.82 s (20.5 fps)
+Screenshot saved to: ../res/shot2.png

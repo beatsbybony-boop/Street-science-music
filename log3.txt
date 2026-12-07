@@ -1,0 +1,2 @@
+AUTOTEST 3 done: 30 frames in 1.02 s (29.5 fps)
+Screenshot saved to: ../res/shot3.png
