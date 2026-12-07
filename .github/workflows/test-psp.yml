@@ -40,7 +40,7 @@ jobs:
           make -j4 PPSSPPHeadless 2>&1 | tail -3
       - name: Run tests
         run: |
-          sudo apt-get install -y -qq libsdl2-2.0-0 >/dev/null 2>&1 || true
+          sudo apt-get update -qq; sudo apt-get install -y -qq libopengl0 libgl1 libglu1-mesa libcurl4 libfontconfig1 >/dev/null 2>&1 || true
           mkdir -p res
           cd ppsspp-build
           ls
