@@ -87,6 +87,18 @@ def main():
                 queue.append(target)
     assert len(visited) == nodes, f"road graph is disconnected: reached {len(visited)} of {nodes} nodes"
 
+    # Check whether gameplay/deal landmarks are actually near the generated driving network.
+    spot_positions = integer_rows("spot_pos[6][2]")
+    spot_names = re.findall(r'"([^"]+)"', initializer("spot_name[6]"))
+    assert len(spot_positions) == 6 and len(spot_names) == 6, "bad named spot table"
+    for name, (tile_x, tile_y) in zip(spot_names, spot_positions):
+        nearest = min(
+            ((x / 64.0 - tile_x) ** 2 + (y / 64.0 - tile_y) ** 2) ** 0.5
+            for x, y in positions
+        )
+        if nearest > 25:
+            print(f"WARNING: {name} is {nearest:.1f} tiles from the nearest vehicle-route node")
+
     degrees = [len(row) for row in adjacency]
     print(f"Map dimensions: {width} x {height} ({width * height:,} tiles)")
     print(f"Road graph: {nodes} nodes, {len(reciprocal_edges) // 2} reciprocal edges")
