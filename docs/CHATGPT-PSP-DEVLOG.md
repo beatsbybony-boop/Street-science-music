@@ -191,3 +191,11 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - Added a restrained inset keyline to the painted signboard so the board reads as a framed shop sign at the game's low resolution.
 - This remains within the existing 64x64 facade texture and adds no geometry, texture slots, or draw calls.
 - Code commit: c14e65cff5769c0b71cd98624cfd61955cd61f9d. PSP and host-render validation pending.
+
+
+## Storefront sign glyph bounds correction (2026-12-07)
+
+- Follow-up inspection found that the 8x12 font glyphs were being clipped to an 8-pixel-high sign face by the inset frame.
+- Increased the signboard's vertical face and repositioned its keyline so the full 12-pixel glyph height is visible while retaining the existing 8-pixel character advance.
+- Texture-only correction in the existing 64x64 facade atlas; no geometry, UV, texture-slot, or draw-call changes.
+- Code commit: 7fd991471300fa43e3aca13a982e59e6ab2c1cfd. PSP and host-render validation pending.
