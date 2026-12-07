@@ -5,7 +5,7 @@ Audit date: 2026-12-07
 ## Result
 
 The original geographic bounds and tile-to-ground transform have **not** been recovered.
-Do not bake a DEM into the game yet. The checked-in 129 x 129 elevation grid must remain
+Do not bake terrain into the game yet. The checked-in 129 x 129 elevation grid must remain
 flat until the source map can be tied to real coordinates without guesswork.
 
 ## Repository-history search
@@ -23,6 +23,7 @@ I checked the repository's visible branches and tree contents, including
 contain the generated map but not the missing generator or its source georeference.
 The `play-build` branch contains split parts of a PS1 game ZIP; its join instructions
 say the result is a disc image to open as `StreetScience.cue`, not a map-source archive.
+The GitHub commit history also has no recoverable `tools/gen_map.py` path.
 
 The generated header gives dimensions (512 x 512), tile size (2.4 m in the PSP
 runtime), and landmark tile indices. It does not record the source OSM bounding box,
@@ -41,20 +42,40 @@ Independent published coordinates place Monument Square around 40.5976 N,
 does not prove how those real coordinates map onto the raster indices. A single
 anchor cannot establish scale, rotation, axis direction, or exact map bounds.
 
-## Safe elevation source
+## Better local elevation references found
 
-USGS 3DEP's 1/3-arc-second DEM is approximately 10 m resolution and represents
-bare-earth terrain. It is suitable for broad hills and street grades at the game's
-1,228.8 m map scale, but it will not supply curbs or building pads. USGS documents
-the product and download routes here:
+A much better local reference than a generic countywide topo image is now confirmed:
 
-- https://catalog.data.gov/dataset/1-3rd-arc-second-digital-elevation-models-dems-usgs-national-map-3dep-downloadable-data-co
-- https://www.usgs.gov/the-national-map-data-delivery/gis-data-download
-- https://apps.nationalmap.gov/downloader/
+- Mifflin County's official ArcGIS REST directory publishes
+  `Hosted/Lewistown_10foot_contours/FeatureServer`.
+- Its layer is a polyline feature layer with an explicit numeric `elevation` field,
+  Z values enabled, and EPSG:3857 coordinates.
+- Its published full extent is approximately 5.83 km east-west by 4.33 km north-south,
+  enough to cover the game's 1.2288 km square map with room for alignment checks.
+- The service layer metadata identifies 10-foot contour data. The features can be
+  queried as JSON or GeoJSON through its Query operation.
+
+Official service:
+https://gis.mifflincountypa.gov/arcgis/rest/services/Hosted/Lewistown_10foot_contours/FeatureServer/0
+
+The County's GIS web-mapping page confirms its updated web viewers and 2022 imagery:
+https://www.mifflincountypa.gov/gis/gis-web-mapping-e6e7ebd4f48c759be2a76b51e7892840
+
+PASDA also catalogs a Pennsylvania-wide 3 m lidar-derived DEM compilation (2019 source
+survey, metadata published 2025). This is a potential higher-resolution raster source
+where coverage and download availability are confirmed:
+https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=2600
+
+USGS 3DEP remains a robust fallback. Its 1/3-arc-second DEM is approximately 10 m
+resolution and represents bare-earth terrain:
+https://catalog.data.gov/dataset/1-3rd-arc-second-digital-elevation-models-dems-usgs-national-map-3dep-downloadable-data-co
+
+The local 10-foot contours are useful both as an elevation source and as an independent
+alignment check. They do not, by themselves, establish where game tile (0,0) is.
 
 ## Safety change
 
-`tools/fetch_lewistown_dem.py` now requires explicit centre coordinates and the
+`tools/fetch_lewistown_dem.py` requires explicit centre coordinates and the
 `--georef-verified` acknowledgement. This prevents an accidental run from silently
 using the old estimated centre. Supplying those arguments does not itself prove the
 transform; the original bounds, origin, axis direction, projection and tile scale must
@@ -62,11 +83,16 @@ first be independently recovered and checked against multiple landmarks.
 
 ## What is still needed to finish terrain
 
-1. Recover the original `gen_map.py` and its exact input OSM extract or export.
+1. Recover the original `gen_map.py` and its exact input OSM extract or export, or
+   reconstruct its transform from multiple matched road intersections.
 2. Record the source CRS, geographic bounds, raster origin, tile scale and axis
    direction in a versioned georeference manifest.
-3. Cross-check at least three separated landmarks and several road intersections.
-4. Only then fetch USGS 3DEP, resample to the runtime 129 x 129 grid, and inspect
-   a hillshade/road overlay before enabling terrain in the PSP build.
+3. Cross-check at least three widely separated landmarks and several road
+   intersections against the county's 10-foot contour service and current imagery.
+4. Query the county contour features (and/or obtain the PASDA 3 m DEM), transform
+   them into the verified game-map coordinate system, and resample to the runtime
+   129 x 129 grid.
+5. Inspect a hillshade/road overlay and confirm plausible elevation ranges before
+   enabling terrain in the PSP build.
 
 Until those checks pass, do not replace `src/terrain_data.h` with guessed elevations.
