@@ -292,7 +292,6 @@ void world_draw(V3 eye,V3 fwd,float tm){
         while(anchorY>0&&MAP_HT(anchorX,anchorY-1)==ht&&MAP_WALL(anchorX,anchorY-1)==MAP_WALL(tx,ty)&&MAP_ROOF(anchorX,anchorY-1)==MAP_ROOF(tx,ty))anchorY--;
         unsigned facadeHash=hash2(anchorX,anchorY);
         int facadeStyle=(facadeHash&1u)?st:facade_alt_style(st);
-        int facadeVariant=(facadeHash>>4)%3;
         /* roof run */
         int e=tx; while(e+1<=cx+R&&e+1<MAP_W&&MAP_HT(e+1,ty)>0&&building_h(e+1,ty)==H&&MAP_ROOF(e+1,ty)==MAP_ROOF(tx,ty)&&MAP_WALL(e+1,ty)==MAP_WALL(tx,ty))e++;
         /* Stable roof-surface tone keeps large mapped roof runs from sharing one flat shade. */
@@ -425,20 +424,26 @@ void world_draw(V3 eye,V3 fwd,float tm){
         /* Stable per-building material variation prevents long streets of
          * identical mapped facade styles from reading as repeated clones. */
         float facadeTone=0.92f+(facadeHash%17)*0.01f;
-        for(int side=0;side<2;side++){ int k=tx; while(k<=e){ int ny=side?ty+1:ty-1; if(tile_building(k,ny)&&building_h(k,ny)>=H-0.1f){k++;continue;} int s2=k; while(k<=e&&!(tile_building(k,ny)&&building_h(k,ny)>=H-0.1f))k++; float ax=s2*TS,bx=k*TS,z=side?z1:z0; float len=(bx-ax)/4.8f; float sh=side?0.82f:0.62f;
-            uint32_t c=shc((const uint8_t[]){255,255,255},sh*facadeTone,tr,tg,tb);
-            for(int f=0;f<floors;f++){ float y0=baseY+f*fh,y1=baseY+(f+1)*fh; int gf=(f==0); Bk*b=&facb[facadeStyle][gf];
+        for(int side=0;side<2;side++){ int k=tx; while(k<=e){ int ny=side?ty+1:ty-1; if(tile_building(k,ny)&&building_h(k,ny)>=H-0.1f){k++;continue;} int s2=k; int maxSpan=2+(hash2(s2,ty)%3);
+            while(k<=e&&!(tile_building(k,ny)&&building_h(k,ny)>=H-0.1f)&&(k-s2)<maxSpan)k++;
+            unsigned segmentHash=hash2(s2,ty);
+            int segmentStyle=(segmentHash&1u)?st:facade_alt_style(st);
+            int segmentVariant=(segmentHash>>4)%3;
+            float segmentTone=0.92f+(segmentHash%17)*0.01f;
+            float ax=s2*TS,bx=k*TS,z=side?z1:z0; float len=(bx-ax)/4.8f; float sh=side?0.82f:0.62f;
+            uint32_t c=shc((const uint8_t[]){255,255,255},sh*segmentTone,tr,tg,tb);
+            for(int f=0;f<floors;f++){ float y0=baseY+f*fh,y1=baseY+(f+1)*fh; int gf=(f==0); Bk*b=&facb[segmentStyle][gf];
               if(side) bk_quad(b,v3(bx,y0,z),v3(ax,y0,z),v3(ax,y1,z),v3(bx,y1,z),0,0,len,1,c,c,c,c); else bk_quad(b,v3(ax,y0,z),v3(bx,y0,z),v3(bx,y1,z),v3(ax,y1,z),0,0,len,1,c,c,c,c); }
             /* Shallow projecting shop awnings: geometry, not just a painted
              * texture stripe. Alternate muted canvas panels across the run. */
             if(!house && st!=10 && st!=11 && st!=12 && st!=13 && st!=14){
-              float ay=baseY+2.12f+0.06f*facadeVariant, dep=0.26f+0.06f*facadeVariant;
+              float ay=baseY+2.12f+0.06f*segmentVariant, dep=0.26f+0.06f*segmentVariant;
               float oz=side?(z+dep):(z-dep);
-              int panels=(int)((bx-ax)/(0.88f+0.12f*facadeVariant)); if(panels<1)panels=1;
+              int panels=(int)((bx-ax)/(0.88f+0.12f*segmentVariant)); if(panels<1)panels=1;
               for(int q=0;q<panels;q++){
                 float xa=ax+(bx-ax)*q/panels, xb=ax+(bx-ax)*(q+1)/panels;
                 static const uint8_t awningPalette[3][3]={{150,62,48},{54,88,108},{76,108,72}};
-                uint32_t ac=(q&1)?shc((const uint8_t[]){224,218,197},0.92f,tr,tg,tb):shc(awningPalette[facadeVariant],0.96f,tr,tg,tb);
+                uint32_t ac=(q&1)?shc((const uint8_t[]){224,218,197},0.92f,tr,tg,tb):shc(awningPalette[segmentVariant],0.96f,tr,tg,tb);
                 if(side){
                   bk_quad(&roofb,v3(xa,ay,z),v3(xb,ay,z),v3(xb,ay,oz),v3(xa,ay,oz),0,0,1,1,ac,ac,ac,ac);
                   bk_quad(&roofb,v3(xa,ay,oz),v3(xb,ay,oz),v3(xb,ay-0.10f,oz),v3(xa,ay-0.10f,oz),0,0,1,1,ac,ac,ac,ac);
@@ -452,17 +457,17 @@ void world_draw(V3 eye,V3 fwd,float tm){
              * cornices and stepped metal/terra-cotta trim. Add a restrained
              * projecting two-course cornice to taller exposed street fronts. */
             if(floors>=2 && (st%4!=2)){
-              float cy=H-0.18f, dep=0.12f+0.04f*facadeVariant, oz=side?(z+dep):(z-dep);
+              float cy=H-0.18f, dep=0.12f+0.04f*segmentVariant, oz=side?(z+dep):(z-dep);
               uint32_t corn=shc((const uint8_t[]){196,177,145},0.92f,tr,tg,tb);
-              uint32_t shade=shc(wallcol[st],0.54f+0.04f*facadeVariant,tr,tg,tb);
+              uint32_t shade=shc(wallcol[st],0.54f+0.04f*segmentVariant,tr,tg,tb);
               if(side){
-                bk_quad(&roofb,v3(ax,cy,oz),v3(bx,cy,oz),v3(bx,cy-(0.10f+0.025f*facadeVariant),oz),v3(ax,cy-(0.10f+0.025f*facadeVariant),oz),0,0,1,1,corn,corn,corn,corn);
+                bk_quad(&roofb,v3(ax,cy,oz),v3(bx,cy,oz),v3(bx,cy-(0.10f+0.025f*segmentVariant),oz),v3(ax,cy-(0.10f+0.025f*segmentVariant),oz),0,0,1,1,corn,corn,corn,corn);
                 bk_quad(&roofb,v3(ax,cy, z),v3(bx,cy,z),v3(bx,cy,oz),v3(ax,cy,oz),0,0,1,1,corn,corn,corn,corn);
-                bk_quad(&roofb,v3(ax,cy-(0.10f+0.025f*facadeVariant),oz),v3(bx,cy-(0.10f+0.025f*facadeVariant),oz),v3(bx,cy-(0.18f+0.025f*facadeVariant),oz),v3(ax,cy-(0.18f+0.025f*facadeVariant),oz),0,0,1,1,shade,shade,shade,shade);
+                bk_quad(&roofb,v3(ax,cy-(0.10f+0.025f*segmentVariant),oz),v3(bx,cy-(0.10f+0.025f*segmentVariant),oz),v3(bx,cy-(0.18f+0.025f*segmentVariant),oz),v3(ax,cy-(0.18f+0.025f*segmentVariant),oz),0,0,1,1,shade,shade,shade,shade);
               }else{
-                bk_quad(&roofb,v3(bx,cy,oz),v3(ax,cy,oz),v3(ax,cy-(0.10f+0.025f*facadeVariant),oz),v3(bx,cy-(0.10f+0.025f*facadeVariant),oz),0,0,1,1,corn,corn,corn,corn);
+                bk_quad(&roofb,v3(bx,cy,oz),v3(ax,cy,oz),v3(ax,cy-(0.10f+0.025f*segmentVariant),oz),v3(bx,cy-(0.10f+0.025f*segmentVariant),oz),0,0,1,1,corn,corn,corn,corn);
                 bk_quad(&roofb,v3(bx,cy,z),v3(ax,cy,z),v3(ax,cy,oz),v3(bx,cy,oz),0,0,1,1,corn,corn,corn,corn);
-                bk_quad(&roofb,v3(bx,cy-(0.10f+0.025f*facadeVariant),oz),v3(ax,cy-(0.10f+0.025f*facadeVariant),oz),v3(ax,cy-(0.18f+0.025f*facadeVariant),oz),v3(bx,cy-(0.18f+0.025f*facadeVariant),oz),0,0,1,1,shade,shade,shade,shade);
+                bk_quad(&roofb,v3(bx,cy-(0.10f+0.025f*segmentVariant),oz),v3(ax,cy-(0.10f+0.025f*segmentVariant),oz),v3(ax,cy-(0.18f+0.025f*segmentVariant),oz),v3(bx,cy-(0.18f+0.025f*segmentVariant),oz),0,0,1,1,shade,shade,shade,shade);
               }
             }
           } }
