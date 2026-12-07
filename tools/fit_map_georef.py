@@ -24,6 +24,10 @@ def main():
     ap.add_argument("controls", help="CSV with tile_x,tile_y,longitude,latitude")
     ap.add_argument("--out", default="build/lewistown_georef.json")
     ap.add_argument("--max-error-m", type=float, default=8.0)
+    ap.add_argument("--expected-tile-size-m", type=float, default=2.4,
+                    help="Current runtime world tile size; scale mismatch blocks verification")
+    ap.add_argument("--scale-tolerance", type=float, default=0.10,
+                    help="Allowed fractional deviation from expected tile size")
     args = ap.parse_args()
 
     controls = []
@@ -60,12 +64,23 @@ def main():
         raise SystemExit("Fitted transform is singular.")
     x_scale = math.hypot(x_vec[0], x_vec[1])
     y_scale = math.hypot(y_vec[0], y_vec[1])
+    expected = args.expected_tile_size_m
+    if expected <= 0 or args.scale_tolerance < 0:
+        raise SystemExit("Expected tile size must be positive and scale tolerance non-negative.")
+    allowed = expected * args.scale_tolerance
+    if abs(x_scale - expected) > allowed or abs(y_scale - expected) > allowed:
+        raise SystemExit(
+            "Georeference rejected: fitted tile scale "
+            f"X={x_scale:.3f} m, Y={y_scale:.3f} m does not match "
+            f"runtime TS={expected:.3f} m within {args.scale_tolerance:.0%}. "
+            "Resolve the map/world scale mismatch before baking terrain."
+        )
     payload = {
         "crs": CRS,
         "tile_coordinate_convention": "tile-centres; tile_x increases east/right, tile_y increases down/south in source raster",
         "map_width_tiles": 512,
         "map_height_tiles": 512,
-        "tile_size_m_runtime": 2.4,
+        "tile_size_m_runtime": args.expected_tile_size_m,
         "affine_tile_to_utm": coeff.tolist(),
         "tile_x_scale_m": x_scale,
         "tile_y_scale_m": y_scale,
