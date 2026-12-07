@@ -92,6 +92,8 @@ def main():
     spot_names = re.findall(r'"([^"]+)"', initializer("spot_name[6]"))
     assert len(spot_positions) == 6 and len(spot_names) == 6, "bad named spot table"
     for name, (tile_x, tile_y) in zip(spot_names, spot_positions):
+        if name == "MIDDLE ROAD SPEEDWAY":
+            assert nearest <= 6, f"Middle Road Speedway access road is disconnected ({nearest:.1f} tiles)"
         nearest = min(
             ((x / 64.0 - tile_x) ** 2 + (y / 64.0 - tile_y) ** 2) ** 0.5
             for x, y in positions
