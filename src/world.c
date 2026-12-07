@@ -71,7 +71,7 @@ int tile_road(int x,int y){ if(!inb(x,y)) return 0; int g=MAP_GROUND(x,y); retur
 int tile_walk(int x,int y){ if(!inb(x,y)) return 0; int g=MAP_GROUND(x,y); return g==T_WALK||g==T_PLAZA||g==T_STONE||g==T_DRAIN||g==T_CHALK; }
 static int gclass(int g){ if(g<=T_XWALK_V||g==T_TRK_N||g==T_TRK_S) return 0; if(g==T_WALK||g==T_STONE||g==T_DRAIN||g==T_CHALK) return 1; if(g==T_GRASS||g==T_PARK) return 2; if(g==T_WATER0||g==T_WATER1) return 3; if(g==T_DIRT) return 4; if(g==T_RAIL) return 5; if(g==T_PLAZA) return 6; return 7; }
 static float tile_gy(int x,int y){ if(!inb(x,y)) return -0.4f; int g=MAP_GROUND(x,y); int c=gclass(g); return c==1||c==6?0.15f:c==3?-0.45f:0.0f; }
-float building_h(int x,int y){ int h=MAP_HT(x,y); if(!h) return 0; return 2.6f+h*3.3f+(hash2(x/3,y/3)%100)*0.012f; }
+float building_h(int x,int y){ int h=MAP_HT(x,y); if(!h) return 0; return ground_y((x+0.5f)*TS,(y+0.5f)*TS)+2.6f+h*3.3f+(hash2(x/3,y/3)%100)*0.012f; }
 int solid_at(float x,float z){ int tx=(int)floorf(x/TS),ty=(int)floorf(z/TS); return tile_building(tx,ty)||tile_water(tx,ty); }
 /* DEM grid is sampled bilinearly across the full 512 x 512 tile map. */
 static float dem_sample(float x,float z){
