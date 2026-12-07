@@ -1,0 +1,6 @@
+tp 227 129 1.57
+run 4 0 0 0
+shot k1.ppm
+tp 205 133 1.57
+run 4 0 0 0
+shot k2.ppm

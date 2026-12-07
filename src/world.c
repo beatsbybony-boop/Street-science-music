@@ -32,9 +32,23 @@ static void make_facade(uint32_t*p,int style,int night,int gf,int house){
     for(int y=8;y<56;y++)for(int x=40;x<54;x++) p[y*64+x]=PX(96,64,44);
   }
 }
+
+static const char *shopnames[]={"PIZZA","DELI","LIQUOR","TOYS","DINER","PAWN","CAFE","BARBER","BAR","GROCERY","VIDEO","TAILOR"};
+static void facade_post(uint32_t*p,int style,int night,int gf,int house){
+  unsigned sd=style*131+gf*17+night; rs=sd*7919+3;
+  /* painterly blotches + vertical rain-streak grime */
+  for(int y=0;y<64;y++)for(int x=0;x<64;x++){ uint32_t c=p[y*64+x]; int r=c&255,g=(c>>8)&255,b=(c>>16)&255; float bl=sinf(x*0.31f+style)*sinf(y*0.27f+gf)*7.0f; float streak=((x*37+style*11)%64<5)?(y<40?-10.0f:0):0; float edge=(y>52?-(y-52)*1.4f:0); float d=bl+streak+edge; p[y*64+x]=RGBA(clampi(r+(int)d),clampi(g+(int)d),clampi(b+(int)d),255); }
+  if(gf&&!house){ /* painted band at the base (like VCS storefronts) + signboard */
+    const uint8_t*w=wallcol[style]; for(int y=50;y<64;y++)for(int x=0;x<64;x++){ int d=(int)(rnd()%7)-3; p[y*64+x]=PX(clampi(w[0]*45/100+d+30),clampi(w[1]*35/100+d),clampi(w[2]*35/100+d)); }
+    uint8_t bc[3]={(uint8_t)(200+style*7%55),(uint8_t)(170+style*13%80),(uint8_t)(40+style*23%60)}; if(style%3==0){bc[0]=210;bc[1]=40;bc[2]=40;} 
+    for(int y=2;y<14;y++)for(int x=2;x<62;x++) p[y*64+x]=PX(bc[0],bc[1],bc[2]); for(int x=2;x<62;x++){ p[2*64+x]=PX(30,20,20); p[13*64+x]=PX(30,20,20);} 
+    const char*nm=shopnames[(style*5+gf+night*0)%12]; int len=(int)strlen(nm); int x0=32-len*7/2; uint32_t tc=(bc[0]>180&&bc[1]<90)?PX(255,236,120):PX(150,20,20);
+    for(int k=0;k<len;k++){ int c=nm[k]-32; for(int yy=0;yy<12;yy++)for(int xx=0;xx<8;xx++){ if(font_px[c*96+yy*8+xx]){ int px=x0+k*7+xx,py=1+yy; if(px>=3&&px<61&&py>2&&py<13) p[py*64+px]=tc; } } } }
+  if(!gf){ for(int k=0;k<2;k++) if(rnd()%100<30){ int x0=k?40:12; for(int y=52;y<58;y++)for(int x=x0;x<x0+12;x++) p[y*64+x]=PX(150,154,160); } }
+}
 void world_init(void){
   uint32_t buf[64*64]; int n=64;
-  rs=1; noise_tex(buf,n,66,66,72,8,1); for(int i=0;i<30;i++){ int x=rnd()%64,y=rnd()%64,l=4+rnd()%10; for(int k=0;k<l&&x+k<64;k++)buf[y*64+x+k]=PX(46,46,50); } tex_ground[0]=gfx_tex_create(n,n,buf,1);                      /* asphalt */
+  rs=1; noise_tex(buf,n,66,66,72,8,1); for(int y=0;y<64;y++)for(int x=0;x<64;x++){ float w=sinf(x*0.2f)*sinf(y*0.17f)*7+((x%32)<9?-6:0); int d=(int)w; buf[y*64+x]=PX(clampi((buf[y*64+x]&255)+d+6),clampi(((buf[y*64+x]>>8)&255)+d+4),clampi(((buf[y*64+x]>>16)&255)+d)); } for(int i=0;i<30;i++){ int x=rnd()%64,y=rnd()%64,l=4+rnd()%10; for(int k=0;k<l&&x+k<64;k++)buf[y*64+x+k]=PX(46,46,50); } tex_ground[0]=gfx_tex_create(n,n,buf,1);                      /* asphalt */
   noise_tex(buf,n,176,174,168,8,1); for(int y=0;y<64;y++)for(int x=0;x<64;x++) if(x%32==31||y%32==31) buf[y*64+x]=PX(120,118,114); tex_ground[1]=gfx_tex_create(n,n,buf,1); /* sidewalk */
   noise_tex(buf,n,70,112,48,16,1); for(int i=0;i<160;i++){ int x=rnd()%64,y=rnd()%64; buf[y*64+x]=PX(54+rnd()%30,100+rnd()%40,40); } tex_ground[2]=gfx_tex_create(n,n,buf,1); /* grass */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++){ int w=(int)(sinf(x*0.4f+y*0.2f)*10+sinf(y*0.55f)*8); buf[y*64+x]=PX(clampi(40+w),clampi(86+w),clampi(124+w)); } tex_ground[3]=gfx_tex_create(n,n,buf,1); /* water */
@@ -43,7 +57,7 @@ void world_init(void){
   for(int y=0;y<64;y++)for(int x=0;x<64;x++){ int bx=(x+((y/8)&1)*8)%16,by=y%8; int d=(int)(rnd()%12)-6; buf[y*64+x]=(bx==15||by==7)?PX(120,100,88):PX(clampi(176+d),clampi(142+d),clampi(116+d)); } tex_ground[6]=gfx_tex_create(n,n,buf,1); /* plaza pavers */
   noise_tex(buf,n,84,128,56,10,1); for(int y=0;y<64;y++)if((y/8)&1)for(int x=0;x<64;x++){buf[y*64+x]=PX((buf[y*64+x]&255)+10,((buf[y*64+x]>>8)&255)+12,((buf[y*64+x]>>16)&255)+6);} tex_ground[7]=gfx_tex_create(n,n,buf,1); /* turf */
   noise_tex(buf,n,214,214,214,14,1); tex_roof=gfx_tex_create(n,n,buf,1); noise_tex(buf,n,150,148,144,10,1); tex_curb=gfx_tex_create(n,n,buf,1);
-  for(int s=0;s<18;s++)for(int ni=0;ni<2;ni++)for(int gf=0;gf<2;gf++){ make_facade(buf,s,ni,gf,s==17||s==16||s==6||s==7||s==8); tex_fac[s][ni][gf]=gfx_tex_create(64,64,buf,1); }
+  for(int s=0;s<18;s++)for(int ni=0;ni<2;ni++)for(int gf=0;gf<2;gf++){ make_facade(buf,s,ni,gf,s==17||s==16||s==6||s==7||s==8); facade_post(buf,s,ni,gf,s==17||s==16||s==6||s==7||s==8); tex_fac[s][ni][gf]=gfx_tex_create(64,64,buf,1); }
   { uint32_t sh[32*32]; for(int y=0;y<32;y++)for(int x=0;x<32;x++){ float d=sqrtf((x-15.5f)*(x-15.5f)+(y-15.5f)*(y-15.5f))/16; int a=d>=1?0:(int)((1-d)*(1-d)*255); sh[y*32+x]=RGBA(255,255,255,a);} tex_shadow=gfx_tex_create(32,32,sh,0);
     for(int y=0;y<32;y++)for(int x=0;x<32;x++){ float d=sqrtf((x-15.5f)*(x-15.5f)+(y-15.5f)*(y-15.5f))/16; int a=d>=1?0:(int)(powf(1-d,2.2f)*255); sh[y*32+x]=RGBA(255,255,255,a);} tex_glow=gfx_tex_create(32,32,sh,0); }
   { static uint32_t ft[128*128]; for(int c=0;c<95;c++){ int cx=(c%16)*8, cy=(c/16)*12; for(int y=0;y<12;y++)for(int x=0;x<8;x++){ int a=font_px[c*96+y*8+x]; ft[(cy+y)*128+cx+x]=RGBA(255,255,255,a);} } tex_font=gfx_tex_create(128,128,ft,0); }
@@ -82,7 +96,7 @@ static void ground_rows(int x0,int x1,int y0,int y1,V3 eye,V3 fwd,float tm);
 static int visible(float cx,float cz,V3 eye,V3 fwd){ float dx=cx-eye.x,dz=cz-eye.z; float d=dx*fwd.x+dz*fwd.z; if(d<-12) return 0; float c=fabsf(dx*fwd.z-dz*fwd.x); return c<d*1.15f+22; }
 void world_draw(V3 eye,V3 fwd,float tm){
   if(!mm_init) calc_marks();
-  float dl=daylight; float tr=0.62f+0.5f*dl,tg=0.58f+0.46f*dl,tb=0.72f+0.28f*dl; if(dl>0.45f&&dl<0.85f){ tr+=0.12f; tb-=0.08f; }
+  float dl=daylight; float tr=0.62f+0.5f*dl,tg=0.56f+0.44f*dl,tb=0.70f+0.20f*dl; tr+=0.06f; tb-=0.06f; if(dl>0.45f&&dl<0.85f){ tr+=0.12f; tb-=0.08f; }
   float amb=0.55f+0.45f*dl; (void)amb;
   for(int i=0;i<8;i++)bk_reset(&gb[i]); bk_reset(&curb); bk_reset(&roofb); for(int s=0;s<18;s++)for(int g=0;g<2;g++)bk_reset(&facb[s][g]); bk_reset(&decal_y); bk_reset(&decal_w); bk_reset(&rail_b);
   int R=world_R; int cx=(int)floorf(eye.x/TS),cy=(int)floorf(eye.z/TS);

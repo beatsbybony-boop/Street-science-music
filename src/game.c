@@ -129,6 +129,7 @@ static void draw_marker(V3 p,float tm,uint32_t col){ int n=14; Vtx*v=gfx_alloc(n
     v[k++]=(Vtx){0,0,lo,A.x,A.y,A.z};v[k++]=(Vtx){0,0,lo,B.x,B.y,B.z};v[k++]=(Vtx){0,0,hi,C.x,C.y,C.z};v[k++]=(Vtx){0,0,lo,A.x,A.y,A.z};v[k++]=(Vtx){0,0,hi,C.x,C.y,C.z};v[k++]=(Vtx){0,0,hi,D.x,D.y,D.z}; }
   gfx_tex(-1); gfx_blend(1); gfx_tris(v,k); gfx_blend(0); }
 static void tile_rgb(int x,int y,int*r,int*g,int*b){ if(x<0||y<0||x>=MAP_W||y>=MAP_H){*r=20;*g=24;*b=34;return;} if(MAP_HT(x,y)){*r=90;*g=84;*b=96;return;} int gg=MAP_GROUND(x,y); if(tile_road(x,y)){*r=200;*g=196;*b=170;return;} if(tile_water(x,y)){*r=60;*g=100;*b=170;return;} if(gg==T_GRASS||gg==T_PARK||gg==T_TURF_A||gg==T_TURF_B){*r=64;*g=104;*b=64;return;} if(gg==T_RAIL){*r=120;*g=70;*b=50;return;} *r=130;*g=130;*b=134; }
+static void outline_text(int x,int y,const char*t,uint32_t c,int sc){ draw_text(x+sc,y+sc,t,RGBA(0,0,0,255),sc); draw_text(x-sc,y,t,RGBA(0,0,0,255),sc); draw_text(x,y-sc,t,RGBA(0,0,0,255),sc); draw_text(x,y,t,c,sc); }
 static void draw_radar(float cx,float cy,float rad,float yaw){
   int N=26; float cell=rad*2/N; Vtx*v=gfx_alloc(N*N*6); int k=0; V3 c=pl.car>=0?cars[pl.car].p:pl.p; float sy=sinf(yaw),cy2=cosf(yaw); float range=75;
   for(int j=0;j<N;j++)for(int i=0;i<N;i++){ float sx=(i+0.5f-N/2)*cell,sz=(j+0.5f-N/2)*cell; if(sx*sx+sz*sz>rad*rad) continue; float fx=sx/rad*range,fz=sz/rad*range; /* screen up = forward(+yaw) */
@@ -136,11 +137,12 @@ static void draw_radar(float cx,float cy,float rad,float yaw){
     float rx=-cy2,rz=sy; /* screen right vector in world (x,z) = (-cos,sin) */ float fxv=sy,fzv=cy2; float wxx=c.x+rx*fx+fxv*(-fz),wzz=c.z+rz*fx+fzv*(-fz);
     int r,g,b; tile_rgb((int)floorf(wxx/TS),(int)floorf(wzz/TS),&r,&g,&b); uint32_t col=RGBA(r,g,b,255); float x0=cx+sx-cell/2,y0=cy+sz-cell/2,x1=x0+cell+0.6f,y1=y0+cell+0.6f;
     v[k++]=(Vtx){0,0,col,x0,y0,0};v[k++]=(Vtx){0,0,col,x1,y0,0};v[k++]=(Vtx){0,0,col,x1,y1,0};v[k++]=(Vtx){0,0,col,x0,y0,0};v[k++]=(Vtx){0,0,col,x1,y1,0};v[k++]=(Vtx){0,0,col,x0,y1,0}; }
-  draw_poly_fan(cx,cy,rad+2.5f,28,RGBA(235,235,238,255),0,6.2831853f); draw_poly_fan(cx,cy,rad,28,RGBA(20,24,34,255),0,6.2831853f); gfx_tex(-1); gfx_tris(v,k);
+  draw_poly_fan(cx,cy,rad+3.5f,28,RGBA(18,18,22,255),0,6.2831853f); draw_poly_fan(cx,cy,rad+2.0f,28,RGBA(235,235,238,255),0,6.2831853f); draw_poly_fan(cx,cy,rad,28,RGBA(20,24,34,255),0,6.2831853f); gfx_tex(-1); gfx_tris(v,k);
   #define BLIP(wx,wz,col,sz) { float dx=(wx)-c.x,dz=(wz)-c.z; float sxx=(-cy2*dx+sy*dz)/range*rad, syy=-(sy*dx+cy2*dz)/range*rad; float dd=sqrtf(sxx*sxx+syy*syy); if(dd>rad-3){ sxx*=(rad-3)/dd; syy*=(rad-3)/dd; } draw_rect(cx+sxx-(sz)/2,cy+syy-(sz)/2,sz,sz,col); }
   for(int s=0;s<6;s++) BLIP(spot_pos[s][0]*TS+TS/2,spot_pos[s][1]*TS+TS/2,RGBA(255,214,40,255),5)
   for(int s=0;s<5;s++) if(s==3||s==4||s==2) BLIP(svc_pos[s][0]*TS+TS/2,svc_pos[s][1]*TS+TS/2,s==2?RGBA(240,240,240,255):RGBA(90,230,120,255),4)
   for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_COP) BLIP(cars[i].p.x,cars[i].p.z,(((int)(gtime*60))&2)?RGBA(70,110,255,255):RGBA(255,50,50,255),4)
+  { float nx=cx+(-cy2*0+sy*0); (void)nx; float ax=-sinf(yaw),az=-cosf(yaw); (void)ax;(void)az; /* north marker: world -z maps to screen */ float dxn=0,dzn=-1; float sxx=(-cy2*dxn+sy*dzn)*rad,syy=-(sy*dxn+cy2*dzn)*rad; draw_text(cx+sxx*0.0f+sxx*0.92f-3,cy+syy*0.92f-5,"N",RGBA(255,255,255,255),1); }
   /* player arrow (always pointing up, rotated by relative heading) */ float rel=(pl.car>=0?cars[pl.car].yaw:pl.yaw)-yaw; Vtx a[3]; float s2=sinf(rel),c2=cosf(rel); uint32_t w=RGBA(255,255,255,255);
   a[0]=(Vtx){0,0,w,cx+s2*6,cy-c2*6,0}; a[1]=(Vtx){0,0,w,cx+(-c2*4.5f)-s2*4,cy+(-s2*4.5f)+c2*4,0}; a[2]=(Vtx){0,0,w,cx+(c2*4.5f)-s2*4,cy+(s2*4.5f)+c2*4,0}; gfx_tex(-1); gfx_tris(a,3); }
 /* ---------- main frame ---------- */
@@ -228,7 +230,7 @@ void game_frame(const Pad*p,float dt){
   /* ---------- HUD ---------- */
   gfx_mode2d(1);
   { int h=((int)(gtime/60))%24,m=((int)gtime)%60; char b[64]; snprintf(b,64,"%d:%02d %s",(h%12)?(h%12):12,m,h>=12?"PM":"AM"); draw_text(SCR_W-84,6,b,RGBA(255,255,255,255),1);
-    snprintf(b,64,"$%d",G.cash); draw_text(SCR_W-text_w(b,2)-8,20,b,RGBA(255,235,90,255),2); snprintf(b,64,"DEBT $%d",G.debt); draw_text(SCR_W-text_w(b,1)-8,46,b,RGBA(255,90,90,255),1);
+    snprintf(b,64,"%08d",G.cash<0?0:G.cash); outline_text(SCR_W-text_w(b,2)-8,20,b,RGBA(70,200,90,255),2); snprintf(b,64,"DEBT $%d",G.debt); draw_text(SCR_W-text_w(b,1)-8,46,b,RGBA(255,90,90,255),1);
     snprintf(b,64,"DAY %d/30",G.day); draw_text(SCR_W-text_w(b,1)-8,60,b,RGBA(200,220,255,255),1);
     int stars=heat>=5?5:(int)heat; for(int i=0;i<5;i++){ uint32_t c=i<stars?RGBA(255,230,60,255):RGBA(60,62,80,255); { Vtx st[30]; int k=0; for(int q=0;q<10;q++){ float a0=-1.5708f+q*0.62832f,a1=a0+0.62832f; float r0=(q&1)?3.2f:7.5f,r1=(q&1)?7.5f:3.2f; float cx=SCR_W-18-i*17,cy=86; st[k++]=(Vtx){0,0,c,cx,cy,0}; st[k++]=(Vtx){0,0,c,cx+cosf(a0)*r0,cy+sinf(a0)*r0,0}; st[k++]=(Vtx){0,0,c,cx+cosf(a1)*r1,cy+sinf(a1)*r1,0}; } gfx_tex(-1); gfx_tris(st,k); } } }
   draw_radar(52,SCR_H-52,40,cam_yaw);
@@ -240,6 +242,6 @@ void game_frame(const Pad*p,float dt){
   if(state==1) draw_trade();
   if(state==2){ draw_rect(0,0,SCR_W,SCR_H,RGBA(0,0,0,200)); char b[64]; draw_text(150,70,"30 DAYS ARE UP!",RGBA(255,230,90,255),2); snprintf(b,64,"NET WORTH $%d",G.cash-G.debt); draw_text(150,110,b,G.cash-G.debt>0?RGBA(120,255,140,255):RGBA(255,100,100,255),2); draw_text(150,160,"TRIANGLE: PLAY AGAIN",RGBA(220,220,240,255),1); }
   if(state==3||pl.dead){ if(msg[0][0]) draw_text(SCR_W/2-text_w(msg[0],3)/2,SCR_H/2-20,msg[0],pl.dead?RGBA(230,50,50,255):RGBA(80,130,255,255),3); }
-  if(state==0&&G.day==1&&G.last_spot<0&&gtime<17.9f*60) draw_text(SCR_W/2-170,SCR_H-84,"WALK TO A GLOWING SPOT. TRIANGLE: DEAL / GET IN CAR",RGBA(255,255,255,255),1);
+  if(state==0&&G.day==1&&G.last_spot<0&&gtime<17.9f*60) draw_text(10,8,"WALK TO A GLOWING SPOT. TRIANGLE: DEAL / GET IN CAR",RGBA(255,255,255,255),1);
   gfx_mode2d(0);
   gfx_end(); }

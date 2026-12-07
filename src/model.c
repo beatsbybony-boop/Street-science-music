@@ -69,6 +69,7 @@ void build_human(Humanoid*h,uint32_t jacket,uint32_t jd,uint32_t pants,uint32_t 
   m_box(T,v3(-0.045f,0.947f,0.124f),v3(0.018f,0.014f,0.012f),RGBA(30,20,16,255)); m_box(T,v3(0.045f,0.947f,0.124f),v3(0.018f,0.014f,0.012f),RGBA(30,20,16,255));
   m_box(T,v3(-0.045f,0.972f,0.118f),v3(0.055f,0.012f,0.02f),shadec(hair,0.8f)); m_box(T,v3(0.045f,0.972f,0.118f),v3(0.055f,0.012f,0.02f),shadec(hair,0.8f));
   m_box(T,v3(0,0.905f,0.125f),v3(0.03f,0.04f,0.03f),shadec(skin,0.9f)); m_box(T,v3(0,0.862f,0.115f),v3(0.07f,0.012f,0.02f),RGBA(110,50,48,255));
+  m_box(T,v3(0,0.62f,0.145f),v3(0.16f,0.12f,0.02f),RGBA(240,240,244,255)); m_box(T,v3(0,0.3f,0.24f),v3(0.02f,0.45f,0.02f),RGBA(120,20,26,255)); m_box(T,v3(-0.12f,0.12f,0.215f),v3(0.07f,0.1f,0.02f),shadec(jd,0.8f)); m_box(T,v3(0.12f,0.12f,0.215f),v3(0.07f,0.1f,0.02f),shadec(jd,0.8f));
   if(bony){ m_tube(T,v3(0,1.03f,0),v3(0,1.10f,0),0.14f,0.125f,cap,14,1.0f); m_tube(T,v3(0,0.99f,0),v3(0,1.03f,0),0.14f,0.14f,RGBA(200,40,44,255),14,1.0f);
     m_box(T,v3(0,1.0f,0.14f),v3(0.2f,0.018f,0.15f),cap); /* brim */
     m_blob(T,v3(0,0.36f,-0.19f),v3(0.15f,0.22f,0.08f),RGBA(44,66,156,255),6,12); m_blob(T,v3(0,0.28f,-0.25f),v3(0.09f,0.07f,0.03f),RGBA(30,44,110,255),4,8);
@@ -108,6 +109,9 @@ void build_car(CarModel*c,int kind,uint32_t col,uint32_t trim){
     m_box(B,v3(s*0.6f,0.6f,2.30f),v3(0.34f,0.2f,0.05f),RGBA(255,246,200,255)); m_box(B,v3(s*0.35f,0.17f,-2.38f),v3(0.12f,0.12f,0.2f),RGBA(90,90,100,255)); }
   if(kind==CK_POLICE){ m_box(B,v3(0,1.62f,0),v3(1.4f,0.1f,0.4f),RGBA(30,30,36,255)); m_box(B,v3(-0.4f,1.7f,0),v3(0.6f,0.1f,0.34f),RGBA(255,40,40,255)); m_box(B,v3(0.4f,1.7f,0),v3(0.6f,0.1f,0.34f),RGBA(60,110,255,255));
     m_box(B,v3(-0.99f,0.5f,0.2f),v3(0.04f,0.45f,1.3f),RGBA(240,240,244,255)); m_box(B,v3(0.99f,0.5f,0.2f),v3(0.04f,0.45f,1.3f),RGBA(240,240,244,255)); }
+  /* grille, mirrors, door seams, headlight rims */
+  m_box(B,v3(0,0.5f,2.31f),v3(0.9f,0.22f,0.04f),RGBA(30,30,34,255)); for(int k=-3;k<=3;k++) m_box(B,v3(k*0.12f,0.5f,2.335f),v3(0.03f,0.2f,0.02f),chrome);
+  for(int sx=-1;sx<=1;sx+=2){ m_box(B,v3(sx*0.98f,1.12f,0.75f),v3(0.14f,0.1f,0.16f),dk); m_box(B,v3(sx*1.005f,0.5f,0.1f),v3(0.01f,0.5f,0.02f),RGBA(10,10,14,255)); m_box(B,v3(sx*1.005f,0.5f,-0.9f),v3(0.01f,0.5f,0.02f),RGBA(10,10,14,255)); m_box(B,v3(sx*1.005f,0.76f,-0.4f),v3(0.01f,0.04f,0.22f),chrome); m_box(B,v3(sx*0.6f,0.6f,2.335f),v3(0.4f,0.24f,0.01f),RGBA(60,60,64,255)); }
   if(kind==CK_LOWRIDER){ m_box(B,v3(0,0.62f,-2.34f),v3(1.9f,0.04f,0.02f),chrome); }
   /* trim stripe */
   if(trim){ m_box(B,v3(0,0.97f,1.0f),v3(0.5f,0.02f,1.0f),trim); }
