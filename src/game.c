@@ -244,6 +244,6 @@ void game_frame(const Pad*p,float dt){
   if(state==1) draw_trade();
   if(state==2){ draw_rect(0,0,SCR_W,SCR_H,RGBA(0,0,0,200)); char b[64]; draw_text(150,70,"30 DAYS ARE UP!",RGBA(255,230,90,255),2); snprintf(b,64,"NET WORTH $%d",G.cash-G.debt); draw_text(150,110,b,G.cash-G.debt>0?RGBA(120,255,140,255):RGBA(255,100,100,255),2); draw_text(150,160,"TRIANGLE: PLAY AGAIN",RGBA(220,220,240,255),1); }
   if(state==3||pl.dead){ if(msg[0][0]) draw_text(SCR_W/2-text_w(msg[0],3)/2,SCR_H/2-20,msg[0],pl.dead?RGBA(230,50,50,255):RGBA(80,130,255,255),3); }
-  if(state==0&&G.day==1&&G.last_spot<0&&gtime<17.9f*60) draw_text(10,8,"WALK TO A GLOWING SPOT. TRIANGLE: DEAL / GET IN CAR",RGBA(255,255,255,255),1);
+  if(state==0&&G.day==1&&G.last_spot<0&&gtime<17.9f*60) draw_text(10,8,"TRIANGLE: DEAL / ENTER CAR",RGBA(255,255,255,255),1);
   gfx_mode2d(0);
   gfx_end(); }
