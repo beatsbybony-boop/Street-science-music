@@ -141,3 +141,10 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - Added narrow overhanging coping caps along exposed parapet edges, giving flat-roof commercial and civic buildings a clearer stepped masonry roofline.
 - The caps reuse the existing roof/detail geometry batch and wall palette, so no new texture or draw call is introduced.
 - Code commit: `7780545b2cf1617fc332ba73ac15e23dfa738ef2`. PSP and host-render checks are being run for this change.
+
+
+## Upper-storey facade articulation pass (2026-12-07)
+
+- Added style-dependent masonry quoins, window lintels/sills, and occasional horizontal stone courses to upper-floor facade textures.
+- Details are baked into the existing 64×64 facade textures, so they add no geometry, texture slots, or draw calls; texture writes remain within the 64×64 bounds.
+- Code commit: `8f31a677fb38e774f8121ce71dfaf36bc50ac94e`. PSP and host-render checks are being run.
