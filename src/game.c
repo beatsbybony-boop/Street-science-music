@@ -151,6 +151,7 @@ void game_debug_teleport(float tx,float ty,float yaw){ pl.p=tilev(tx,ty); pl.yaw
 void game_debug_get_position(float *x,float *z){ if(x)*x=pl.p.x; if(z)*z=pl.p.z; }
 void game_debug_set_time(float h){ gtime=h*60; }
 void game_debug_enter_car(void){ int c=near_car(pl.p,12); if(c>=0){ pl.car=c; cars[c].ai=AI_PLAYER; } }
+void game_debug_host_car_at(float tx,float ty,float yaw){ if(pl.car>=0&&pl.car<N_CARS&&cars[pl.car].used)cars[pl.car].ai=AI_PARKED; pl.p=tilev(tx,ty); pl.yaw=yaw; cam_yaw=yaw; Car*c=car_new(CK_LOWRIDER,AI_PLAYER,pl.p,yaw,RGBA(122,52,170,255)); if(c){c->mdl=9;pl.car=(int)(c-cars);} }
 void game_debug_open_trade(void){ open_trade(0); }
 static float dt_avg=0.033f;
 static void update_daylight(void){ float h=fmodf(gtime/60.0f,24); float d; if(h<5)d=0; else if(h<7.5f)d=(h-5)/2.5f*0.7f; else if(h<9)d=0.7f+(h-7.5f)/1.5f*0.3f; else if(h<16.5f)d=1; else if(h<19.5f)d=1-(h-16.5f)/3.0f*0.8f; else if(h<21.5f)d=0.2f-(h-19.5f)/2.0f*0.2f; else d=0; daylight=d>1?1:d<0?0:d; }
