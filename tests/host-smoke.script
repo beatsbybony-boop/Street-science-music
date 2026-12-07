@@ -1,5 +1,9 @@
 # Audit every incoming approach at every multi-exit junction before rendering scenes.
 traffic-audit
+# Exercise several live AI cars together on the town road graph.
+traffic-spawn 5
+run 90 0 0 0
+traffic-check
 # Start, inspect downtown Monument Square, then validate driving, on-foot movement and trading.
 time 12
 shot artifacts/01-spawn.ppm
