@@ -74,7 +74,7 @@ static void car_ai(Car*c,float dt){
     V3 pp=v3sub(pl.p,c->p); float fd=v3dot(pp,f); if(fd>0&&fd<9&&fabsf(v3dot(pp,v3(-f.z,0,f.x)))<2){ thr=0;brk=1; }
     for(int i=0;i<N_PEDS;i++) if(peds[i].used&&!peds[i].down){ V3 r=v3sub(peds[i].p,c->p); float f2=v3dot(r,f); if(f2>0&&f2<8&&fabsf(v3dot(r,v3(-f.z,0,f.x)))<1.6f){ thr=0;brk=1; } }
     step_car(c,dt,thr,brk,st,0);
-    if(v3dot(v3sub(c->p,a),dir)>=len-3.0f){ int links=0; while(links<6&&node_link[c->nb][links]>=0)links++; int nn=-1; for(int k=0;k<8&&links;k++){ int cand=node_link[c->nb][R()%links]; if(cand!=c->na||links==1){nn=cand;break;} } if(nn<0&&links) nn=node_link[c->nb][0]; if(nn<0){ c->used=0; return; } c->na=c->nb; c->nb=nn; }
+    if(v3dot(v3sub(c->p,a),dir)>=len-3.0f){ int links=0; while(links<6&&node_link[c->nb][links]>=0)links++; int nn=-1; float best=-2.0f; V3 incoming=dir; for(int k=0;k<links;k++){ int cand=node_link[c->nb][k]; if(cand==c->na&&links>1) continue; V3 next=tilev(node_pos[cand][0]/64.0f,node_pos[cand][1]/64.0f); V3 out=v3norm(v3sub(next,b)); float score=v3dot(incoming,out)+(RF()-0.5f)*0.025f; if(score>best){best=score;nn=cand;} } if(nn<0&&links) nn=node_link[c->nb][0]; if(nn<0){ c->used=0; return; } c->na=c->nb; c->nb=nn; }
     if(v3len(v3sub(c->p,pl.p))>150) c->used=0; }
   else if(c->ai==AI_COP){ if(c->flash<0)c->flash=0; c->flash+=dt; V3 target=pl.car>=0?cars[pl.car].p:pl.p; V3 to=v3sub(target,c->p); float dist=v3len(to); float want=atan2f(to.x,to.z); float d=want-c->yaw; while(d>3.14159f)d-=6.2831853f; while(d<-3.14159f)d+=6.2831853f;
     float st=d*1.6f; st=st>1?1:st<-1?-1:st; float thr=1,brk=0; if(fabsf(d)>1.8f){ brk=1;thr=0; } if(dist<6&&pl.car<0){ thr=0;brk=1; }
