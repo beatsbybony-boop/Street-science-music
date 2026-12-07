@@ -29,3 +29,27 @@ run 1 0 0 2
 shot artifacts/07-after-sell.ppm
 run 1 0 0 8
 shot artifacts/08-after-trade.ppm
+
+# Sample distant sectors to catch missing render coverage beyond downtown.
+tp 52.5 408.5 0
+shot artifacts/09-speedway.ppm
+tp 265.5 318.5 0
+shot artifacts/10-mitchell-field.ppm
+tp 34.5 221.5 0
+shot artifacts/11-train-station.ppm
+tp 279.5 493.5 0
+shot artifacts/12-stone-arch.ppm
+
+# Try to walk beyond each edge; the player must remain inside the map.
+tp 0.1 200 -1.5707963
+run 12 0 -1 1
+expect 0 1228.8 0 1228.8
+tp 511.9 200 1.5707963
+run 12 0 -1 1
+expect 0 1228.8 0 1228.8
+tp 200 0.1 0
+run 12 0 -1 1
+expect 0 1228.8 0 1228.8
+tp 200 511.9 3.1415927
+run 12 0 -1 1
+expect 0 1228.8 0 1228.8
