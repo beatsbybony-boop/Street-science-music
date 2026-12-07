@@ -207,6 +207,7 @@ void game_frame(const Pad*p,float dt){
   float P[16],V[16],I[16]; mat_persp(P,0.95f,(float)SCR_W/SCR_H,0.4f,420); float yawv=pl.car>=0?cam_yaw:cam_yaw; float cd=pl.car>=0?7.6f+fabsf(cars[pl.car].v)*0.08f:cam_dist, ch=pl.car>=0?3.2f:2.6f+0.0f;
   V3 tgt=v3(ppos.x,ppos.y+(pl.car>=0?1.1f:1.35f),ppos.z); V3 fw=v3(sinf(yawv),0,cosf(yawv)); V3 eye=v3sub(tgt,v3add(v3mul(fw,cd),v3(0,-ch,0))); if(shake>0){ eye.x+=(RF()-0.5f)*shake*0.6f; eye.y+=(RF()-0.5f)*shake*0.4f; }
   /* keep camera out of buildings */ for(float t=1;t>0.2f;t-=0.1f){ V3 q=v3add(tgt,v3mul(v3sub(eye,tgt),t)); if(!solid_at(q.x,q.z)&&q.y>ground_y(q.x,q.z)+0.8f){ eye=q; break; } }
+  { float floor_y=ground_y(eye.x,eye.z)+0.8f; if(eye.y<floor_y) eye.y=floor_y; }
   mat_lookat(V,eye,v3add(tgt,v3mul(fw,6)),v3(0,1,0)); cam_r[0]=V[0];cam_r[1]=V[4];cam_r[2]=V[8]; cam_u[0]=V[1];cam_u[1]=V[5];cam_u[2]=V[9];
   gfx_mode2d(1); { Vtx q[6]; float h=SCR_H*0.62f; q[0]=(Vtx){0,0,top,0,0,0};q[1]=(Vtx){0,0,top,SCR_W,0,0};q[2]=(Vtx){0,0,hor,SCR_W,h,0};q[3]=q[0];q[4]=q[2];q[5]=(Vtx){0,0,hor,0,h,0}; gfx_tex(-1); gfx_tris(q,6);
     /* sun glow near horizon at golden hour */ } gfx_mode2d(0);
