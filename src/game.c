@@ -66,6 +66,41 @@ static void step_car(Car*c,float dt,float thr,float brk,float steer_in,float hb)
   if(car_hits_solid(c)){ c->p=old; if(fabsf(c->v)>6){ c->hp-=fabsf(c->v)*0.6f; shake=0.3f; if(c->ai==AI_PLAYER){ pl.hp-=fabsf(c->v)*0.35f; } } c->v*=-0.25f; }
   c->p.y=ground_y(c->p.x,c->p.z);
   c->spin+=c->v*dt/0.42f; c->roll+=((-yr*sp*0.012f)-c->roll)*dt*6; c->pitch+=((thr>0?-0.02f:brk>0?0.03f:0)-c->pitch)*dt*5; }
+static int traffic_choose_next(int junction,int previous,V3 incoming){
+  int links=0; while(links<6&&node_link[junction][links]>=0)links++;
+  int next=-1; float best=-2.0f;
+  V3 b=tilev(node_pos[junction][0]/64.0f,node_pos[junction][1]/64.0f);
+  for(int k=0;k<links;k++){
+    int cand=node_link[junction][k];
+    if(cand==previous&&links>1) continue;
+    V3 p=tilev(node_pos[cand][0]/64.0f,node_pos[cand][1]/64.0f);
+    V3 out=v3norm(v3sub(p,b));
+    float score=v3dot(incoming,out)+(RF()-0.5f)*0.025f;
+    if(score>best){best=score;next=cand;}
+  }
+  if(next<0&&links) next=node_link[junction][0];
+  return next;
+}
+#ifdef HOSTDBG
+int game_debug_traffic_audit(void){
+  int tested=0;
+  for(int junction=0;junction<N_NODES;junction++){
+    int links=0; while(links<6&&node_link[junction][links]>=0)links++;
+    if(links<2) continue;
+    V3 b=tilev(node_pos[junction][0]/64.0f,node_pos[junction][1]/64.0f);
+    for(int k=0;k<links;k++){
+      int previous=node_link[junction][k];
+      V3 a=tilev(node_pos[previous][0]/64.0f,node_pos[previous][1]/64.0f);
+      V3 incoming=v3norm(v3sub(b,a));
+      int next=traffic_choose_next(junction,previous,incoming);
+      int valid=0; for(int j=0;j<links;j++) if(node_link[junction][j]==next) valid=1;
+      if(!valid||(links>1&&next==previous)) return -1;
+      tested++;
+    }
+  }
+  return tested;
+}
+#endif
 static void car_ai(Car*c,float dt){
   if(c->ai==AI_TRAFFIC){ V3 a=tilev(node_pos[c->na][0]/64.0f,node_pos[c->na][1]/64.0f),b=tilev(node_pos[c->nb][0]/64.0f,node_pos[c->nb][1]/64.0f); V3 ab=v3sub(b,a); float len=v3len(ab)+0.01f; V3 dir=v3mul(ab,1/len);
     float t=v3dot(v3sub(c->p,a),dir)/len; V3 look=v3add(a,v3mul(dir,fminf(len,t*len+7))); look=v3add(look,v3(-dir.z*1.8f,0,dir.x*1.8f)); V3 to=v3sub(look,c->p); float want=atan2f(to.x,to.z); float d=want-c->yaw; while(d>3.14159f)d-=6.2831853f; while(d<-3.14159f)d+=6.2831853f;
@@ -74,7 +109,7 @@ static void car_ai(Car*c,float dt){
     V3 pp=v3sub(pl.p,c->p); float fd=v3dot(pp,f); if(fd>0&&fd<9&&fabsf(v3dot(pp,v3(-f.z,0,f.x)))<2){ thr=0;brk=1; }
     for(int i=0;i<N_PEDS;i++) if(peds[i].used&&!peds[i].down){ V3 r=v3sub(peds[i].p,c->p); float f2=v3dot(r,f); if(f2>0&&f2<8&&fabsf(v3dot(r,v3(-f.z,0,f.x)))<1.6f){ thr=0;brk=1; } }
     step_car(c,dt,thr,brk,st,0);
-    if(v3dot(v3sub(c->p,a),dir)>=len-3.0f){ int links=0; while(links<6&&node_link[c->nb][links]>=0)links++; int nn=-1; float best=-2.0f; V3 incoming=dir; for(int k=0;k<links;k++){ int cand=node_link[c->nb][k]; if(cand==c->na&&links>1) continue; V3 next=tilev(node_pos[cand][0]/64.0f,node_pos[cand][1]/64.0f); V3 out=v3norm(v3sub(next,b)); float score=v3dot(incoming,out)+(RF()-0.5f)*0.025f; if(score>best){best=score;nn=cand;} } if(nn<0&&links) nn=node_link[c->nb][0]; if(nn<0){ c->used=0; return; } c->na=c->nb; c->nb=nn; }
+    if(v3dot(v3sub(c->p,a),dir)>=len-3.0f){ int nn=traffic_choose_next(c->nb,c->na,dir); if(nn<0){ c->used=0; return; } c->na=c->nb; c->nb=nn; }
     if(v3len(v3sub(c->p,pl.p))>150) c->used=0; }
   else if(c->ai==AI_COP){ if(c->flash<0)c->flash=0; c->flash+=dt; V3 target=pl.car>=0?cars[pl.car].p:pl.p; V3 to=v3sub(target,c->p); float dist=v3len(to); float want=atan2f(to.x,to.z); float d=want-c->yaw; while(d>3.14159f)d-=6.2831853f; while(d<-3.14159f)d+=6.2831853f;
     float st=d*1.6f; st=st>1?1:st<-1?-1:st; float thr=1,brk=0; if(fabsf(d)>1.8f){ brk=1;thr=0; } if(dist<6&&pl.car<0){ thr=0;brk=1; }
