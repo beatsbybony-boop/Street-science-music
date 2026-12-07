@@ -13,7 +13,7 @@ jobs:
           for n in 1 2 3; do
             make clean >/dev/null 2>&1 || true
             rm -f src/*.o
-            make -j2 CFLAGS="-O2 -G0 -fno-strict-aliasing -w -DAUTOTEST=$n" >/dev/null
+            make -j2 XCF="-DAUTOTEST=$n" >/dev/null
             mkdir -p out/t$n && cp EBOOT.PBP out/t$n/
           done
           make clean >/dev/null 2>&1 || true; rm -f src/*.o
