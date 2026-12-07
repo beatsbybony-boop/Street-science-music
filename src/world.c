@@ -289,7 +289,7 @@ void world_draw(V3 eye,V3 fwd,float tm){
         for(int side=0;side<2;side++){ int k=tx; while(k<=e){ int ny=side?ty+1:ty-1; if(tile_building(k,ny)&&building_h(k,ny)>=H-0.1f){k++;continue;} int s2=k; while(k<=e&&!(tile_building(k,ny)&&building_h(k,ny)>=H-0.1f))k++; float ax=s2*TS,bx=k*TS,z=side?z1:z0; float len=(bx-ax)/4.8f; float sh=side?0.82f:0.62f;
             uint32_t c=shc((const uint8_t[]){255,255,255},sh,tr,tg,tb);
             for(int f=0;f<floors;f++){ float y0=baseY+f*fh,y1=baseY+(f+1)*fh; int gf=(f==0); Bk*b=&facb[st][gf];
-              if(side) bk_quad(b,v3(bx,y0,z),v3(ax,y0,z),v3(ax,y1,z),v3(bx,y1,z),0,0,len,1,c,c,c,c); else bk_quad(b,v3(ax,y0,z),v3(bx,y0,z),v3(bx,y1,z),v3(ax,y1,z),0,0,len,1,c,c,c,c); } }
+              if(side) bk_quad(b,v3(bx,y0,z),v3(ax,y0,z),v3(ax,y1,z),v3(bx,y1,z),0,0,len,1,c,c,c,c); else bk_quad(b,v3(ax,y0,z),v3(bx,y0,z),v3(bx,y1,z),v3(ax,y1,z),0,0,len,1,c,c,c,c); }
             /* Shallow projecting shop awnings: geometry, not just a painted
              * texture stripe. Alternate muted canvas panels across the run. */
             if(!house && st!=10 && st!=11 && st!=12 && st!=13 && st!=14){
