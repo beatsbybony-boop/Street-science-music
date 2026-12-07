@@ -118,3 +118,11 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - Details are generated from existing map/building geometry and procedural colors; no generated image textures or external assets are required.
 - The new roof equipment is deliberately sparse and deterministic to keep the PSP geometry budget controlled.
 - Commit: `66c1061e81e9f6fbec5536cd8388f48ea57e0643`. PSP/host CI verification is pending for this commit.
+
+
+## Mapped courthouse landmark silhouette (2026-12-07)
+
+- Added a compact raised belfry/cap silhouette to the courthouse roof using the existing `COURT_X` / `COURT_Y` map anchor.
+- Geometry is emitted only when the mapped anchor is still a building tile and is part of the visible roof run; no floating landmark is added if the map footprint changes.
+- Uses original low-poly geometry and existing daylight shading; no image assets or external models.
+- Commit: `41916bd386c0c2a1ecb3ab5aa66ddeee50fa9787`. PSP and host-render checks pending.
