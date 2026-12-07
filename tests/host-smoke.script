@@ -53,3 +53,7 @@ expect 0 1228.8 0 1228.8
 tp 200 511.9 3.1415927
 run 12 0 -1 1
 expect 0 1228.8 0 1228.8
+
+# Speedway access road: verify the off-map landmark remains at its established location.
+tp 72.5 408.5 0
+shot artifacts/13-speedway-access.ppm
