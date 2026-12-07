@@ -50,7 +50,15 @@ static void facade_post(uint32_t*p,int style,int night,int gf,int house){
 void world_init(void){
   uint32_t buf[64*64]; int n=64;
   rs=1; noise_tex(buf,n,66,66,72,8,1); for(int y=0;y<64;y++)for(int x=0;x<64;x++){ float w=sinf(x*0.2f)*sinf(y*0.17f)*7+((x%32)<9?-6:0); int d=(int)w; buf[y*64+x]=PX(clampi((buf[y*64+x]&255)+d+6),clampi(((buf[y*64+x]>>8)&255)+d+4),clampi(((buf[y*64+x]>>16)&255)+d)); } for(int i=0;i<30;i++){ int x=rnd()%64,y=rnd()%64,l=4+rnd()%10; for(int k=0;k<l&&x+k<64;k++)buf[y*64+x+k]=PX(46,46,50); } tex_ground[0]=gfx_tex_create(n,n,buf,1);                      /* asphalt */
-  noise_tex(buf,n,176,174,168,8,1); for(int y=0;y<64;y++)for(int x=0;x<64;x++) if(x%32==31||y%32==31) buf[y*64+x]=PX(120,118,114); tex_ground[1]=gfx_tex_create(n,n,buf,1); /* sidewalk */
+  noise_tex(buf,n,178,176,170,5,1);
+  /* Fine, staggered concrete joints instead of oversized square slabs.
+   * The previous 32px grid repeated at the map tile scale and made every
+   * sidewalk look like a stack of giant Lego plates. */
+  for(int y=0;y<64;y++)for(int x=0;x<64;x++){
+    int seam=(x%16==0)||((y%16==0)&&(((x/16)&1)==0));
+    if(seam){ int r=150+(int)(rnd()%5),g=149+(int)(rnd()%5),b=145+(int)(rnd()%5); buf[y*64+x]=PX(r,g,b); }
+  }
+  tex_ground[1]=gfx_tex_create(n,n,buf,1); /* fine concrete sidewalk */
   noise_tex(buf,n,70,112,48,16,1); for(int i=0;i<160;i++){ int x=rnd()%64,y=rnd()%64; buf[y*64+x]=PX(54+rnd()%30,100+rnd()%40,40); } tex_ground[2]=gfx_tex_create(n,n,buf,1); /* grass */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++){ int w=(int)(sinf(x*0.4f+y*0.2f)*10+sinf(y*0.55f)*8); buf[y*64+x]=PX(clampi(40+w),clampi(86+w),clampi(124+w)); } tex_ground[3]=gfx_tex_create(n,n,buf,1); /* water */
   noise_tex(buf,n,128,104,72,14,1); tex_ground[4]=gfx_tex_create(n,n,buf,1);                                                                  /* dirt */
