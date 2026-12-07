@@ -1,0 +1,25 @@
+name: host-preview
+on:
+  push:
+    branches: [chatgpt-psp-dev]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render-smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build software-renderer test harness
+        run: gcc -O2 -DHOSTDBG -Isrc src/main_host.c src/game.c src/world.c src/model.c src/gfx_host.c src/map_data.c -lm -o game_host
+      - name: Render spawn and driving smoke scenes
+        run: |
+          mkdir -p artifacts
+          ./game_host tests/host-smoke.script
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StreetScience-host-preview
+          path: |
+            artifacts/*.ppm
+            game_host
+          if-no-files-found: error
