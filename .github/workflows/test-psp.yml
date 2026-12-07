@@ -36,7 +36,7 @@ jobs:
           sudo apt-get install -y -qq cmake build-essential libsdl2-dev libgl1-mesa-dev libglu1-mesa-dev libfontconfig1-dev libcurl4-openssl-dev zlib1g-dev python3 pkg-config >/dev/null
           git clone -q --depth 1 --recurse-submodules --shallow-submodules https://github.com/hrydgard/ppsspp.git ppsspp
           mkdir -p ppsspp-build && cd ppsspp-build
-          cmake ../ppsspp -DHEADLESS=ON -DUSING_QT_UI=OFF -DUSE_WAYLAND_WSI=OFF -DUSING_X11_VULKAN=OFF -DCMAKE_BUILD_TYPE=Release >/dev/null
+          cmake ../ppsspp -DHEADLESS=ON -DHEADLESS_CROSS=ON -DUSING_QT_UI=OFF -DUSE_WAYLAND_WSI=OFF -DUSING_X11_VULKAN=OFF -DCMAKE_BUILD_TYPE=Release >/dev/null
           make -j4 PPSSPPHeadless 2>&1 | tail -3
       - name: Run tests
         run: |
