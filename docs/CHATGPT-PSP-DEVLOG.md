@@ -199,3 +199,11 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - Increased the signboard's vertical face and repositioned its keyline so the full 12-pixel glyph height is visible while retaining the existing 8-pixel character advance.
 - Texture-only correction in the existing 64x64 facade atlas; no geometry, UV, texture-slot, or draw-call changes.
 - Code commit: 7fd991471300fa43e3aca13a982e59e6ab2c1cfd. PSP and host-render validation pending.
+
+
+## Storefront sign frame/glyph separation (2026-12-07)
+
+- Finalized the sign layout so its border no longer overwrites the top and bottom rows of the 8x12 font glyphs.
+- The full glyph height now sits within the sign face with side keylines and separate outer top/bottom rules.
+- Texture-only change; no geometry, UV, texture-slot, or draw-call changes.
+- Code commit: 5476fa27558b98ad76dd2bb426cfa8e92016174b. Build validation pending.
