@@ -55,3 +55,11 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - Host preview run 47856758233 completed successfully. Its screenshots show the existing 3D character, street/building scene, vehicle, and HUD in the host renderer. This is a useful automated rendering smoke test, but it is not PPSSPP or physical-PSP runtime validation.
 - PSP build run 47856713840 completed successfully after the camera clearance change. The later HUD text polish is awaiting its own branch-tip CI run.
 - Latest reviewed changes remain isolated to `chatgpt-psp-dev`; Claude's `psp-port` and published `psp-dist` branches are untouched.
+
+
+## Starter vehicle placement and host scene check (2026-12-07)
+
+- Replaced the starter lowrider's fixed offset and arbitrary heading with a search for the nearest road-graph node to the player's home spawn. The car is placed in a lane offset beside the longest connected road segment and checked against building/water collision before selecting the opposite lane.
+- The host smoke test now renders a usable road-driving scene: the lowrider starts on the street and drives forward rather than immediately nosing into the nearby building.
+- Host preview run 47857271801 completed successfully and uploaded spawn/driving screenshots. PSP build run 47857271735 completed successfully for commit `310a7355a0c073a64f5443a61ef81ce579deb24e`.
+- The host-render image is only a software-renderer preview. The real PSP EBOOT still needs PPSSPP or hardware testing for camera feel, frame rate, and visual correctness.
