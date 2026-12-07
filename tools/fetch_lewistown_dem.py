@@ -7,9 +7,7 @@ center coordinates are a downtown-Lewistown starting estimate; verify them
 against the original OSM map-generator bounds before baking a release asset.
 """
 import argparse
-import json
 import math
-import os
 from pathlib import Path
 
 import numpy as np
@@ -69,32 +67,51 @@ def main():
     if not paths:
         raise SystemExit("USGS returned products but no download URLs.")
 
-    # Local UTM zone 18N keeps the square and its 2.4 m game tiles metric.
+    # Mosaic source tiles, then reproject the mosaic into metric UTM 18N.
     dst_crs = "EPSG:32618"
-    with rasterio.open(paths[0]) as first:
-        src_crs = first.crs
     sources = [rasterio.open(p) for p in paths]
     try:
-        mosaic, transform = merge(sources)
-        profile = sources[0].profile.copy()
+        mosaic, src_transform = merge(sources)
+        src_profile = sources[0].profile.copy()
+        src_crs = sources[0].crs
     finally:
         for src in sources:
             src.close()
-    profile.update(height=mosaic.shape[1], width=mosaic.shape[2],
-                   transform=transform, count=1)
-    tmp = cache / "mosaic.tif"
-    with rasterio.open(tmp, "w", **profile) as dst:
+    src_profile.update(height=mosaic.shape[1], width=mosaic.shape[2],
+                       transform=src_transform, count=1)
+    src_tmp = cache / "source_mosaic.tif"
+    with rasterio.open(src_tmp, "w", **src_profile) as dst:
         dst.write(mosaic[0], 1)
 
-    with rasterio.open(tmp) as src:
+    with rasterio.open(src_tmp) as src:
+        dst_transform, dst_width, dst_height = calculate_default_transform(
+            src.crs, dst_crs, src.width, src.height, *src.bounds,
+            resolution=10.0)
+        projected = np.full((dst_height, dst_width), src.nodata or -9999,
+                            dtype=np.float32)
+        reproject(
+            source=rasterio.band(src, 1), destination=projected,
+            src_transform=src.transform, src_crs=src.crs,
+            dst_transform=dst_transform, dst_crs=dst_crs,
+            src_nodata=src.nodata, dst_nodata=src.nodata or -9999,
+            resampling=Resampling.bilinear)
+        profile = src.profile.copy()
+        profile.update(crs=dst_crs, transform=dst_transform,
+                       width=dst_width, height=dst_height,
+                       dtype="float32", count=1, nodata=src.nodata or -9999)
+    projected_tmp = cache / "projected_mosaic.tif"
+    with rasterio.open(projected_tmp, "w", **profile) as dst:
+        dst.write(projected, 1)
+
+    with rasterio.open(projected_tmp) as src:
         x, y = rasterio.warp.transform("EPSG:4326", dst_crs,
                                        [args.center_lon], [args.center_lat])
         cx, cy = x[0], y[0]
         left, bottom = cx-half, cy-half
         right, top = cx+half, cy+half
-        data = src.read(1, out_shape=(GRID, GRID), window=from_bounds(
-            left, bottom, right, top, src.transform),
-            resampling=Resampling.bilinear)
+        window = from_bounds(left, bottom, right, top, src.transform)
+        data = src.read(1, out_shape=(GRID, GRID), window=window,
+                        resampling=Resampling.bilinear)
         nodata = src.nodata
         if nodata is not None and np.any(data == nodata):
             raise SystemExit("DEM mosaic does not fully cover the requested game map.")
