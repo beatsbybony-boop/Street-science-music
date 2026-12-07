@@ -44,3 +44,14 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - Latest code commit: `bb157140290ba1d0b530613ca47594fbc8403d2f`.
 - CI run 47855954290 completed successfully; the PSP EBOOT artifact was uploaded (454,823 bytes). This is compile/package verification, not a PPSSPP or physical-PSP runtime test.
 - The checked-in terrain grid is still deliberately flat. The USGS DEM fetch script is present, but its provisional map center must not be used until the missing OSM map-generator bounds and tile transform are recovered. No real Lewistown elevation has yet been baked into the game.
+
+
+## Camera clearance and automated host-render validation (2026-12-07)
+
+- The chase-camera obstruction check now requires sampled terrain clearance, and a final floor-height guard prevents the camera from ending below a sloped ground surface.
+- Vehicle headlamp, tail-lamp, and police-light glow positions now use local ground height rather than a fixed world y coordinate.
+- Shortened the first-run tutorial prompt so it no longer runs underneath the clock in the 480 x 272 HUD.
+- Added `.github/workflows/host-preview.yml` and `tests/host-smoke.script`. CI compiles the software-renderer harness with the host C compiler, runs a spawn scene and a short driving scene, and uploads both PPM screenshots plus the harness binary.
+- Host preview run 47856758233 completed successfully. Its screenshots show the existing 3D character, street/building scene, vehicle, and HUD in the host renderer. This is a useful automated rendering smoke test, but it is not PPSSPP or physical-PSP runtime validation.
+- PSP build run 47856713840 completed successfully after the camera clearance change. The later HUD text polish is awaiting its own branch-tip CI run.
+- Latest reviewed changes remain isolated to `chatgpt-psp-dev`; Claude's `psp-port` and published `psp-dist` branches are untouched.
