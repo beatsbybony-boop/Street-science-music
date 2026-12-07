@@ -148,3 +148,12 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - Added style-dependent masonry quoins, window lintels/sills, and occasional horizontal stone courses to upper-floor facade textures.
 - Details are baked into the existing 64×64 facade textures, so they add no geometry, texture slots, or draw calls; texture writes remain within the 64×64 bounds.
 - Code commit: `8f31a677fb38e774f8121ce71dfaf36bc50ac94e`. PSP and host-render checks are being run.
+
+
+## Lewistown storefront and cornice reference pass (2026-12-07)
+
+- Checked Google Maps / Street View references around Lewistown's Main Street and Monument Square, alongside the county's Monument Square project material and the National Register description of the downtown commercial district.
+- Updated procedural shop signboards to use restrained historic storefront palettes (deep green, navy, burgundy, charcoal, warm cream, and brown) with contrasting lettering instead of the previous uniformly bright sign colors.
+- Added a shallow two-course projecting cornice to taller exposed masonry street fronts, echoing the 2–4 storey brick commercial blocks and stamped-metal / terra-cotta roofline trim documented for Lewistown's historic business district.
+- Geometry reuses the existing roof/detail batch; no new texture slots or draw calls are introduced.
+- Code commit and PSP/host validation: pending.
