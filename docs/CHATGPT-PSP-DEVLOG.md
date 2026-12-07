@@ -134,3 +134,10 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - Awnings are emitted only for commercial-style buildings, not house-like or selected civic/industrial wall styles; the geometry stays in the facade-run scope and uses the existing roof/detail batch.
 - This supplements the existing painted awning texture with actual depth and visible shadow-casting geometry.
 - Code commit: `279e02719486d7c38e4956b5da260a8469573f61`. PSP and host-render checks pending.
+
+
+## Downtown parapet coping pass (2026-12-07)
+
+- Added narrow overhanging coping caps along exposed parapet edges, giving flat-roof commercial and civic buildings a clearer stepped masonry roofline.
+- The caps reuse the existing roof/detail geometry batch and wall palette, so no new texture or draw call is introduced.
+- Code commit: `7780545b2cf1617fc332ba73ac15e23dfa738ef2`. PSP and host-render checks are being run for this change.
