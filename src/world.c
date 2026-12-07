@@ -284,6 +284,24 @@ void world_draw(V3 eye,V3 fwd,float tm){
           if(!tile_building(k,ty+1)||building_h(k,ty+1)<H-0.1f){ uint32_t c=shc(wallcol[st],0.8f,tr,tg,tb); bk_quad(&roofb,v3(bx,H+0.5f,z1),v3(ax,H+0.5f,z1),v3(ax,H,z1),v3(bx,H,z1),0,0,0.01f,0.01f,c,c,c,c); } }
         if(!tile_building(tx-1,ty)||building_h(tx-1,ty)<H-0.1f){ uint32_t c=shc(wallcol[st],0.7f,tr,tg,tb); bk_quad(&roofb,v3(x0,H+0.5f,z1),v3(x0,H+0.5f,z0),v3(x0,H,z0),v3(x0,H,z1),0,0,0.01f,0.01f,c,c,c,c); }
         if(!tile_building(e+1,ty)||building_h(e+1,ty)<H-0.1f){ uint32_t c=shc(wallcol[st],0.6f,tr,tg,tb); bk_quad(&roofb,v3(x1,H+0.5f,z0),v3(x1,H+0.5f,z1),v3(x1,H,z1),v3(x1,H,z0),0,0,0.01f,0.01f,c,c,c,c); }
+        /* Narrow stone coping caps the exposed parapet edges. The slight
+         * overhang catches light and gives older downtown rooflines a
+         * stepped masonry silhouette without adding separate draw calls. */
+        {
+          uint32_t capN=shc(wallcol[st],0.92f,tr,tg,tb);
+          uint32_t capS=shc(wallcol[st],0.72f,tr,tg,tb);
+          for(int k=tx;k<=e;k++){
+            float ax=k*TS,bx=(k+1)*TS;
+            if(!tile_building(k,ty-1)||building_h(k,ty-1)<H-0.1f)
+              bk_quad(&roofb,v3(ax-0.08f,H+0.5f,z0-0.08f),v3(bx+0.08f,H+0.5f,z0-0.08f),v3(bx+0.08f,H+0.5f,z0+0.08f),v3(ax-0.08f,H+0.5f,z0+0.08f),0,0,1,1,capN,capN,capN,capN);
+            if(!tile_building(k,ty+1)||building_h(k,ty+1)<H-0.1f)
+              bk_quad(&roofb,v3(bx+0.08f,H+0.5f,z1-0.08f),v3(ax-0.08f,H+0.5f,z1-0.08f),v3(ax-0.08f,H+0.5f,z1+0.08f),v3(bx+0.08f,H+0.5f,z1+0.08f),0,0,1,1,capS,capS,capS,capS);
+          }
+          if(!tile_building(tx-1,ty)||building_h(tx-1,ty)<H-0.1f)
+            bk_quad(&roofb,v3(x0-0.08f,H+0.5f,z1+0.08f),v3(x0+0.08f,H+0.5f,z1+0.08f),v3(x0+0.08f,H+0.5f,z0-0.08f),v3(x0-0.08f,H+0.5f,z0-0.08f),0,0,1,1,capN,capN,capN,capN);
+          if(!tile_building(e+1,ty)||building_h(e+1,ty)<H-0.1f)
+            bk_quad(&roofb,v3(x1+0.08f,H+0.5f,z0-0.08f),v3(x1-0.08f,H+0.5f,z0-0.08f),v3(x1-0.08f,H+0.5f,z1+0.08f),v3(x1+0.08f,H+0.5f,z1+0.08f),0,0,1,1,capS,capS,capS,capS);
+        }
         /* walls: north (z0 side facing -z) and south for this run; west/east per tile */
         int floors=(int)((buildingHeight-0.3f)/3.4f); if(floors<1)floors=1; float fh=buildingHeight/floors; int house=(st==17||st==16||st==6||st==7||st==8);
         for(int side=0;side<2;side++){ int k=tx; while(k<=e){ int ny=side?ty+1:ty-1; if(tile_building(k,ny)&&building_h(k,ny)>=H-0.1f){k++;continue;} int s2=k; while(k<=e&&!(tile_building(k,ny)&&building_h(k,ny)>=H-0.1f))k++; float ax=s2*TS,bx=k*TS,z=side?z1:z0; float len=(bx-ax)/4.8f; float sh=side?0.82f:0.62f;
