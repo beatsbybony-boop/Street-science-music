@@ -326,11 +326,34 @@ void world_draw(V3 eye,V3 fwd,float tm){
           bk_quad(&roofb,v3(xa,H,za),v3(xa,H,zb),v3(xa,H+bh,zb),v3(xa,H+bh,za),0,0,1,1,sidec,sidec,sidec,sidec);
           bk_quad(&roofb,v3(xb,H,zb),v3(xb,H,za),v3(xb,H+bh,za),v3(xb,H+bh,zb),0,0,1,1,darkc,darkc,darkc,darkc);
           bk_quad(&roofb,v3(xa,H+bh,zb),v3(xb,H+bh,zb),v3(xb,H+bh,za),v3(xa,H+bh,za),0,0,1,1,topc,topc,topc,topc);
-          /* Paired condenser fans on the equipment lid. */
+          /* Paired condenser fans: octagonal housings, radial blades and a hub
+           * read more clearly than the old square dark decals at PSP distance. */
           for(int fan=0;fan<2;fan++){
-            float fx=bx+(fan?0.25f:-0.25f), fy=H+bh+0.012f;
-            float fr=0.13f;
-            bk_quad(&roofb,v3(fx-fr,fy,bz-fr),v3(fx+fr,fy,bz-fr),v3(fx+fr,fy,bz+fr),v3(fx-fr,fy,bz+fr),0,0,1,1,darkc,darkc,darkc,darkc);
+            float fx=bx+(fan?0.25f:-0.25f), fy=H+bh+0.018f;
+            float fr=0.135f, pi=3.14159265f;
+            for(int seg=0;seg<8;seg++){
+              float a0=(float)seg*pi*0.25f, a1=(float)(seg+1)*pi*0.25f;
+              Vtx *fv=bk_add(&roofb,3);
+              fv[0]=(Vtx){0,0,darkc,fx,fy,bz};
+              fv[1]=(Vtx){0,0,topc,fx+cosf(a0)*fr,fy,bz+sinf(a0)*fr};
+              fv[2]=(Vtx){0,0,topc,fx+cosf(a1)*fr,fy,bz+sinf(a1)*fr};
+            }
+            uint32_t blade=shc((const uint8_t[]){190,192,190},0.78f,tr,tg,tb);
+            for(int bladei=0;bladei<4;bladei++){
+              float a=(float)bladei*pi*0.5f+0.45f;
+              float ca=cosf(a), sa=sinf(a), len=fr*0.72f, half=0.018f;
+              float px=-sa*half, pz=ca*half;
+              bk_quad(&roofb,
+                v3(fx+ca*0.025f+px,fy+0.004f,bz+sa*0.025f+pz),
+                v3(fx+ca*len+px,fy+0.004f,bz+sa*len+pz),
+                v3(fx+ca*len-px,fy+0.004f,bz+sa*len-pz),
+                v3(fx+ca*0.025f-px,fy+0.004f,bz+sa*0.025f-pz),
+                0,0,1,1,blade,blade,blade,blade);
+            }
+            float hub=0.028f;
+            bk_quad(&roofb,v3(fx-hub,fy+0.008f,bz-hub),v3(fx+hub,fy+0.008f,bz-hub),
+              v3(fx+hub,fy+0.008f,bz+hub),v3(fx-hub,fy+0.008f,bz+hub),
+              0,0,1,1,topc,topc,topc,topc);
           }
         }
         /* parapet band along top on exposed sides */
