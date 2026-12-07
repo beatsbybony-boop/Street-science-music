@@ -64,6 +64,7 @@ static void step_car(Car*c,float dt,float thr,float brk,float steer_in,float hb)
   float yr=c->v/3.0f*tanf(c->steer); if(hb>0) yr*=1.6f; c->yaw+=yr*dt;
   V3 old=c->p; c->p.x+=sinf(c->yaw)*c->v*dt; c->p.z+=cosf(c->yaw)*c->v*dt;
   if(car_hits_solid(c)){ c->p=old; if(fabsf(c->v)>6){ c->hp-=fabsf(c->v)*0.6f; shake=0.3f; if(c->ai==AI_PLAYER){ pl.hp-=fabsf(c->v)*0.35f; } } c->v*=-0.25f; }
+  c->p.y=ground_y(c->p.x,c->p.z);
   c->spin+=c->v*dt/0.42f; c->roll+=((-yr*sp*0.012f)-c->roll)*dt*6; c->pitch+=((thr>0?-0.02f:brk>0?0.03f:0)-c->pitch)*dt*5; }
 static void car_ai(Car*c,float dt){
   if(c->ai==AI_TRAFFIC){ V3 a=tilev(node_pos[c->na][0]/64.0f,node_pos[c->na][1]/64.0f),b=tilev(node_pos[c->nb][0]/64.0f,node_pos[c->nb][1]/64.0f); V3 ab=v3sub(b,a); float len=v3len(ab)+0.01f; V3 dir=v3mul(ab,1/len);
