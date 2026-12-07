@@ -26,8 +26,13 @@ DATASET = "National Elevation Dataset (NED) 1/3 arc-second Current"
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--center-lat", type=float, default=40.5990)
-    ap.add_argument("--center-lon", type=float, default=-77.5710)
+    ap.add_argument("--center-lat", type=float, required=True,
+                    help="Verified geographic latitude of the map-square centre.")
+    ap.add_argument("--center-lon", type=float, required=True,
+                    help="Verified geographic longitude of the map-square centre.")
+    ap.add_argument("--georef-verified", action="store_true", required=True,
+                    help="Acknowledge that the original map bounds, origin, axis direction, "
+                         "and tile-to-ground transform have been independently verified.")
     ap.add_argument("--map-meters", type=float, default=MAP_METERS)
     ap.add_argument("--out", default="src/terrain_data.h")
     ap.add_argument("--cache", default="build/usgs_dem")
