@@ -13,5 +13,6 @@ int main(int argc,char**argv){
     else if(!strcmp(cmd,"tp")){ float x,y,yw; sscanf(line,"tp %f %f %f",&x,&y,&yw); game_debug_teleport(x,y,yw); }
     else if(!strcmp(cmd,"car")) game_debug_enter_car();
     else if(!strcmp(cmd,"time")){ float h; sscanf(line,"time %f",&h); game_debug_set_time(h); }
-    else if(!strcmp(cmd,"trade")) game_debug_open_trade(); }
+    else if(!strcmp(cmd,"trade")) game_debug_open_trade();
+    else if(!strcmp(cmd,"expect")){ float xmin,xmax,zmin,zmax,x,z; if(sscanf(line,"expect %f %f %f %f",&xmin,&xmax,&zmin,&zmax)!=4){fprintf(stderr,"bad expect command\\n");return 2;} game_debug_get_position(&x,&z); if(x<xmin||x>xmax||z<zmin||z>zmax){fprintf(stderr,"position assertion failed: x=%.3f z=%.3f expected x=[%.3f,%.3f] z=[%.3f,%.3f]\\n",x,z,xmin,xmax,zmin,zmax);return 3;} fprintf(stderr,"position assertion passed: x=%.3f z=%.3f\\n",x,z); } }
   fprintf(stderr,"tris %d\n",gfx_frame_tris); return 0; }
