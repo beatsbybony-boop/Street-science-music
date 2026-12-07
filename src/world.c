@@ -280,7 +280,9 @@ void world_draw(V3 eye,V3 fwd,float tm){
         float baseY=ground_y((tx+0.5f)*TS,(ty+0.5f)*TS); float H=building_h(tx,ty); float buildingHeight=H-baseY; int st=MAP_WALL(tx,ty)-T_W_BRICK; if(st<0||st>17)st=0; int rf=MAP_ROOF(tx,ty)-T_ROOF_TAR; if(rf<0||rf>13)rf=0;
         /* roof run */
         int e=tx; while(e+1<=cx+R&&e+1<MAP_W&&MAP_HT(e+1,ty)>0&&building_h(e+1,ty)==H&&MAP_ROOF(e+1,ty)==MAP_ROOF(tx,ty)&&MAP_WALL(e+1,ty)==MAP_WALL(tx,ty))e++;
-        uint32_t rc=shc(roofcol[rf],0.95f,tr,tg,tb); float x0=tx*TS,x1=(e+1)*TS,z0=ty*TS,z1=(ty+1)*TS;
+        /* Stable roof-surface tone keeps large mapped roof runs from sharing one flat shade. */
+        float roofTone=0.92f+(hash2(tx,ty)%17)*0.01f;
+        uint32_t rc=shc(roofcol[rf],0.95f*roofTone,tr,tg,tb); float x0=tx*TS,x1=(e+1)*TS,z0=ty*TS,z1=(ty+1)*TS;
         bk_quad(&roofb,v3(x0,H,z1),v3(x1,H,z1),v3(x1,H,z0),v3(x0,H,z0),0,0,(e-tx+1)*0.5f,0.5f,rc,rc,rc,rc);
         /* Landmark silhouette: a compact courthouse belfry on the mapped
          * courthouse roof. The map's COURT_X/Y anchor is authoritative; the
