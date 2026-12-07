@@ -237,3 +237,10 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - Replaced the two square dark marks on each rooftop HVAC lid with low-poly octagonal fan faces, four radial blade strips, and a small central hub. The equipment remains in the existing roof/detail vertex batch and uses existing materials.
 - This gives close and elevated views a more recognizable rooftop mechanical detail while keeping geometry modest for PSP rendering.
 - Code commit: `e2f03c171bc9e3db958807bb7bd0e9f7b65c26aa`.
+
+
+## Residential rooftop chimneys (2026-12-07)
+
+- Added a small brick chimney, contrasting side faces, stone cap and dark flue opening to a deterministic subset of mapped residential roof footprints. Boundary checks limit placement to the leading corner of a footprint rather than repeating the feature on every roof tile.
+- Geometry is batched with existing roof/detail geometry; no texture slots, image assets, or extra draw calls were added.
+- Code commit: `1263d9f4aee5cf8cdab88e292c3c0b01595d38f3`.
