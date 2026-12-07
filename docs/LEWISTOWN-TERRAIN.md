@@ -1,0 +1,46 @@
+# Lewistown elevation-data pipeline
+
+The PSP map is 512 x 512 game tiles, each 2.4 m wide (1,228.8 m square).
+The terrain source is the USGS 3DEP bare-earth DEM. The initial source target
+is the current 1/3 arc-second product (about 10 m), which is appropriate for
+broad street grades and hillsides at PSP scale. It will not reproduce curbs,
+small retaining walls, or building pads.
+
+## Bake the source data
+
+Install Python 3, then:
+
+```sh
+python -m pip install requests rasterio numpy
+python tools/fetch_lewistown_dem.py
+```
+
+The script queries the official TNM Access API, downloads the intersecting DEM
+tiles, mosaics them, resamples a 129 x 129 grid in UTM zone 18N, and writes
+`src/terrain_data.h`. The generated grid stores elevations in decimetres
+relative to the minimum sample, so the PSP renderer can use compact signed
+16-bit values. Downloaded source tiles and the mosaic stay under `build/`
+and are not committed.
+
+## Alignment requirement
+
+The default center (40.5990 N, 77.5710 W) is an initial downtown-Lewistown
+estimate, not yet proven to be the exact center of the existing OSM-derived
+512 x 512 map. Before enabling terrain in gameplay, compare the map generator's
+original geographic bounds and origin with these settings. Do not ship a DEM
+that is shifted relative to roads/buildings.
+
+## Runtime integration status
+
+This commit establishes reproducible source acquisition and a compact PSP
+height-grid asset format. The live world renderer is still on its existing
+ground elevations until the grid has been generated and aligned. The next
+implementation step is bilinear terrain sampling for ground meshes, player,
+traffic, pedestrians, and props, followed by road/building edge handling.
+This avoids claiming that real-world elevation is already visible in the game.
+
+## Source and attribution
+
+Elevation source: U.S. Geological Survey, 3D Elevation Program (3DEP), via
+The National Map / TNM Access. USGS 3DEP products are public domain. Credit:
+"Data available from U.S. Geological Survey, National Geospatial Program."
