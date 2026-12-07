@@ -120,7 +120,7 @@ void world_draw(V3 eye,V3 fwd,float tm){
       float wx=(tx+0.5f)*TS,wz=(ty+0.5f)*TS; if(!visible(wx,wz,eye,fwd)){ tx++; continue; }
       int ht=MAP_HT(tx,ty);
       if(ht>0){ /* building tile: roof & walls */
-        float H=building_h(tx,ty); int st=MAP_WALL(tx,ty)-T_W_BRICK; if(st<0||st>17)st=0; int rf=MAP_ROOF(tx,ty)-T_ROOF_TAR; if(rf<0||rf>13)rf=0;
+        float baseY=ground_y((tx+0.5f)*TS,(ty+0.5f)*TS); float H=building_h(tx,ty); float buildingHeight=H-baseY; int st=MAP_WALL(tx,ty)-T_W_BRICK; if(st<0||st>17)st=0; int rf=MAP_ROOF(tx,ty)-T_ROOF_TAR; if(rf<0||rf>13)rf=0;
         /* roof run */
         int e=tx; while(e+1<=cx+R&&e+1<MAP_W&&MAP_HT(e+1,ty)>0&&building_h(e+1,ty)==H&&MAP_ROOF(e+1,ty)==MAP_ROOF(tx,ty)&&MAP_WALL(e+1,ty)==MAP_WALL(tx,ty))e++;
         uint32_t rc=shc(roofcol[rf],0.95f,tr,tg,tb); float x0=tx*TS,x1=(e+1)*TS,z0=ty*TS,z1=(ty+1)*TS;
@@ -132,13 +132,13 @@ void world_draw(V3 eye,V3 fwd,float tm){
         if(!tile_building(tx-1,ty)||building_h(tx-1,ty)<H-0.1f){ uint32_t c=shc(wallcol[st],0.7f,tr,tg,tb); bk_quad(&roofb,v3(x0,H+0.5f,z1),v3(x0,H+0.5f,z0),v3(x0,H,z0),v3(x0,H,z1),0,0,0.01f,0.01f,c,c,c,c); }
         if(!tile_building(e+1,ty)||building_h(e+1,ty)<H-0.1f){ uint32_t c=shc(wallcol[st],0.6f,tr,tg,tb); bk_quad(&roofb,v3(x1,H+0.5f,z0),v3(x1,H+0.5f,z1),v3(x1,H,z1),v3(x1,H,z0),0,0,0.01f,0.01f,c,c,c,c); }
         /* walls: north (z0 side facing -z) and south for this run; west/east per tile */
-        int floors=(int)((H-0.3f)/3.4f); if(floors<1)floors=1; float fh=H/floors; int house=(st==17||st==16||st==6||st==7||st==8);
+        int floors=(int)((buildingHeight-0.3f)/3.4f); if(floors<1)floors=1; float fh=buildingHeight/floors; int house=(st==17||st==16||st==6||st==7||st==8);
         for(int side=0;side<2;side++){ int k=tx; while(k<=e){ int ny=side?ty+1:ty-1; if(tile_building(k,ny)&&building_h(k,ny)>=H-0.1f){k++;continue;} int s2=k; while(k<=e&&!(tile_building(k,ny)&&building_h(k,ny)>=H-0.1f))k++; float ax=s2*TS,bx=k*TS,z=side?z1:z0; float len=(bx-ax)/4.8f; float sh=side?0.82f:0.62f;
             uint32_t c=shc((const uint8_t[]){255,255,255},sh,tr,tg,tb);
-            for(int f=0;f<floors;f++){ float y0=f*fh,y1=(f+1)*fh; int gf=(f==0); Bk*b=&facb[st][gf];
+            for(int f=0;f<floors;f++){ float y0=baseY+f*fh,y1=baseY+(f+1)*fh; int gf=(f==0); Bk*b=&facb[st][gf];
               if(side) bk_quad(b,v3(bx,y0,z),v3(ax,y0,z),v3(ax,y1,z),v3(bx,y1,z),0,0,len,1,c,c,c,c); else bk_quad(b,v3(ax,y0,z),v3(bx,y0,z),v3(bx,y1,z),v3(ax,y1,z),0,0,len,1,c,c,c,c); } } }
         for(int side=0;side<2;side++){ int nx=side?e+1:tx-1; int px=side?e+1:tx; for(int ty2=ty;ty2<=ty;ty2++){ if(tile_building(nx,ty2)&&building_h(nx,ty2)>=H-0.1f) continue; float x=px*TS; float len=TS/4.8f; float sh=side?0.5f:0.95f; uint32_t c=shc((const uint8_t[]){255,255,255},sh,tr,tg,tb);
-            for(int f=0;f<floors;f++){ float y0=f*fh,y1=(f+1)*fh; Bk*b=&facb[st][f==0];
+            for(int f=0;f<floors;f++){ float y0=baseY+f*fh,y1=baseY+(f+1)*fh; Bk*b=&facb[st][f==0];
               if(side) bk_quad(b,v3(x,y0,z0),v3(x,y0,z1),v3(x,y1,z1),v3(x,y1,z0),0,0,len,1,c,c,c,c); else bk_quad(b,v3(x,y0,z1),v3(x,y0,z0),v3(x,y1,z0),v3(x,y1,z1),0,0,len,1,c,c,c,c); } } }
         /* ground beneath building (so no gaps) */
         tx=e+1; continue; }
