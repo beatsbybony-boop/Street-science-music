@@ -1,0 +1,5 @@
+time 12
+shot artifacts/01-spawn.ppm
+car
+run 45 0 0 1
+shot artifacts/02-driving.ppm
