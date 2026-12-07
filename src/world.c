@@ -147,7 +147,7 @@ static float road_coverage(float x,float z){
 }
 static RoadPt road_lerp(RoadPt a,RoadPt b,float t){
   RoadPt p={a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t,
-    a.u+(b.u-a.u)*t,a.v+(b.v-a.v)*t,0.30f};
+    a.u+(b.u-a.u)*t,a.v+(b.v-a.v)*t,0.25f};
   return p;
 }
 /* Clip each small road patch against the bilinear road-coverage contour.
@@ -168,9 +168,9 @@ static void road_patch(Bk *b,float x0,float x1,float z0,float z1,
                   {xa,za,ua,va,road_coverage(xa,za)}};
     RoadPt out[8]; int n=0;
     for(int k=0;k<4;k++){
-      RoadPt a=in[k], q=in[(k+1)&3]; int ai=a.cov>=0.30f, qi=q.cov>=0.30f;
+      RoadPt a=in[k], q=in[(k+1)&3]; int ai=a.cov>=0.25f, qi=q.cov>=0.25f;
       if(ai&&qi) out[n++]=q;
-      else if(ai&&!qi) out[n++]=road_lerp(a,q,(0.30f-a.cov)/(q.cov-a.cov));
+      else if(ai&&!qi) out[n++]=road_lerp(a,q,(0.25f-a.cov)/(q.cov-a.cov));
       else if(!ai&&qi){ out[n++]=road_lerp(a,q,(0.5f-a.cov)/(q.cov-a.cov)); out[n++]=q; }
     }
     if(n<3) continue;
