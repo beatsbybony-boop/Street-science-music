@@ -78,3 +78,10 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - Extended the host script to move to a stocked item, buy one unit, sell it back, and capture the resulting trade screen before leaving the menu.
 - The script now brakes the starter car before attempting to exit; the first pass exposed that the player cannot exit while travelling above the game's safe exit speed. The corrected run confirms the on-foot character is rendered after the vehicle sequence.
 - Host screenshots cover spawn, driving, on-foot movement, trade menu, completed buy/sell transaction, and return from trade.
+
+
+## Downtown preview and test clarification (2026-12-07)
+
+- Added a separate host-rendered capture at the map's Monument Square coordinate before returning to the starter-house spawn for the driving/on-foot/trading sequence.
+- The host captures are actual 480x272 frames produced by the game's C game/world/model code through `gfx_host.c`, a PC software implementation of the same graphics API. They are useful for checking game logic, scene composition, HUD, and geometry, but are not PSP/PPSSPP screenshots and do not prove PSP frame rate or device compatibility.
+- Corrected this terrain document's runtime status: terrain sampling is integrated, but the checked-in 129x129 DEM remains flat until the missing original map georeference is recovered and real USGS samples are safely aligned.
