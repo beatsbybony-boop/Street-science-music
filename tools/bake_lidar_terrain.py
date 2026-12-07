@@ -82,7 +82,7 @@ def main():
         f.write("#ifndef STREET_SCIENCE_TERRAIN_DATA_H\n#define STREET_SCIENCE_TERRAIN_DATA_H\n")
         f.write("#define TERRAIN_GRID_W 129\n#define TERRAIN_GRID_H 129\n")
         f.write(f"#define TERRAIN_BASE_ELEVATION_M {base:.2f}f\n")
-        f.write("#define TERRAIN_MAP_METERS 1228.80f\n")
+        f.write(f"#define TERRAIN_MAP_METERS {MAP_TILES * runtime_tile_m:.2f}f\n")
         f.write("static const short terrain_elev_dm[TERRAIN_GRID_H][TERRAIN_GRID_W] = {\n")
         for row in dm.astype(np.int16):
             f.write("{" + ",".join(str(int(v)) for v in row) + "},\n")
