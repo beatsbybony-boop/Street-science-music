@@ -93,3 +93,11 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - Changed sidewalk concrete from oversized, high-contrast 32px square joints to finer, staggered, low-contrast joints. This targets the visibly oversized paving blocks in the 480x272 host driving/on-foot captures while keeping the low-poly PSP budget.
 - These changes are on `chatgpt-psp-dev` only. PSP build and host preview are being checked; host frames are software-renderer captures, not PPSSPP/hardware evidence.
 - Remaining visual work: bevel/round road-corner geometry and improve curb transitions. The current DEM grid is still flat until the original map georeference is recovered, so this pass does not create real hills.
+
+
+## Road-edge geometry pass (2026-12-07)
+- Added six-segment rounded concrete returns at exposed outside road corners to soften square raster corners.
+- Added per-vertex road-edge tint based on adjacent road coverage, softening diagonal transitions instead of leaving a hard one-tile silhouette.
+- Added narrow continuous beveled curb strips wherever asphalt meets walkable sidewalk. The strips follow the same sampled ground height and are drawn through the existing curb bucket.
+- PSP EBOOT build and host software-renderer smoke workflow both completed successfully for the curb pass. Host screenshots remain 480x272 software-renderer frames, not PPSSPP or PSP hardware captures.
+- Visual limitation still being addressed: the current host smoke camera mostly shows a straight road segment, so it does not yet demonstrate the rounded intersection corners well. The map remains a 2.4m tile grid; larger-scale street-shape refinement and a more representative intersection capture remain next.
