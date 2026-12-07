@@ -100,6 +100,35 @@ int game_debug_traffic_audit(void){
   }
   return tested;
 }
+static int traffic_test_ids[8],traffic_test_count;
+static V3 traffic_test_start[8];
+int game_debug_traffic_spawn(int target){
+  if(target<1||target>8)return -1;
+  for(int tries=0;tries<400;tries++){
+    int count=0;for(int i=0;i<N_CARS;i++)if(cars[i].used&&cars[i].ai==AI_TRAFFIC)count++;
+    if(count>=target)break;
+    spawn_traffic(pl.p);
+  }
+  traffic_test_count=0;
+  for(int i=0;i<N_CARS&&traffic_test_count<target;i++)if(cars[i].used&&cars[i].ai==AI_TRAFFIC){
+    traffic_test_ids[traffic_test_count]=i;traffic_test_start[traffic_test_count]=cars[i].p;traffic_test_count++;
+  }
+  return traffic_test_count;
+}
+int game_debug_traffic_check(void){
+  int moved=0,alive=0;float minmove=1.0e9f,maxmove=0;
+  for(int k=0;k<traffic_test_count;k++){
+    Car*c=&cars[traffic_test_ids[k]];
+    if(!c->used||c->ai!=AI_TRAFFIC)continue;
+    alive++;float d=v3len(v3sub(c->p,traffic_test_start[k]));
+    if(d>0.75f)moved++;if(d<minmove)minmove=d;if(d>maxmove)maxmove=d;
+    if(c->na<0||c->na>=N_NODES||c->nb<0||c->nb>=N_NODES)return -2;
+    if(c->p.x<0||c->p.z<0||c->p.x>=MAP_W*TS||c->p.z>=MAP_H*TS)return -3;
+  }
+  fprintf(stderr,"traffic simulation: spawned=%d alive=%d moved=%d min_displacement=%.2f max_displacement=%.2f\\n",traffic_test_count,alive,moved,minmove,maxmove);
+  return alive==traffic_test_count&&moved==traffic_test_count?traffic_test_count:-1;
+}
+}
 #endif
 static void car_ai(Car*c,float dt){
   if(c->ai==AI_TRAFFIC){ V3 a=tilev(node_pos[c->na][0]/64.0f,node_pos[c->na][1]/64.0f),b=tilev(node_pos[c->nb][0]/64.0f,node_pos[c->nb][1]/64.0f); V3 ab=v3sub(b,a); float len=v3len(ab)+0.01f; V3 dir=v3mul(ab,1/len);
@@ -109,7 +138,7 @@ static void car_ai(Car*c,float dt){
     V3 pp=v3sub(pl.p,c->p); float fd=v3dot(pp,f); if(fd>0&&fd<9&&fabsf(v3dot(pp,v3(-f.z,0,f.x)))<2){ thr=0;brk=1; }
     for(int i=0;i<N_PEDS;i++) if(peds[i].used&&!peds[i].down){ V3 r=v3sub(peds[i].p,c->p); float f2=v3dot(r,f); if(f2>0&&f2<8&&fabsf(v3dot(r,v3(-f.z,0,f.x)))<1.6f){ thr=0;brk=1; } }
     step_car(c,dt,thr,brk,st,0);
-    if(v3dot(v3sub(c->p,a),dir)>=len-3.0f){ int nn=traffic_choose_next(c->nb,c->na,dir); if(nn<0){ c->used=0; return; } c->na=c->nb; c->nb=nn; }
+    if(v3dot(v3sub(c->p,a),dir)>=len-1.25f){ int nn=traffic_choose_next(c->nb,c->na,dir); if(nn<0){ c->used=0; return; } c->na=c->nb; c->nb=nn; }
     if(v3len(v3sub(c->p,pl.p))>150) c->used=0; }
   else if(c->ai==AI_COP){ if(c->flash<0)c->flash=0; c->flash+=dt; V3 target=pl.car>=0?cars[pl.car].p:pl.p; V3 to=v3sub(target,c->p); float dist=v3len(to); float want=atan2f(to.x,to.z); float d=want-c->yaw; while(d>3.14159f)d-=6.2831853f; while(d<-3.14159f)d+=6.2831853f;
     float st=d*1.6f; st=st>1?1:st<-1?-1:st; float thr=1,brk=0; if(fabsf(d)>1.8f){ brk=1;thr=0; } if(dist<6&&pl.car<0){ thr=0;brk=1; }
