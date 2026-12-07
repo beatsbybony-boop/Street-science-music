@@ -101,3 +101,9 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - Added narrow continuous beveled curb strips wherever asphalt meets walkable sidewalk. The strips follow the same sampled ground height and are drawn through the existing curb bucket.
 - PSP EBOOT build and host software-renderer smoke workflow both completed successfully for the curb pass. Host screenshots remain 480x272 software-renderer frames, not PPSSPP or PSP hardware captures.
 - Visual limitation still being addressed: the current host smoke camera mostly shows a straight road segment, so it does not yet demonstrate the rounded intersection corners well. The map remains a 2.4m tile grid; larger-scale street-shape refinement and a more representative intersection capture remain next.
+
+
+## Continuous road-contour pass (2026-12-07)
+- Replaced the one-quad-per-road-tile asphalt surface with a clipped contour mesh. Each visible road tile is sampled on a 6 x 6 patch grid and clipped against a bilinear road-coverage field, so diagonal streets and exposed corners follow a rounded boundary instead of the 2.4m map-cell staircase.
+- Added a concrete underlay beneath clipped asphalt so the rounded road edge reveals shoulder material rather than a hole. The underlay is drawn before asphalt to preserve correct layering.
+- This is a geometry change rather than the earlier subtle vertex-tint polish. It increases road-surface triangles; PSP CI and host smoke results are being checked before treating it as validated.
