@@ -157,3 +157,12 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - Added a shallow two-course projecting cornice to taller exposed masonry street fronts, echoing the 2–4 storey brick commercial blocks and stamped-metal / terra-cotta roofline trim documented for Lewistown's historic business district.
 - Geometry reuses the existing roof/detail batch; no new texture slots or draw calls are introduced.
 - Code commit and PSP/host validation: pending.
+
+
+## Storefront frame and glazing pass (2026-12-07)
+
+- Added masonry end piers and a shallow lintel around the procedural ground-floor commercial fronts.
+- Added finer display-window mullions and a transom-like horizontal division to reduce the flat, single-pane look.
+- This is a texture-only pass in the existing 64x64 facade atlas; no additional polygons, texture slots, UV changes, or draw calls.
+- Reference direction: Lewistown's documented downtown commercial district is predominantly two-to-four-storey masonry, with the storefronts historically the most altered part of the street facade. Current local examples include the restored Fosnot-Wilson storefront at 13 East Market Street and the 1929 Art Deco Montgomery Ward building at Monument Square.
+- Code commit and PSP/host validation: pending.
