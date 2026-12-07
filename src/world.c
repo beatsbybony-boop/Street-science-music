@@ -1,5 +1,6 @@
 #include "world.h"
 #include "font_data.h"
+#include "terrain_data.h"
 #include <stdlib.h>
 #include <stdio.h>
 int tex_shadow, tex_font, tex_glow; float daylight=0.75f; int world_R=40;
@@ -72,7 +73,19 @@ static int gclass(int g){ if(g<=T_XWALK_V||g==T_TRK_N||g==T_TRK_S) return 0; if(
 static float tile_gy(int x,int y){ if(!inb(x,y)) return -0.4f; int g=MAP_GROUND(x,y); int c=gclass(g); return c==1||c==6?0.15f:c==3?-0.45f:0.0f; }
 float building_h(int x,int y){ int h=MAP_HT(x,y); if(!h) return 0; return 2.6f+h*3.3f+(hash2(x/3,y/3)%100)*0.012f; }
 int solid_at(float x,float z){ int tx=(int)floorf(x/TS),ty=(int)floorf(z/TS); return tile_building(tx,ty)||tile_water(tx,ty); }
-float ground_y(float x,float z){ int tx=(int)floorf(x/TS),ty=(int)floorf(z/TS); float g=tile_gy(tx,ty); return g<0?0:g; }
+/* DEM grid is sampled bilinearly across the full 512 x 512 tile map. */
+static float dem_sample(float x,float z){
+  float gx=x/(MAP_W*TS)*(TERRAIN_GRID_W-1), gz=z/(MAP_H*TS)*(TERRAIN_GRID_H-1);
+  if(gx<0)gx=0; if(gz<0)gz=0;
+  if(gx>TERRAIN_GRID_W-1)gx=TERRAIN_GRID_W-1;
+  if(gz>TERRAIN_GRID_H-1)gz=TERRAIN_GRID_H-1;
+  int ix=(int)gx, iz=(int)gz, ix1=ix+1<TERRAIN_GRID_W?ix+1:ix, iz1=iz+1<TERRAIN_GRID_H?iz+1:iz;
+  float fx=gx-ix,fz=gz-iz;
+  float a=terrain_elev_dm[iz][ix]*(1-fx)+terrain_elev_dm[iz][ix1]*fx;
+  float b=terrain_elev_dm[iz1][ix]*(1-fx)+terrain_elev_dm[iz1][ix1]*fx;
+  return (a*(1-fz)+b*fz)*0.1f;
+}
+float ground_y(float x,float z){ int tx=(int)floorf(x/TS),ty=(int)floorf(z/TS); float g=tile_gy(tx,ty); if(g<0)g=0; return g+dem_sample(x,z); }
 /* ---- sky / lighting ---- */
 static uint32_t lerpc(uint32_t a,uint32_t b,float t){ int r=(a&255)+(((int)(b&255)-(int)(a&255))*t),g=((a>>8)&255)+((((int)(b>>8)&255)-(int)((a>>8)&255))*t),bb=((a>>16)&255)+((((int)(b>>16)&255)-(int)((a>>16)&255))*t); return RGBA(r,g,bb,255); }
 void sky_color(uint32_t*top,uint32_t*hor){ float d=daylight; uint32_t nt=RGBA(10,12,36,255),nh=RGBA(40,34,70,255),dt=RGBA(70,120,200,255),dh=RGBA(210,190,170,255),st=RGBA(60,40,120,255),sh=RGBA(255,150,100,255);
@@ -131,10 +144,10 @@ void world_draw(V3 eye,V3 fwd,float tm){
         tx=e+1; continue; }
       /* ground run */
       int g=MAP_GROUND(tx,ty); int cl=gclass(g); float gy=tile_gy(tx,ty); int e=tx;
-      while(e+1<=cx+R&&e+1<MAP_W&&MAP_HT(e+1,ty)==0&&gclass(MAP_GROUND(e+1,ty))==cl&&tile_gy(e+1,ty)==gy&&visible((e+1.5f)*TS,wz,eye,fwd))e++;
-      float x0=tx*TS,x1=(e+1)*TS,z0=ty*TS,z1=(ty+1)*TS; float rep=cl==3?0.25f:0.5f; float uo=cl==3?tm*0.03f:0;
-      uint32_t c=gcol; if(cl==2||cl==7){ int hsh=hash2(tx,ty)%24; int r=255-hsh,gg=255-hsh/2; c=C3(r*tr,gg*tg,255*tb);} 
-      bk_quad(&gb[cl],v3(x0,gy,z1),v3(x1,gy,z1),v3(x1,gy,z0),v3(x0,gy,z0),tx*rep+uo,ty*rep,(e+1)*rep+uo,(ty+1)*rep,c,c,c,c);
+      float x0=tx*TS,x1=(tx+1)*TS,z0=ty*TS,z1=(ty+1)*TS; float rep=cl==3?0.25f:0.5f; float uo=cl==3?tm*0.03f:0;
+      uint32_t c=gcol; if(cl==2||cl==7){ int hsh=hash2(tx,ty)%24; int r=255-hsh,gg=255-hsh/2; c=C3(r*tr,gg*tg,255*tb);}
+      float y00=gy+dem_sample(x0,z0), y10=gy+dem_sample(x1,z0), y11=gy+dem_sample(x1,z1), y01=gy+dem_sample(x0,z1);
+      bk_quad(&gb[cl],v3(x0,y01,z1),v3(x1,y11,z1),v3(x1,y10,z0),v3(x0,y00,z0),tx*rep+uo,ty*rep,(tx+1)*rep+uo,(ty+1)*rep,c,c,c,c);
       /* curbs & banks: neighbours lower */
       for(int k=tx;k<=e;k++){ float ax=k*TS,bx=(k+1)*TS;
         float ny=tile_gy(k,ty-1); if(gy-ny>0.01f){ uint32_t cc=cl==3?gcol:C3(215*tr,213*tg,208*tb); bk_quad(&curb,v3(ax,ny,z0),v3(bx,ny,z0),v3(bx,gy,z0),v3(ax,gy,z0),0,0,1,1,cc,cc,cc,cc); }
