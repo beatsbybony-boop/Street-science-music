@@ -48,10 +48,9 @@ def main():
             raise SystemExit("DEM has no CRS; refusing to guess its coordinate system.")
         transform = Transformer.from_crs("EPSG:32618", src.crs, always_xy=True)
         sx, sy = transform.transform(easting.ravel().tolist(), northing.ravel().tolist())
-        samples = np.asarray([v[0] for v in src.sample(zip(sx, sy), masked=True)],
-                             dtype=np.float64).reshape(GRID, GRID)
-        if np.ma.isMaskedArray(samples):
-            samples = samples.filled(np.nan)
+        sampled = list(src.sample(zip(sx, sy), masked=True))
+        samples = np.ma.vstack(sampled)[:, 0].reshape(GRID, GRID).filled(np.nan)
+        samples = np.asarray(samples, dtype=np.float64)
         nodata = src.nodata
         if nodata is not None:
             samples[samples == nodata] = np.nan
