@@ -42,12 +42,18 @@ that is shifted relative to roads/buildings.
 
 ## Runtime integration status
 
-This commit establishes reproducible source acquisition and a compact PSP
-height-grid asset format. The live world renderer is still on its existing
-ground elevations until the grid has been generated and aligned. The next
-implementation step is bilinear terrain sampling for ground meshes, player,
-traffic, pedestrians, and props, followed by road/building edge handling.
-This avoids claiming that real-world elevation is already visible in the game.
+The PSP renderer now has a bilinear sampler for the 129 x 129 height grid.
+Ground mesh vertices sample the grid, and sampled ground height is used by
+terrain-aware building bases, road markings, railway details, trees,
+streetlights, parked/moving cars, pedestrians, and the chase camera. The
+checked-in grid is still deliberately flat (all zeroes), so no real USGS
+elevation is visible in the game yet.
+
+The remaining blocker is georeferencing: the original OSM map's geographic
+bounding box and pixel/tile transform are absent from the checked-in source.
+Do not run the DEM bake using the provisional center as if it were verified.
+Recover the original generator or its source inputs first, then compare known
+Lewistown landmarks and road alignments before enabling the generated grid.
 
 ## Source and attribution
 
