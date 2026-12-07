@@ -155,3 +155,21 @@ https://en.wikipedia.org/wiki/Embassy_Theatre_(Lewistown)
 https://www.amtrak.com/stations/lew.html
 https://mapcarta.com/W119971834
 https://historicbridges.org/b_h_fipsm.php?bsearch=42087
+
+## Runtime tile-scale consistency gate
+
+A source audit on 2026-12-07 found that the game uses `TS=2.4f` in
+`src/world.h`, and terrain interpolation spans `MAP_W * TS`. The terrain
+baker also previously wrote a fixed 1,228.80 m map span. The rejected landmark
+fit implied approximately 5.4-5.9 m per source tile, so even a low-residual
+affine fit at that scale would stretch the real-world DEM across a game world
+less than half the required width.
+
+The georeference fitter now rejects fitted X/Y scales more than 10% away from
+the runtime 2.4 m tile size before marking a manifest verified. The terrain
+baker independently repeats this check and derives its output map span from
+the validated runtime tile size rather than a free-standing hard-coded value.
+This intentionally blocks DEM baking until the underlying map source scale is
+understood and reconciled. Do not work around this check by increasing the
+tolerance; if the source tiles really represent about 5.5 m, the world scale
+and all distance-dependent gameplay values need a coordinated correction.
