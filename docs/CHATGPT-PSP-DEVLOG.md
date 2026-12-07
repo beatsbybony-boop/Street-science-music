@@ -223,3 +223,10 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - The tint remains deterministic per map location and uses existing vertex colors; no additional textures, geometry, or draw calls.
 - Code commit: `db1206691287df73011e87396559a4240aec04e9`.
 - The preceding code commit `3bc54598343303a704a84b3a7a4dce4508caec31` passed both automated checks: host-render smoke run `47910296929` and PSP EBOOT build run `47910296767`. The documentation-only commit `b9522d584f34a20f198588c475691c31c814660b` also passed the PSP build run `47910307751`. The latest east/west tint correction is queued for its own validation.
+
+
+## Per-building roof tone variation (2026-12-07)
+
+- Added a deterministic, restrained brightness variation to each mapped roof run. Roofs retain their existing material palette and texture; the change reduces large areas of identical flat roof tone when viewed from elevated camera angles.
+- Uses the existing roof vertex color path only, with no extra textures, polygons, UV changes, or draw calls.
+- Code commit: `9589e41678cb4399246edc674100b1171094b19f`.
