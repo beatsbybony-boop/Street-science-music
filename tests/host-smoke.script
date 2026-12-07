@@ -1,16 +1,19 @@
-# Spawn, drive, brake, exit, walk, then exercise a buy/sell transaction in the trade menu.
+# Start, inspect downtown Monument Square, then validate driving, on-foot movement and trading.
 time 12
 shot artifacts/01-spawn.ppm
+tp 218.5 127.5 0
+shot artifacts/02-downtown-square.ppm
+tp 190.5 262.5 3.14159
 car
 run 45 0 0 1
-shot artifacts/02-driving.ppm
+shot artifacts/03-driving.ppm
 run 30 0 0 4
 run 1 0 0 8
 run 1 0 0 0
 run 24 0 -1 1
-shot artifacts/03-on-foot.ppm
+shot artifacts/04-on-foot.ppm
 trade
-shot artifacts/04-trading.ppm
+shot artifacts/05-trading.ppm
 run 1 0 0 512
 run 1 0 0 0
 run 1 0 0 512
@@ -20,9 +23,9 @@ run 1 0 0 0
 run 1 0 0 512
 run 1 0 0 0
 run 1 0 0 1
-shot artifacts/05-after-buy.ppm
+shot artifacts/06-after-buy.ppm
 run 1 0 0 0
 run 1 0 0 2
-shot artifacts/06-after-sell.ppm
+shot artifacts/07-after-sell.ppm
 run 1 0 0 8
-shot artifacts/07-after-trade.ppm
+shot artifacts/08-after-trade.ppm
