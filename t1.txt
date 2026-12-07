@@ -1,0 +1,9 @@
+tp 223 131 3.14
+run 5 0 0 0
+shot g1.ppm
+car
+run 60 0 -1 1
+shot g2.ppm
+trade
+run 2 0 0 0
+shot g3.ppm

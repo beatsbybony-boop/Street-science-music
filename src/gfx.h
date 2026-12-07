@@ -1,0 +1,21 @@
+#ifndef GFX_H
+#define GFX_H
+#include <stdint.h>
+typedef struct { float u, v; uint32_t col; float x, y, z; } Vtx;
+#define RGBA(r,g,b,a) ((uint32_t)(r)|((uint32_t)(g)<<8)|((uint32_t)(b)<<16)|((uint32_t)(a)<<24))
+#define SCR_W 480
+#define SCR_H 272
+void gfx_init(void);
+void gfx_begin(uint32_t clear);
+void gfx_end(void);
+void gfx_set_cam(const float *proj, const float *view);
+void gfx_model(const float *m);
+void gfx_fog(float znear, float zfar, uint32_t col);   /* zfar<=0 disables */
+int  gfx_tex_create(int w, int h, const uint32_t *rgba, int repeat);
+void gfx_tex(int id);                                   /* -1 = untextured */
+void gfx_tris(const Vtx *v, int n);                     /* n vertices (3 per tri) */
+void gfx_mode2d(int on);                                /* pixel coords, no depth */
+void gfx_blend(int on);
+Vtx *gfx_alloc(int n);                                  /* per-frame scratch vertices */
+extern int gfx_frame_tris;
+#endif

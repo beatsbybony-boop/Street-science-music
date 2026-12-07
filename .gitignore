@@ -1,0 +1,9 @@
+*.o
+*.elf
+*.prx
+PARAM.SFO
+EBOOT.PBP
+game_host*
+preview*
+*.ppm
+dist/

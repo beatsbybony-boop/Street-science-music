@@ -1,0 +1,17 @@
+#include "game.h"
+#include "gfx.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+void host_save_ppm(const char*);
+/* usage: game_host script  — script lines: "run N lx ly buttons", "shot file", "tp x y yaw", "car", "time h", "trade" */
+int main(int argc,char**argv){
+  gfx_init(); game_init(); FILE*f=fopen(argv[1],"r"); char line[256]; unsigned prev=0;
+  while(fgets(line,256,f)){ char cmd[32]; if(sscanf(line,"%31s",cmd)<1) continue;
+    if(!strcmp(cmd,"run")){ int n; float lx,ly; unsigned b; sscanf(line,"run %d %f %f %u",&n,&lx,&ly,&b); for(int i=0;i<n;i++){ Pad p={lx,ly,b,b&~prev}; prev=b; game_frame(&p,1/30.0f); } }
+    else if(!strcmp(cmd,"shot")){ char fn[128]; sscanf(line,"shot %127s",fn); Pad p={0,0,0,0}; game_frame(&p,0.0f); host_save_ppm(fn); }
+    else if(!strcmp(cmd,"tp")){ float x,y,yw; sscanf(line,"tp %f %f %f",&x,&y,&yw); game_debug_teleport(x,y,yw); }
+    else if(!strcmp(cmd,"car")) game_debug_enter_car();
+    else if(!strcmp(cmd,"time")){ float h; sscanf(line,"time %f",&h); game_debug_set_time(h); }
+    else if(!strcmp(cmd,"trade")) game_debug_open_trade(); }
+  fprintf(stderr,"tris %d\n",gfx_frame_tris); return 0; }

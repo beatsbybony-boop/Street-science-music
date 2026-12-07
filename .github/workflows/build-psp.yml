@@ -1,0 +1,18 @@
+name: build-psp
+on:
+  push: { branches: [psp-port] }
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: ghcr.io/pspdev/pspdev:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build EBOOT
+        run: |
+          make -j2
+          mkdir -p dist/PSP/GAME/StreetSciencePSP
+          cp EBOOT.PBP dist/PSP/GAME/StreetSciencePSP/
+          ls -la dist/PSP/GAME/StreetSciencePSP
+      - uses: actions/upload-artifact@v4
+        with: { name: StreetSciencePSP, path: dist }

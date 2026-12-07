@@ -1,0 +1,74 @@
+/* PSP backend (sceGu). Same API as gfx_host.c */
+#include <pspkernel.h>
+#include <pspdisplay.h>
+#include <pspgu.h>
+#include <pspgum.h>
+#include <string.h>
+#include <stdlib.h>
+#include <malloc.h>
+#include "gfx.h"
+#define BUF_W 512
+static unsigned int __attribute__((aligned(16))) list[262144];
+#define POOL_N 100000
+static Vtx __attribute__((aligned(16))) pool[2][POOL_N];
+static int pn, pb;
+typedef struct { int w,h,rep; uint32_t *px; } Tex;
+static Tex tx[128]; static int ntx, cur=-1, mode2d;
+int gfx_frame_tris;
+void gfx_init(void){
+  sceGuInit(); sceGuStart(GU_DIRECT,list);
+  sceGuDrawBuffer(GU_PSM_8888,(void*)0,BUF_W);
+  sceGuDispBuffer(SCR_W,SCR_H,(void*)0x88000,BUF_W);
+  sceGuDepthBuffer((void*)0x110000,BUF_W);
+  sceGuOffset(2048-(SCR_W/2),2048-(SCR_H/2));
+  sceGuViewport(2048,2048,SCR_W,SCR_H);
+  sceGuDepthRange(65535,0);
+  sceGuScissor(0,0,SCR_W,SCR_H); sceGuEnable(GU_SCISSOR_TEST);
+  sceGuDepthFunc(GU_GEQUAL); sceGuEnable(GU_DEPTH_TEST);
+  sceGuShadeModel(GU_SMOOTH);
+  sceGuDisable(GU_CULL_FACE);
+  sceGuEnable(GU_TEXTURE_2D); sceGuEnable(GU_CLIP_PLANES);
+  sceGuBlendFunc(GU_ADD,GU_SRC_ALPHA,GU_ONE_MINUS_SRC_ALPHA,0,0);
+  sceGuAlphaFunc(GU_GREATER,8,0xff); sceGuEnable(GU_ALPHA_TEST);
+  sceGuTexFilter(GU_LINEAR,GU_LINEAR);
+  sceGuTexFunc(GU_TEX_MODULATE,GU_TCC_RGBA);
+  sceGuFinish(); sceGuSync(0,0); sceDisplayWaitVblankStart(); sceGuDisplay(GU_TRUE);
+}
+void gfx_begin(uint32_t c){
+  pn=0; pb^=1; gfx_frame_tris=0; mode2d=0; cur=-1;
+  sceGuStart(GU_DIRECT,list);
+  sceGuClearColor(c); sceGuClearDepth(0);
+  sceGuClear(GU_COLOR_BUFFER_BIT|GU_DEPTH_BUFFER_BIT);
+  sceGuDisable(GU_FOG); sceGuDisable(GU_BLEND); sceGuEnable(GU_DEPTH_TEST);
+}
+void gfx_end(void){ sceGuFinish(); sceGuSync(0,0); sceDisplayWaitVblankStart(); sceGuSwapBuffers(); }
+void gfx_set_cam(const float*p,const float*v){
+  sceGuSetMatrix(GU_PROJECTION,(const ScePspFMatrix4*)p);
+  sceGuSetMatrix(GU_VIEW,(const ScePspFMatrix4*)v);
+}
+void gfx_model(const float*m){ sceGuSetMatrix(GU_MODEL,(const ScePspFMatrix4*)m); }
+void gfx_fog(float n,float f,uint32_t c){ if(f>0){ sceGuFog(n,f,c); sceGuEnable(GU_FOG);} else sceGuDisable(GU_FOG); }
+int gfx_tex_create(int w,int h,const uint32_t*px,int rep){
+  Tex*t=&tx[ntx]; t->w=w;t->h=h;t->rep=rep; t->px=(uint32_t*)memalign(16,w*h*4); memcpy(t->px,px,w*h*4);
+  sceKernelDcacheWritebackRange(t->px,w*h*4); return ntx++; }
+void gfx_tex(int id){
+  cur=id;
+  if(id<0){ sceGuDisable(GU_TEXTURE_2D); return; }
+  Tex*t=&tx[id]; sceGuEnable(GU_TEXTURE_2D);
+  sceGuTexMode(GU_PSM_8888,0,0,0);
+  sceGuTexImage(0,t->w,t->h,t->w,t->px);
+  sceGuTexWrap(t->rep?GU_REPEAT:GU_CLAMP, t->rep?GU_REPEAT:GU_CLAMP);
+}
+void gfx_blend(int on){ if(on) sceGuEnable(GU_BLEND); else sceGuDisable(GU_BLEND); }
+void gfx_mode2d(int on){ mode2d=on; if(on){ sceGuDisable(GU_DEPTH_TEST); sceGuDisable(GU_FOG);
+    static float p[16],i[16]; memset(p,0,64); p[0]=2.0f/SCR_W; p[5]=-2.0f/SCR_H; p[10]=-1; p[12]=-1; p[13]=1; p[15]=1;
+    memset(i,0,64); i[0]=i[5]=i[10]=i[15]=1; gfx_set_cam(p,i); gfx_model(i); }
+  else sceGuEnable(GU_DEPTH_TEST); }
+Vtx *gfx_alloc(int n){ if(pn+n>POOL_N){ n=0; pn=0; } Vtx*r=&pool[pb][pn]; pn+=n; return r; }
+void gfx_tris(const Vtx*v,int n){
+  if(n<3) return; n-=n%3; gfx_frame_tris+=n/3;
+  const Vtx *src=v;
+  if(!(v>=&pool[0][0] && v<&pool[0][0]+2*POOL_N)){ Vtx*d=gfx_alloc(n); memcpy(d,v,n*sizeof(Vtx)); src=d; }
+  sceKernelDcacheWritebackRange((void*)src,n*sizeof(Vtx));
+  sceGuDrawArray(GU_TRIANGLES,GU_TEXTURE_32BITF|GU_COLOR_8888|GU_VERTEX_32BITF|GU_TRANSFORM_3D,n,0,src);
+}

@@ -1,0 +1,25 @@
+#ifndef WORLD_H
+#define WORLD_H
+#include "gfx.h"
+#include "mathx.h"
+#include "map_data.h"
+#include "tiles.h"
+#define TS 2.4f
+extern int tex_shadow, tex_font, tex_glow;
+extern float daylight; extern int world_R;                 /* 1 = day, 0 = night */
+void world_init(void);
+void world_draw(V3 eye, V3 fwd, float time_s);
+int  tile_building(int tx,int ty);
+int  tile_water(int tx,int ty);
+int  tile_road(int tx,int ty);
+int  tile_walk(int tx,int ty);
+int  solid_at(float x,float z);
+float ground_y(float x,float z);
+float building_h(int tx,int ty);
+void sky_color(uint32_t*top,uint32_t*horizon);
+void draw_blob_shadow(V3 p,float r,float a);
+void draw_text(int x,int y,const char*s,uint32_t col,int scale);
+int  text_w(const char*s,int scale);
+void draw_rect(float x,float y,float w,float h,uint32_t col);
+void draw_poly_fan(float cx,float cy,float r,int n,uint32_t col,float a0,float a1);
+#endif

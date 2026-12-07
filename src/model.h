@@ -1,0 +1,24 @@
+#ifndef MODEL_H
+#define MODEL_H
+#include "gfx.h"
+#include "mathx.h"
+typedef struct { int n, cap; V3 *p, *nm; uint32_t *c; float *spec; } Mesh;
+void mesh_free(Mesh*m);
+void m_box(Mesh*m,V3 c,V3 sz,uint32_t col);
+void m_tube(Mesh*m,V3 a,V3 b,float r0,float r1,uint32_t col,int seg,float sq);
+void m_blob(Mesh*m,V3 c,V3 r,uint32_t col,int nl,int nm);
+void m_quad(Mesh*m,V3 a,V3 b,V3 c,V3 d,uint32_t col,float spec);
+typedef struct { float z,hw,yb,yt; } Sec;
+void m_loft(Mesh*m,const Sec*s,int n,int kind,uint32_t body,uint32_t glass,uint32_t roof,float spec);
+void mesh_draw(const Mesh*m,const float*model,float amb,float tint_r,float tint_g,float tint_b);
+extern V3 SUN;
+/* characters / vehicles */
+enum { BONY_LEG_L, BONY_LEG_R, BONY_TORSO, BONY_ARM_L, BONY_ARM_R, BONY_N };
+typedef struct { Mesh part[BONY_N]; } Humanoid;
+void build_human(Humanoid*h,uint32_t jacket,uint32_t jacket_d,uint32_t pants,uint32_t skin,uint32_t hair,uint32_t cap,int bony);
+void draw_human(const Humanoid*h,V3 pos,float yaw,float walk,float amb,float tr,float tg,float tb,int running);
+enum { CK_LOWRIDER, CK_SEDAN, CK_POLICE, CK_PICKUP, CK_COUNT };
+typedef struct { Mesh body, wheel; float wheel_x, wheel_zf, wheel_zr, wheel_r, len, wid; } CarModel;
+void build_car(CarModel*c,int kind,uint32_t color,uint32_t trim);
+void draw_car(const CarModel*c,V3 pos,float yaw,float roll,float pitch,float wheelspin,float steer,float amb,int lights,float glow);
+#endif

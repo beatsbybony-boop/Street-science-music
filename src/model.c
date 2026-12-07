@@ -1,0 +1,125 @@
+#include "model.h"
+#include <stdlib.h>
+V3 SUN={-0.45f,0.75f,-0.5f};
+static void need(Mesh*m,int k){ if(m->n+k>m->cap){ m->cap=(m->cap?m->cap*2:256); while(m->cap<m->n+k)m->cap*=2; m->p=realloc(m->p,m->cap*sizeof(V3)); m->nm=realloc(m->nm,m->cap*sizeof(V3)); m->c=realloc(m->c,m->cap*4); m->spec=realloc(m->spec,m->cap*4);} }
+void mesh_free(Mesh*m){ free(m->p);free(m->nm);free(m->c);free(m->spec);memset(m,0,sizeof*m); }
+static void pv(Mesh*m,V3 p,V3 n,uint32_t c,float sp){ m->p[m->n]=p;m->nm[m->n]=n;m->c[m->n]=c;m->spec[m->n]=sp;m->n++; }
+static void tri(Mesh*m,V3 a,V3 na,V3 b,V3 nb,V3 c,V3 nc,uint32_t col,float sp){ need(m,3); pv(m,a,na,col,sp);pv(m,b,nb,col,sp);pv(m,c,nc,col,sp); }
+void m_quad(Mesh*m,V3 a,V3 b,V3 c,V3 d,uint32_t col,float sp){ V3 n=v3norm(v3cross(v3sub(b,a),v3sub(c,a))); tri(m,a,n,b,n,c,n,col,sp); tri(m,a,n,c,n,d,n,col,sp); }
+static void quad_n(Mesh*m,V3 a,V3 b,V3 c,V3 d,V3 na,V3 nb,V3 nc,V3 nd,uint32_t col,float sp){ tri(m,a,na,b,nb,c,nc,col,sp); tri(m,a,na,c,nc,d,nd,col,sp); }
+void m_box(Mesh*m,V3 c,V3 s,uint32_t col){ /* centred x/z, base at c.y */
+  float x=s.x/2,z=s.z/2,h=s.y; V3 P[8]={v3(c.x-x,c.y,c.z-z),v3(c.x+x,c.y,c.z-z),v3(c.x+x,c.y,c.z+z),v3(c.x-x,c.y,c.z+z),v3(c.x-x,c.y+h,c.z-z),v3(c.x+x,c.y+h,c.z-z),v3(c.x+x,c.y+h,c.z+z),v3(c.x-x,c.y+h,c.z+z)};
+  m_quad(m,P[3],P[2],P[6],P[7],col,0); m_quad(m,P[1],P[0],P[4],P[5],col,0); m_quad(m,P[0],P[3],P[7],P[4],col,0); m_quad(m,P[2],P[1],P[5],P[6],col,0); m_quad(m,P[4],P[7],P[6],P[5],col,0); m_quad(m,P[0],P[1],P[2],P[3],col,0); }
+void m_tube(Mesh*m,V3 p0,V3 p1,float r0,float r1,uint32_t col,int n,float sq){
+  V3 ax=v3norm(v3sub(p1,p0)); V3 ref=fabsf(ax.z)<0.9f?v3(0,0,1):v3(1,0,0); V3 u=v3norm(v3cross(ax,ref)),w=v3cross(ax,u);
+  for(int k=0;k<n;k++){ float t0=6.2831853f*k/n,t1=6.2831853f*(k+1)/n;
+    V3 d0=v3add(v3mul(u,cosf(t0)),v3mul(w,sinf(t0)*sq)),d1=v3add(v3mul(u,cosf(t1)),v3mul(w,sinf(t1)*sq));
+    V3 n0=v3norm(v3add(v3mul(u,cosf(t0)),v3mul(w,sinf(t0)/(sq>0.01f?sq:1)))),n1=v3norm(v3add(v3mul(u,cosf(t1)),v3mul(w,sinf(t1)/(sq>0.01f?sq:1))));
+    V3 a=v3add(p0,v3mul(d0,r0)),b=v3add(p0,v3mul(d1,r0)),c=v3add(p1,v3mul(d1,r1)),d=v3add(p1,v3mul(d0,r1));
+    quad_n(m,a,b,c,d,n0,n1,n1,n0,col,0.15f);
+    /* end caps */
+    tri(m,p0,v3mul(ax,-1),b,v3mul(ax,-1),a,v3mul(ax,-1),col,0); tri(m,p1,ax,d,ax,c,ax,col,0); } }
+void m_blob(Mesh*m,V3 c,V3 r,uint32_t col,int nl,int nm){
+  for(int i=0;i<nl;i++){ float la0=-1.5707963f+3.1415926f*i/nl,la1=-1.5707963f+3.1415926f*(i+1)/nl;
+    for(int k=0;k<nm;k++){ float lo0=6.2831853f*k/nm,lo1=6.2831853f*(k+1)/nm;
+      #define BP(la,lo) v3(c.x+r.x*cosf(la)*cosf(lo),c.y+r.y*sinf(la),c.z+r.z*cosf(la)*sinf(lo))
+      #define BN(la,lo) v3norm(v3(cosf(la)*cosf(lo)/r.x,sinf(la)/r.y,cosf(la)*sinf(lo)/r.z))
+      quad_n(m,BP(la0,lo0),BP(la0,lo1),BP(la1,lo1),BP(la1,lo0),BN(la0,lo0),BN(la0,lo1),BN(la1,lo1),BN(la1,lo0),col,0.12f); } } }
+static uint32_t shadec(uint32_t c,float k){ int r=(c&255)*k,g=((c>>8)&255)*k,b=((c>>16)&255)*k; if(r>255)r=255;if(g>255)g=255;if(b>255)b=255; return RGBA(r,g,b,c>>24); }
+void m_loft(Mesh*m,const Sec*s,int n,int kind,uint32_t body,uint32_t glass,uint32_t roof,float spec){
+  V3 ring[16][7]; int np=6;
+  for(int i=0;i<n;i++){ float z=s[i].z,hw=s[i].hw,yb=s[i].yb,yt=s[i].yt;
+    if(kind==0){ V3 q[6]={v3(-hw,yb,z),v3(-hw,yt-0.14f,z),v3(-hw+0.12f,yt,z),v3(hw-0.12f,yt,z),v3(hw,yt-0.14f,z),v3(hw,yb,z)}; memcpy(ring[i],q,sizeof q);} 
+    else { V3 q[6]={v3(-hw,yb,z),v3(-hw*0.9f,yt-0.12f,z),v3(-hw*0.72f,yt,z),v3(hw*0.72f,yt,z),v3(hw*0.9f,yt-0.12f,z),v3(hw,yb,z)}; memcpy(ring[i],q,sizeof q);} }
+  V3 ctr=v3(0,kind==0?0.6f:1.2f,0);
+  for(int i=0;i<n-1;i++) for(int e=0;e<np-1;e++){ V3 a=ring[i][e],b=ring[i][e+1],c=ring[i+1][e+1],d=ring[i+1][e];
+      uint32_t col=kind==0?body:(e==2?roof:glass); V3 nn=v3norm(v3cross(v3sub(b,a),v3sub(d,a))); V3 mid=v3mul(v3add(v3add(a,b),v3add(c,d)),0.25f); V3 out=v3sub(mid,v3(ctr.x,ctr.y,mid.z)); if(v3dot(nn,out)<0)nn=v3mul(nn,-1);
+      V3 A=a,B=b,C=c,D=d; if(v3dot(v3cross(v3sub(b,a),v3sub(d,a)),nn)<0){A=b;B=a;C=d;D=c;}
+      quad_n(m,A,B,C,D,nn,nn,nn,nn,col,spec); }
+  for(int k=0;k<2;k++){ int i=k?n-1:0; V3 nn=v3(0,0,k?1:-1); uint32_t col=kind==0?body:glass; for(int e=1;e+1<np;e++){ if(k) tri(m,ring[i][0],nn,ring[i][e],nn,ring[i][e+1],nn,col,0); else tri(m,ring[i][0],nn,ring[i][e+1],nn,ring[i][e],nn,col,0);} } }
+void mesh_draw(const Mesh*m,const float*M,float amb,float tr,float tg,float tb){
+  if(!m->n) return; Vtx*v=gfx_alloc(m->n); gfx_model(M); gfx_tex(-1);
+  for(int i=0;i<m->n;i++){ V3 n=mat_dir(M,m->nm[i]); float lam=v3dot(n,SUN); if(lam<0)lam=0; uint32_t c=m->c[i]; float sp=m->spec[i];
+    float k=amb+0.8f*lam, r=(c&255)*k*tr,g=((c>>8)&255)*k*tg,b=((c>>16)&255)*k*tb;
+    if(sp<0){ r=(c&255);g=((c>>8)&255);b=((c>>16)&255); } else if(sp>0){ float s=sp*255*lam*lam*lam*lam; r+=s;g+=s;b+=s; }
+    v[i].x=m->p[i].x;v[i].y=m->p[i].y;v[i].z=m->p[i].z;v[i].u=v[i].v=0; v[i].col=RGBA(r>255?255:(int)r,g>255?255:(int)g,b>255?255:(int)b,255); }
+  gfx_tris(v,m->n); }
+/* ---------------- humanoid (feet at y=0, faces +z) ---------------- */
+void build_human(Humanoid*h,uint32_t jacket,uint32_t jd,uint32_t pants,uint32_t skin,uint32_t hair,uint32_t cap,int bony){
+  memset(h,0,sizeof*h); uint32_t shoe=RGBA(238,238,240,255), sole=RGBA(40,40,46,255), pl=shadec(pants,0.9f);
+  for(int s=0;s<2;s++){ float sx=s?0.11f:-0.11f; Mesh*L=&h->part[s?BONY_LEG_R:BONY_LEG_L]; /* pivot at hip (0,0.92,0): coords relative to hip */
+    m_tube(L,v3(sx,0,0),v3(sx*1.1f,-0.42f,0.02f),0.10f,0.082f,pants,10,1);
+    m_tube(L,v3(sx*1.1f,-0.42f,0.02f),v3(sx*1.15f,-0.80f,0),0.082f,0.062f,pl,10,1);
+    m_tube(L,v3(sx*1.15f,-0.78f,0),v3(sx*1.15f,-0.86f,0),0.072f,0.072f,shadec(pants,0.6f),8,1);
+    m_blob(L,v3(sx*1.15f,-0.89f,0.06f),v3(0.075f,0.045f,0.14f),shoe,5,10);
+    m_box(L,v3(sx*1.15f,-0.92f,0.06f),v3(0.15f,0.02f,0.27f),sole); }
+  Mesh*T=&h->part[BONY_TORSO]; /* pivot at hip (0,0.92,0) */
+  m_blob(T,v3(0,0.0f,0),v3(0.20f,0.10f,0.12f),pants,5,12);
+  m_tube(T,v3(0,0.0f,0),v3(0,0.11f,0),0.20f,0.20f,RGBA(30,30,36,255),12,0.62f);
+  m_tube(T,v3(0,-0.02f,0),v3(0,0.18f,0),0.205f,0.205f,jd,14,0.6f);
+  m_tube(T,v3(0,0.14f,0),v3(0,0.58f,0),0.205f,0.23f,jacket,14,0.58f);
+  m_blob(T,v3(0,0.60f,0),v3(0.25f,0.10f,0.14f),jacket,5,14);
+  m_tube(T,v3(0,0.64f,0),v3(0,0.74f,0),0.14f,0.09f,jd,12,0.9f);
+  m_blob(T,v3(0,0.76f,0),v3(0.07f,0.08f,0.07f),shadec(skin,0.85f),4,8);
+  m_blob(T,v3(0,0.93f,0.0f),v3(0.115f,0.135f,0.125f),skin,8,14);
+  m_blob(T,v3(0,0.98f,-0.015f),v3(0.12f,0.12f,0.13f),hair,6,14);
+  m_blob(T,v3(-0.115f,0.92f,0),v3(0.02f,0.045f,0.035f),shadec(skin,0.85f),4,6); m_blob(T,v3(0.115f,0.92f,0),v3(0.02f,0.045f,0.035f),shadec(skin,0.85f),4,6);
+  /* face: eyes, brows, nose, mouth (front, +z) */
+  m_box(T,v3(-0.045f,0.945f,0.115f),v3(0.04f,0.018f,0.02f),RGBA(250,250,250,255)); m_box(T,v3(0.045f,0.945f,0.115f),v3(0.04f,0.018f,0.02f),RGBA(250,250,250,255));
+  m_box(T,v3(-0.045f,0.947f,0.124f),v3(0.018f,0.014f,0.012f),RGBA(30,20,16,255)); m_box(T,v3(0.045f,0.947f,0.124f),v3(0.018f,0.014f,0.012f),RGBA(30,20,16,255));
+  m_box(T,v3(-0.045f,0.972f,0.118f),v3(0.055f,0.012f,0.02f),shadec(hair,0.8f)); m_box(T,v3(0.045f,0.972f,0.118f),v3(0.055f,0.012f,0.02f),shadec(hair,0.8f));
+  m_box(T,v3(0,0.905f,0.125f),v3(0.03f,0.04f,0.03f),shadec(skin,0.9f)); m_box(T,v3(0,0.862f,0.115f),v3(0.07f,0.012f,0.02f),RGBA(110,50,48,255));
+  if(bony){ m_tube(T,v3(0,1.03f,0),v3(0,1.10f,0),0.14f,0.125f,cap,14,1.0f); m_tube(T,v3(0,0.99f,0),v3(0,1.03f,0),0.14f,0.14f,RGBA(200,40,44,255),14,1.0f);
+    m_box(T,v3(0,1.0f,0.14f),v3(0.2f,0.018f,0.15f),cap); /* brim */
+    m_blob(T,v3(0,0.36f,-0.19f),v3(0.15f,0.22f,0.08f),RGBA(44,66,156,255),6,12); m_blob(T,v3(0,0.28f,-0.25f),v3(0.09f,0.07f,0.03f),RGBA(30,44,110,255),4,8);
+    m_blob(T,v3(0,0.5f,-0.17f),v3(0.1f,0.06f,0.03f),RGBA(245,215,60,255),4,8);
+    for(int s=-1;s<=1;s+=2) m_tube(T,v3(s*0.11f,0.58f,-0.1f),v3(s*0.12f,0.2f,-0.14f),0.02f,0.02f,RGBA(24,34,90,255),6,1); }
+  else { m_tube(T,v3(0,1.0f,0),v3(0,1.07f,0),0.125f,0.115f,hair,12,1.0f); }
+  for(int s=0;s<2;s++){ float sx=s?1:-1; Mesh*A=&h->part[s?BONY_ARM_R:BONY_ARM_L]; /* pivot at shoulder (±0.29,1.5,0) */
+    m_tube(A,v3(0,0,0),v3(sx*0.04f,-0.28f,0),0.075f,0.065f,jacket,10,1); m_tube(A,v3(sx*0.04f,-0.28f,0),v3(sx*0.03f,-0.52f,0.02f),0.065f,0.052f,jacket,10,1);
+    m_tube(A,v3(sx*0.03f,-0.50f,0.02f),v3(sx*0.03f,-0.56f,0.02f),0.06f,0.06f,jd,10,1); m_blob(A,v3(sx*0.03f,-0.62f,0.025f),v3(0.045f,0.065f,0.05f),skin,5,8); } }
+void draw_human(const Humanoid*h,V3 pos,float yaw,float walk,float amb,float tr,float tg,float tb,int run){
+  float M0[16],R[16],T[16],X[16],M[16]; float sw=sinf(walk)*(run?0.9f:0.6f); float bob=fabsf(cosf(walk))*0.03f*(run?1.5f:1);
+  mat_trans(T,pos.x,pos.y+bob,pos.z); mat_roty(R,yaw); mat_mul(M0,T,R);
+  float lean[16]; mat_rotx(lean,run?0.10f:0.03f);
+  for(int i=0;i<BONY_N;i++){ float P[16],Rx[16],U[16]; V3 piv; float ang=0;
+    switch(i){case BONY_LEG_L: piv=v3(0,0.92f,0); ang=sw; break; case BONY_LEG_R: piv=v3(0,0.92f,0); ang=-sw; break;
+      case BONY_TORSO: piv=v3(0,0.92f,0); ang=0; break; case BONY_ARM_L: piv=v3(-0.29f,1.50f,0); ang=-sw*0.9f; break; default: piv=v3(0.29f,1.50f,0); ang=sw*0.9f; }
+    mat_trans(P,piv.x,piv.y,piv.z); if(i==BONY_TORSO){ memcpy(Rx,lean,64);} else mat_rotx(Rx,ang);
+    mat_mul(U,P,Rx); if(i==BONY_ARM_L||i==BONY_ARM_R){ /* arms hang from torso lean too */ float tl[16],P0[16]; mat_trans(P0,0,0.92f,0); mat_mul(tl,P0,lean); float t2[16],iP[16]; mat_trans(iP,piv.x,piv.y-0.92f,piv.z); mat_mul(t2,iP,Rx); mat_mul(U,tl,t2); }
+    mat_mul(M,M0,U); mesh_draw(&h->part[i],M,amb,tr,tg,tb); } }
+/* ---------------- vehicles (rear -z, nose +z, wheels y=r) ---------------- */
+void build_car(CarModel*c,int kind,uint32_t col,uint32_t trim){
+  memset(c,0,sizeof*c); uint32_t glass=RGBA(24,32,62,255), dk=shadec(col,0.7f), chrome=RGBA(200,204,214,255);
+  Sec body_lr[]={{-2.3f,0.86f,0.30f,0.72f},{-2.15f,0.98f,0.26f,0.88f},{-1.2f,1.0f,0.25f,0.95f},{0.6f,1.0f,0.25f,0.95f},{1.6f,0.98f,0.25f,0.88f},{2.1f,0.94f,0.26f,0.80f},{2.32f,0.86f,0.30f,0.66f}};
+  Sec cab_lr[]={{-1.35f,0.86f,0.93f,0.95f},{-1.0f,0.80f,0.93f,1.42f},{0.15f,0.78f,0.93f,1.50f},{0.75f,0.80f,0.93f,1.30f},{1.15f,0.84f,0.93f,0.95f}};
+  Sec body_sd[]={{-2.2f,0.80f,0.32f,0.85f},{-2.05f,0.90f,0.28f,0.98f},{-1.0f,0.92f,0.27f,1.02f},{0.9f,0.92f,0.27f,1.02f},{1.7f,0.90f,0.27f,0.95f},{2.1f,0.85f,0.28f,0.80f},{2.22f,0.78f,0.32f,0.70f}};
+  Sec cab_sd[]={{-1.4f,0.82f,1.0f,1.02f},{-1.05f,0.76f,1.0f,1.58f},{0.35f,0.74f,1.0f,1.62f},{0.95f,0.78f,1.0f,1.4f},{1.25f,0.84f,1.0f,1.02f}};
+  Sec body_pk[]={{-2.35f,0.92f,0.40f,1.0f},{-2.2f,1.0f,0.34f,1.1f},{0.2f,1.02f,0.34f,1.1f},{1.6f,1.0f,0.34f,1.0f},{2.2f,0.92f,0.36f,0.86f},{2.35f,0.86f,0.4f,0.74f}};
+  Sec cab_pk[]={{0.1f,0.9f,1.1f,1.12f},{0.45f,0.82f,1.1f,1.85f},{1.2f,0.8f,1.1f,1.9f},{1.55f,0.86f,1.1f,1.5f},{1.8f,0.9f,1.1f,1.1f}};
+  Mesh*B=&c->body; float wz=1.45f,wr=0.42f,wx=0.98f;
+  if(kind==CK_LOWRIDER){ m_loft(B,body_lr,7,0,col,glass,col,0.5f); m_loft(B,cab_lr,5,1,col,glass,shadec(col,0.8f),0.9f); c->len=4.6f; }
+  else if(kind==CK_PICKUP){ m_loft(B,body_pk,6,0,col,glass,col,0.4f); m_loft(B,cab_pk,5,1,col,glass,col,0.7f); wz=1.55f;wr=0.5f; c->len=4.7f;
+    m_box(B,v3(0,1.1f,-1.35f),v3(1.9f,0.05f,1.8f),RGBA(60,60,64,255)); /* bed floor */ m_box(B,v3(-0.95f,1.1f,-1.35f),v3(0.06f,0.4f,1.8f),dk); m_box(B,v3(0.95f,1.1f,-1.35f),v3(0.06f,0.4f,1.8f),dk); m_box(B,v3(0,1.1f,-2.3f),v3(1.9f,0.4f,0.06f),dk); }
+  else { m_loft(B,body_sd,7,0,col,glass,col,0.45f); m_loft(B,cab_sd,5,1,col,glass,kind==CK_POLICE?RGBA(240,240,244,255):shadec(col,0.85f),0.8f); c->len=4.5f; }
+  m_box(B,v3(0,0.28f,-2.36f),v3(1.9f,0.15f,0.12f),chrome); m_box(B,v3(0,0.28f,2.30f),v3(1.8f,0.15f,0.12f),chrome);
+  m_box(B,v3(0,0.45f,-2.34f),v3(0.5f,0.2f,0.03f),RGBA(235,235,225,255));
+  for(int s=-1;s<=1;s+=2){ m_box(B,v3(s*0.68f,0.6f,-2.30f),v3(0.5f,0.17f,0.06f),RGBA(255,50,56,255)); for(int i=0;i<B->n;i++); 
+    m_box(B,v3(s*0.6f,0.6f,2.30f),v3(0.34f,0.2f,0.05f),RGBA(255,246,200,255)); m_box(B,v3(s*0.35f,0.17f,-2.38f),v3(0.12f,0.12f,0.2f),RGBA(90,90,100,255)); }
+  if(kind==CK_POLICE){ m_box(B,v3(0,1.62f,0),v3(1.4f,0.1f,0.4f),RGBA(30,30,36,255)); m_box(B,v3(-0.4f,1.7f,0),v3(0.6f,0.1f,0.34f),RGBA(255,40,40,255)); m_box(B,v3(0.4f,1.7f,0),v3(0.6f,0.1f,0.34f),RGBA(60,110,255,255));
+    m_box(B,v3(-0.99f,0.5f,0.2f),v3(0.04f,0.45f,1.3f),RGBA(240,240,244,255)); m_box(B,v3(0.99f,0.5f,0.2f),v3(0.04f,0.45f,1.3f),RGBA(240,240,244,255)); }
+  if(kind==CK_LOWRIDER){ m_box(B,v3(0,0.62f,-2.34f),v3(1.9f,0.04f,0.02f),chrome); }
+  /* trim stripe */
+  if(trim){ m_box(B,v3(0,0.97f,1.0f),v3(0.5f,0.02f,1.0f),trim); }
+  c->wheel_x=wx; c->wheel_zf=wz; c->wheel_zr=-wz; c->wheel_r=wr; c->wid=2.0f;
+  Mesh*W=&c->wheel; /* wheel axis along x, centred at origin */
+  m_tube(W,v3(-0.15f,0,0),v3(0.15f,0,0),wr,wr,RGBA(18,18,22,255),14,1); m_tube(W,v3(0.13f,0,0),v3(0.17f,0,0),wr*0.7f,wr*0.7f,RGBA(214,216,224,255),14,1); m_tube(W,v3(0.16f,0,0),v3(0.19f,0,0),wr*0.25f,wr*0.25f,RGBA(255,255,255,255),8,1);
+  m_tube(W,v3(-0.17f,0,0),v3(-0.13f,0,0),wr*0.7f,wr*0.7f,RGBA(214,216,224,255),14,1); /* spokes */ for(int k=0;k<5;k++){ float a=k*6.2831853f/5; m_box(W,v3(0.175f,sinf(a)*wr*0.35f-0.01f,cosf(a)*wr*0.35f),v3(0.01f,0.02f,wr*0.5f),RGBA(120,124,134,255)); } }
+void draw_car(const CarModel*c,V3 pos,float yaw,float roll,float pitch,float spin,float steer,float amb,int lights,float glow){
+  float T[16],R[16],Rr[16],Rp[16],M0[16],M[16]; mat_trans(T,pos.x,pos.y,pos.z); mat_roty(R,yaw); mat_rotz(Rr,roll); mat_rotx(Rp,pitch);
+  mat_mul(M0,T,R); mat_mul(M0,M0,Rp); mat_mul(M0,M0,Rr);
+  mesh_draw(&c->body,M0,amb,1,1,1);
+  for(int i=0;i<4;i++){ int front=i<2, right=i&1; float W1[16],S[16],Sp[16],A[16],B[16],Fl[16]; V3 p=v3(right?c->wheel_x-0.12f:-(c->wheel_x-0.12f),c->wheel_r,front?c->wheel_zf:c->wheel_zr);
+    mat_trans(W1,p.x,p.y,p.z); mat_roty(S,front?steer:0); mat_rotx(Sp,spin); mat_mul(A,W1,S); mat_mul(B,A,Sp);
+    if(!right){ mat_roty(Fl,3.14159265f); mat_mul(B,A,Fl); mat_mul(B,B,Sp); }
+    mat_mul(M,M0,B); mesh_draw(&c->wheel,M,amb,1,1,1); } }

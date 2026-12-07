@@ -1,0 +1,153 @@
+#include "world.h"
+#include "font_data.h"
+#include <stdlib.h>
+#include <stdio.h>
+int tex_shadow, tex_font, tex_glow; float daylight=0.75f; int world_R=40;
+static int tex_ground[8], tex_roof, tex_curb, tex_fac[18][2][2]; /* style,night,gf */
+static unsigned rs=12345; static unsigned rnd(void){ rs=rs*1664525u+1013904223u; return rs>>8; }
+static unsigned hash2(int x,int y){ unsigned h=x*374761393u+y*668265263u; h=(h^(h>>13))*1274126177u; return h^(h>>16); }
+#define PX(r,g,b) RGBA(r,g,b,255)
+static int clampi(int v){return v<0?0:v>255?255:v;}
+static void noise_tex(uint32_t*p,int n,int r,int g,int b,int amp,int rep){ for(int y=0;y<n;y++)for(int x=0;x<n;x++){ int d=(int)(rnd()%(amp*2+1))-amp; p[y*n+x]=PX(clampi(r+d),clampi(g+d),clampi(b+d)); } }
+static const uint8_t wallcol[18][3]={{150,68,52},{126,52,44},{196,170,124},{176,150,110},{150,152,158},{120,124,134},{140,100,70},{110,78,54},{176,120,110},{120,140,160},{170,150,110},{196,190,178},{200,70,70},{170,166,156},{130,130,134},{150,150,156},{188,190,182},{210,196,170}};
+static const uint8_t roofcol[14][3]={{74,72,78},{150,152,156},{96,120,150},{80,110,84},{176,150,110},{150,60,52},{80,88,100},{100,76,60},{150,170,170},{150,150,150},{120,120,126},{150,130,110},{170,170,172},{130,126,120}};
+static void make_facade(uint32_t*p,int style,int night,int gf,int house){
+  const uint8_t*w=wallcol[style]; unsigned seed=style*77+night*5+gf; rs=seed*9973+1;
+  for(int y=0;y<64;y++)for(int x=0;x<64;x++){ int d=(int)(rnd()%9)-4; if((y%8)==7)d-=10; if(((y/8)&1?(x+4):x)%16==15)d-=8; p[y*64+x]=PX(clampi(w[0]+d),clampi(w[1]+d),clampi(w[2]+d)); }
+  if(!gf){ /* two windows: x 8..24 and 40..56, y 14..50 */
+    for(int k=0;k<2;k++){ int x0=k?38:10, wd=16, y0=12, ht=36; int lit=night?(rnd()%100<48):(rnd()%100<8);
+      for(int y=y0-3;y<y0+ht+3;y++)for(int x=x0-3;x<x0+wd+3;x++){ int in=x>=x0&&x<x0+wd&&y>=y0&&y<y0+ht; uint32_t c;
+        if(in){ int mx=(x==x0+wd/2||x==x0+wd/2-1), my=(y==y0+ht/2);
+          if(mx||my) c=PX(w[0]*40/100,w[1]*40/100,w[2]*40/100); else if(lit){ int g=(y-y0)*60/ht; c=PX(255,clampi(222-g),clampi(150-g)); } else { int g=(y-y0)*50/ht; c=night?PX(26+g/3,34+g/3,58+g/2):PX(clampi(90+(50-g)),clampi(120+(50-g)),clampi(150+(40-g))); } }
+        else if(y>=y0+ht) c=PX(clampi(w[0]+50),clampi(w[1]+50),clampi(w[2]+50)); else c=PX(w[0]*55/100,w[1]*55/100,w[2]*55/100);
+        p[y*64+x]=c; } }
+    for(int x=0;x<64;x++){ p[x]=PX(clampi(w[0]+30),clampi(w[1]+30),clampi(w[2]+30)); p[63*64+x]=PX(w[0]*70/100,w[1]*70/100,w[2]*70/100); } /* floor line */
+  } else if(!house){ /* shopfront: big glass window, door, awning */
+    uint8_t aw[3]={(uint8_t)(style*53%200+40),(uint8_t)(style*91%200+40),(uint8_t)(style*29%200+40)};
+    for(int y=0;y<64;y++)for(int x=0;x<64;x++){ if(y>=40&&y<46){ int s=((x/6)&1); p[y*64+x]=s?PX(aw[0],aw[1],aw[2]):PX(235,235,230); if(y>=44)p[y*64+x]=PX(aw[0]*60/100,aw[1]*60/100,aw[2]*60/100);} }
+    for(int y=14;y<40;y++)for(int x=4;x<62;x++){ int door=x>=40&&x<54; if(door){ p[y*64+x]=PX(70,48,36); if(y>=20&&y<34&&x>=43&&x<51)p[y*64+x]=night?PX(255,214,130):PX(110,130,150); if(y==28&&x==51)p[y*64+x]=PX(220,200,80);} else if(x<38){ int g=(y-14)*40/26; int lit=night; p[y*64+x]=lit?PX(255,clampi(226-g),clampi(160-g)):PX(clampi(100+(40-g)),clampi(124+(40-g)),clampi(150+(30-g))); if(x==20||y==14)p[y*64+x]=PX(40,40,46);} }
+    for(int y=46;y<64;y++)for(int x=0;x<64;x++) if(y>=62) p[y*64+x]=PX(70,70,76);
+  } else { /* house ground floor: window + door */
+    for(int y=12;y<48;y++)for(int x=8;x<22;x++) p[y*64+x]=night?PX(255,216,140):PX(100,126,150);
+    for(int y=8;y<56;y++)for(int x=40;x<54;x++) p[y*64+x]=PX(96,64,44);
+  }
+}
+void world_init(void){
+  uint32_t buf[64*64]; int n=64;
+  rs=1; noise_tex(buf,n,66,66,72,8,1); for(int i=0;i<30;i++){ int x=rnd()%64,y=rnd()%64,l=4+rnd()%10; for(int k=0;k<l&&x+k<64;k++)buf[y*64+x+k]=PX(46,46,50); } tex_ground[0]=gfx_tex_create(n,n,buf,1);                      /* asphalt */
+  noise_tex(buf,n,176,174,168,8,1); for(int y=0;y<64;y++)for(int x=0;x<64;x++) if(x%32==31||y%32==31) buf[y*64+x]=PX(120,118,114); tex_ground[1]=gfx_tex_create(n,n,buf,1); /* sidewalk */
+  noise_tex(buf,n,70,112,48,16,1); for(int i=0;i<160;i++){ int x=rnd()%64,y=rnd()%64; buf[y*64+x]=PX(54+rnd()%30,100+rnd()%40,40); } tex_ground[2]=gfx_tex_create(n,n,buf,1); /* grass */
+  for(int y=0;y<64;y++)for(int x=0;x<64;x++){ int w=(int)(sinf(x*0.4f+y*0.2f)*10+sinf(y*0.55f)*8); buf[y*64+x]=PX(clampi(40+w),clampi(86+w),clampi(124+w)); } tex_ground[3]=gfx_tex_create(n,n,buf,1); /* water */
+  noise_tex(buf,n,128,104,72,14,1); tex_ground[4]=gfx_tex_create(n,n,buf,1);                                                                  /* dirt */
+  noise_tex(buf,n,112,108,102,22,1); tex_ground[5]=gfx_tex_create(n,n,buf,1);                                                                 /* gravel */
+  for(int y=0;y<64;y++)for(int x=0;x<64;x++){ int bx=(x+((y/8)&1)*8)%16,by=y%8; int d=(int)(rnd()%12)-6; buf[y*64+x]=(bx==15||by==7)?PX(120,100,88):PX(clampi(176+d),clampi(142+d),clampi(116+d)); } tex_ground[6]=gfx_tex_create(n,n,buf,1); /* plaza pavers */
+  noise_tex(buf,n,84,128,56,10,1); for(int y=0;y<64;y++)if((y/8)&1)for(int x=0;x<64;x++){buf[y*64+x]=PX((buf[y*64+x]&255)+10,((buf[y*64+x]>>8)&255)+12,((buf[y*64+x]>>16)&255)+6);} tex_ground[7]=gfx_tex_create(n,n,buf,1); /* turf */
+  noise_tex(buf,n,214,214,214,14,1); tex_roof=gfx_tex_create(n,n,buf,1); noise_tex(buf,n,150,148,144,10,1); tex_curb=gfx_tex_create(n,n,buf,1);
+  for(int s=0;s<18;s++)for(int ni=0;ni<2;ni++)for(int gf=0;gf<2;gf++){ make_facade(buf,s,ni,gf,s==17||s==16||s==6||s==7||s==8); tex_fac[s][ni][gf]=gfx_tex_create(64,64,buf,1); }
+  { uint32_t sh[32*32]; for(int y=0;y<32;y++)for(int x=0;x<32;x++){ float d=sqrtf((x-15.5f)*(x-15.5f)+(y-15.5f)*(y-15.5f))/16; int a=d>=1?0:(int)((1-d)*(1-d)*255); sh[y*32+x]=RGBA(255,255,255,a);} tex_shadow=gfx_tex_create(32,32,sh,0);
+    for(int y=0;y<32;y++)for(int x=0;x<32;x++){ float d=sqrtf((x-15.5f)*(x-15.5f)+(y-15.5f)*(y-15.5f))/16; int a=d>=1?0:(int)(powf(1-d,2.2f)*255); sh[y*32+x]=RGBA(255,255,255,a);} tex_glow=gfx_tex_create(32,32,sh,0); }
+  { static uint32_t ft[128*128]; for(int c=0;c<95;c++){ int cx=(c%16)*8, cy=(c/16)*12; for(int y=0;y<12;y++)for(int x=0;x<8;x++){ int a=font_px[c*96+y*8+x]; ft[(cy+y)*128+cx+x]=RGBA(255,255,255,a);} } tex_font=gfx_tex_create(128,128,ft,0); }
+}
+/* ---- tile queries ---- */
+static inline int inb(int x,int y){ return x>=0&&y>=0&&x<MAP_W&&y<MAP_H; }
+int tile_building(int x,int y){ return inb(x,y)&&MAP_HT(x,y)>0; }
+int tile_water(int x,int y){ if(!inb(x,y)) return 1; int g=MAP_GROUND(x,y); return g==T_WATER0||g==T_WATER1; }
+int tile_road(int x,int y){ if(!inb(x,y)) return 0; int g=MAP_GROUND(x,y); return g<=T_XWALK_V||g==T_TRK_N||g==T_TRK_S; }
+int tile_walk(int x,int y){ if(!inb(x,y)) return 0; int g=MAP_GROUND(x,y); return g==T_WALK||g==T_PLAZA||g==T_STONE||g==T_DRAIN||g==T_CHALK; }
+static int gclass(int g){ if(g<=T_XWALK_V||g==T_TRK_N||g==T_TRK_S) return 0; if(g==T_WALK||g==T_STONE||g==T_DRAIN||g==T_CHALK) return 1; if(g==T_GRASS||g==T_PARK) return 2; if(g==T_WATER0||g==T_WATER1) return 3; if(g==T_DIRT) return 4; if(g==T_RAIL) return 5; if(g==T_PLAZA) return 6; return 7; }
+static float tile_gy(int x,int y){ if(!inb(x,y)) return -0.4f; int g=MAP_GROUND(x,y); int c=gclass(g); return c==1||c==6?0.15f:c==3?-0.45f:0.0f; }
+float building_h(int x,int y){ int h=MAP_HT(x,y); if(!h) return 0; return 2.6f+h*3.3f+(hash2(x/3,y/3)%100)*0.012f; }
+int solid_at(float x,float z){ int tx=(int)floorf(x/TS),ty=(int)floorf(z/TS); return tile_building(tx,ty)||tile_water(tx,ty); }
+float ground_y(float x,float z){ int tx=(int)floorf(x/TS),ty=(int)floorf(z/TS); float g=tile_gy(tx,ty); return g<0?0:g; }
+/* ---- sky / lighting ---- */
+static uint32_t lerpc(uint32_t a,uint32_t b,float t){ int r=(a&255)+(((int)(b&255)-(int)(a&255))*t),g=((a>>8)&255)+((((int)(b>>8)&255)-(int)((a>>8)&255))*t),bb=((a>>16)&255)+((((int)(b>>16)&255)-(int)((a>>16)&255))*t); return RGBA(r,g,bb,255); }
+void sky_color(uint32_t*top,uint32_t*hor){ float d=daylight; uint32_t nt=RGBA(10,12,36,255),nh=RGBA(40,34,70,255),dt=RGBA(70,120,200,255),dh=RGBA(210,190,170,255),st=RGBA(60,40,120,255),sh=RGBA(255,150,100,255);
+  if(d>0.7f){ float t=(d-0.7f)/0.3f; *top=lerpc(st,dt,t); *hor=lerpc(sh,dh,t);} else if(d>0.3f){ float t=(d-0.3f)/0.4f; *top=lerpc(nt,st,t); *hor=lerpc(nh,sh,t);} else { *top=nt; *hor=nh; } }
+/* ---- buckets ---- */
+typedef struct { Vtx*v; int n,cap; } Bk;
+static Bk gb[8], curb, roofb, facb[18][2], decal_y, decal_w, rail_b;
+static void bk_reset(Bk*b){ b->n=0; }
+static Vtx* bk_add(Bk*b,int k){ if(b->n+k>b->cap){ b->cap=b->cap?b->cap*2:2048; while(b->cap<b->n+k)b->cap*=2; b->v=realloc(b->v,b->cap*sizeof(Vtx)); } Vtx*r=b->v+b->n; b->n+=k; return r; }
+static void bk_quad(Bk*b,V3 a,V3 bb,V3 c,V3 d,float u0,float v0,float u1,float v1,uint32_t ca,uint32_t cb,uint32_t cc,uint32_t cd){
+  Vtx*v=bk_add(b,6); v[0]=(Vtx){u0,v1,ca,a.x,a.y,a.z}; v[1]=(Vtx){u1,v1,cb,bb.x,bb.y,bb.z}; v[2]=(Vtx){u1,v0,cc,c.x,c.y,c.z}; v[3]=v[0]; v[4]=v[2]; v[5]=(Vtx){u0,v0,cd,d.x,d.y,d.z}; }
+static uint32_t C3(float r,float g,float b){ int R=r>255?255:r<0?0:(int)r,G=g>255?255:g<0?0:(int)g,B=b>255?255:b<0?0:(int)b; return RGBA(R,G,B,255); }
+static uint32_t shc(const uint8_t*c,float k,float tr,float tg,float tb){ int r=c[0]*k*tr,g=c[1]*k*tg,b=c[2]*k*tb; return RGBA(r>255?255:r,g>255?255:g,b>255?255:b,255); }
+static uint8_t midmark[MAP_H][MAP_W]; /* 1: centre line along z (vertical), 2: along x */
+static int mm_init;
+static void calc_marks(void){
+  for(int y=1;y<MAP_H-1;y++){ int x=0; while(x<MAP_W){ if(!tile_road(x,y)||MAP_GROUND(x,y)>=T_XWALK_H){x++;continue;} int s=x; while(x<MAP_W&&tile_road(x,y)&&MAP_GROUND(x,y)<T_XWALK_H)x++; int w=x-s; if(w>=3&&w<=8){ int ok=1; int mx=s+w/2; for(int k=-3;k<=3;k++){ if(!tile_road(mx,y+k)||!tile_road(s,y+k)||!tile_road(s+w-1,y+k)) ok=0; } if(ok){ midmark[y][s+w/2]|=1; if(w%2==0) midmark[y][s+w/2]|=4; } } } }
+  for(int x=1;x<MAP_W-1;x++){ int y=0; while(y<MAP_H){ if(!tile_road(x,y)||MAP_GROUND(x,y)>=T_XWALK_H){y++;continue;} int s=y; while(y<MAP_H&&tile_road(x,y)&&MAP_GROUND(x,y)<T_XWALK_H)y++; int h=y-s; if(h>=3&&h<=8){ int ok=1; int my=s+h/2; for(int k=-3;k<=3;k++){ if(!tile_road(x+k,my)||!tile_road(x+k,s)||!tile_road(x+k,s+h-1)) ok=0; } if(ok){ midmark[s+h/2][x]|=2; if(h%2==0) midmark[s+h/2][x]|=8; } } } }
+  mm_init=1; }
+static void ground_rows(int x0,int x1,int y0,int y1,V3 eye,V3 fwd,float tm);
+static int visible(float cx,float cz,V3 eye,V3 fwd){ float dx=cx-eye.x,dz=cz-eye.z; float d=dx*fwd.x+dz*fwd.z; if(d<-12) return 0; float c=fabsf(dx*fwd.z-dz*fwd.x); return c<d*1.15f+22; }
+void world_draw(V3 eye,V3 fwd,float tm){
+  if(!mm_init) calc_marks();
+  float dl=daylight; float tr=0.62f+0.5f*dl,tg=0.58f+0.46f*dl,tb=0.72f+0.28f*dl; if(dl>0.45f&&dl<0.85f){ tr+=0.12f; tb-=0.08f; }
+  float amb=0.55f+0.45f*dl; (void)amb;
+  for(int i=0;i<8;i++)bk_reset(&gb[i]); bk_reset(&curb); bk_reset(&roofb); for(int s=0;s<18;s++)for(int g=0;g<2;g++)bk_reset(&facb[s][g]); bk_reset(&decal_y); bk_reset(&decal_w); bk_reset(&rail_b);
+  int R=world_R; int cx=(int)floorf(eye.x/TS),cy=(int)floorf(eye.z/TS);
+  uint32_t white=0; (void)white; int night=dl<0.45f;
+  uint32_t gcol=C3(255*tr,255*tg,255*tb);
+  for(int ty=cy-R;ty<=cy+R;ty++){ if(ty<0||ty>=MAP_H) continue;
+    int tx=cx-R; while(tx<=cx+R){ if(tx<0||tx>=MAP_W){tx++;continue;}
+      float wx=(tx+0.5f)*TS,wz=(ty+0.5f)*TS; if(!visible(wx,wz,eye,fwd)){ tx++; continue; }
+      int ht=MAP_HT(tx,ty);
+      if(ht>0){ /* building tile: roof & walls */
+        float H=building_h(tx,ty); int st=MAP_WALL(tx,ty)-T_W_BRICK; if(st<0||st>17)st=0; int rf=MAP_ROOF(tx,ty)-T_ROOF_TAR; if(rf<0||rf>13)rf=0;
+        /* roof run */
+        int e=tx; while(e+1<=cx+R&&e+1<MAP_W&&MAP_HT(e+1,ty)>0&&building_h(e+1,ty)==H&&MAP_ROOF(e+1,ty)==MAP_ROOF(tx,ty)&&MAP_WALL(e+1,ty)==MAP_WALL(tx,ty))e++;
+        uint32_t rc=shc(roofcol[rf],0.95f,tr,tg,tb); float x0=tx*TS,x1=(e+1)*TS,z0=ty*TS,z1=(ty+1)*TS;
+        bk_quad(&roofb,v3(x0,H,z1),v3(x1,H,z1),v3(x1,H,z0),v3(x0,H,z0),0,0,(e-tx+1)*0.5f,0.5f,rc,rc,rc,rc);
+        /* parapet band along top on exposed sides */
+        for(int k=tx;k<=e;k++){ float ax=k*TS,bx=(k+1)*TS;
+          if(!tile_building(k,ty-1)||building_h(k,ty-1)<H-0.1f){ uint32_t c=shc(wallcol[st],0.55f,tr,tg,tb); bk_quad(&roofb,v3(ax,H+0.5f,z0),v3(bx,H+0.5f,z0),v3(bx,H,z0),v3(ax,H,z0),0,0,0.01f,0.01f,c,c,c,c); }
+          if(!tile_building(k,ty+1)||building_h(k,ty+1)<H-0.1f){ uint32_t c=shc(wallcol[st],0.8f,tr,tg,tb); bk_quad(&roofb,v3(bx,H+0.5f,z1),v3(ax,H+0.5f,z1),v3(ax,H,z1),v3(bx,H,z1),0,0,0.01f,0.01f,c,c,c,c); } }
+        if(!tile_building(tx-1,ty)||building_h(tx-1,ty)<H-0.1f){ uint32_t c=shc(wallcol[st],0.7f,tr,tg,tb); bk_quad(&roofb,v3(x0,H+0.5f,z1),v3(x0,H+0.5f,z0),v3(x0,H,z0),v3(x0,H,z1),0,0,0.01f,0.01f,c,c,c,c); }
+        if(!tile_building(e+1,ty)||building_h(e+1,ty)<H-0.1f){ uint32_t c=shc(wallcol[st],0.6f,tr,tg,tb); bk_quad(&roofb,v3(x1,H+0.5f,z0),v3(x1,H+0.5f,z1),v3(x1,H,z1),v3(x1,H,z0),0,0,0.01f,0.01f,c,c,c,c); }
+        /* walls: north (z0 side facing -z) and south for this run; west/east per tile */
+        int floors=(int)((H-0.3f)/3.4f); if(floors<1)floors=1; float fh=H/floors; int house=(st==17||st==16||st==6||st==7||st==8);
+        for(int side=0;side<2;side++){ int k=tx; while(k<=e){ int ny=side?ty+1:ty-1; if(tile_building(k,ny)&&building_h(k,ny)>=H-0.1f){k++;continue;} int s2=k; while(k<=e&&!(tile_building(k,ny)&&building_h(k,ny)>=H-0.1f))k++; float ax=s2*TS,bx=k*TS,z=side?z1:z0; float len=(bx-ax)/4.8f; float sh=side?0.82f:0.62f;
+            uint32_t c=shc((const uint8_t[]){255,255,255},sh,tr,tg,tb);
+            for(int f=0;f<floors;f++){ float y0=f*fh,y1=(f+1)*fh; int gf=(f==0); Bk*b=&facb[st][gf];
+              if(side) bk_quad(b,v3(bx,y0,z),v3(ax,y0,z),v3(ax,y1,z),v3(bx,y1,z),0,0,len,1,c,c,c,c); else bk_quad(b,v3(ax,y0,z),v3(bx,y0,z),v3(bx,y1,z),v3(ax,y1,z),0,0,len,1,c,c,c,c); } } }
+        for(int side=0;side<2;side++){ int nx=side?e+1:tx-1; int px=side?e+1:tx; for(int ty2=ty;ty2<=ty;ty2++){ if(tile_building(nx,ty2)&&building_h(nx,ty2)>=H-0.1f) continue; float x=px*TS; float len=TS/4.8f; float sh=side?0.5f:0.95f; uint32_t c=shc((const uint8_t[]){255,255,255},sh,tr,tg,tb);
+            for(int f=0;f<floors;f++){ float y0=f*fh,y1=(f+1)*fh; Bk*b=&facb[st][f==0];
+              if(side) bk_quad(b,v3(x,y0,z0),v3(x,y0,z1),v3(x,y1,z1),v3(x,y1,z0),0,0,len,1,c,c,c,c); else bk_quad(b,v3(x,y0,z1),v3(x,y0,z0),v3(x,y1,z0),v3(x,y1,z1),0,0,len,1,c,c,c,c); } } }
+        /* ground beneath building (so no gaps) */
+        tx=e+1; continue; }
+      /* ground run */
+      int g=MAP_GROUND(tx,ty); int cl=gclass(g); float gy=tile_gy(tx,ty); int e=tx;
+      while(e+1<=cx+R&&e+1<MAP_W&&MAP_HT(e+1,ty)==0&&gclass(MAP_GROUND(e+1,ty))==cl&&tile_gy(e+1,ty)==gy&&visible((e+1.5f)*TS,wz,eye,fwd))e++;
+      float x0=tx*TS,x1=(e+1)*TS,z0=ty*TS,z1=(ty+1)*TS; float rep=cl==3?0.25f:0.5f; float uo=cl==3?tm*0.03f:0;
+      uint32_t c=gcol; if(cl==2||cl==7){ int hsh=hash2(tx,ty)%24; int r=255-hsh,gg=255-hsh/2; c=C3(r*tr,gg*tg,255*tb);} 
+      bk_quad(&gb[cl],v3(x0,gy,z1),v3(x1,gy,z1),v3(x1,gy,z0),v3(x0,gy,z0),tx*rep+uo,ty*rep,(e+1)*rep+uo,(ty+1)*rep,c,c,c,c);
+      /* curbs & banks: neighbours lower */
+      for(int k=tx;k<=e;k++){ float ax=k*TS,bx=(k+1)*TS;
+        float ny=tile_gy(k,ty-1); if(gy-ny>0.01f){ uint32_t cc=cl==3?gcol:C3(215*tr,213*tg,208*tb); bk_quad(&curb,v3(ax,ny,z0),v3(bx,ny,z0),v3(bx,gy,z0),v3(ax,gy,z0),0,0,1,1,cc,cc,cc,cc); }
+        ny=tile_gy(k,ty+1); if(gy-ny>0.01f&&MAP_HT(k,ty+1)==0){ uint32_t cc=C3(190*tr,188*tg,184*tb); bk_quad(&curb,v3(bx,ny,z1),v3(ax,ny,z1),v3(ax,gy,z1),v3(bx,gy,z1),0,0,1,1,cc,cc,cc,cc); } }
+      float nw=tile_gy(tx-1,ty); if(gy-nw>0.01f){ uint32_t cc=C3(200*tr,198*tg,194*tb); bk_quad(&curb,v3(x0,nw,z1),v3(x0,nw,z0),v3(x0,gy,z0),v3(x0,gy,z1),0,0,1,1,cc,cc,cc,cc); }
+      float ne=tile_gy(e+1,ty); if(gy-ne>0.01f){ uint32_t cc=C3(180*tr,178*tg,174*tb); bk_quad(&curb,v3(x1,ne,z0),v3(x1,ne,z1),v3(x1,gy,z1),v3(x1,gy,z0),0,0,1,1,cc,cc,cc,cc); }
+      /* markings */
+      for(int k=tx;k<=e;k++){ if(cl!=0) break; float ax=k*TS,bx=(k+1)*TS; int mk=midmark[ty][k]; uint32_t y=RGBA(238,196,40,255),w=RGBA(232,230,222,255); float yy=0.025f;
+        if((mk&1)&&((ty%2)==0)){ float cx2=ax+TS*0.5f-((mk&4)?TS*0.5f:0); bk_quad(&decal_y,v3(cx2-0.07f,yy,z1),v3(cx2+0.07f,yy,z1),v3(cx2+0.07f,yy,z0),v3(cx2-0.07f,yy,z0),0,0,1,1,y,y,y,y); }
+        if((mk&2)&&((k%2)==0)){ float cz2=z0+TS*0.5f-((mk&8)?TS*0.5f:0); bk_quad(&decal_y,v3(ax,yy,cz2+0.07f),v3(bx,yy,cz2+0.07f),v3(bx,yy,cz2-0.07f),v3(ax,yy,cz2-0.07f),0,0,1,1,y,y,y,y); }
+        int gg=MAP_GROUND(k,ty); if(gg==T_XWALK_H||gg==T_XWALK_V){ for(int s=0;s<3;s++){ if(gg==T_XWALK_H){ float zz=z0+TS*(0.17f+0.33f*s); bk_quad(&decal_w,v3(ax,yy,zz+0.35f),v3(bx,yy,zz+0.35f),v3(bx,yy,zz-0.35f),v3(ax,yy,zz-0.35f),0,0,1,1,w,w,w,w);} else { float xx=ax+TS*(0.17f+0.33f*s); bk_quad(&decal_w,v3(xx-0.35f,yy,z1),v3(xx+0.35f,yy,z1),v3(xx+0.35f,yy,z0),v3(xx-0.35f,yy,z0),0,0,1,1,w,w,w,w);} } } }
+      if(cl==5){ for(int k=tx;k<=e;k++){ float ax=k*TS; uint32_t t=C3(110*tr,80*tg,60*tb); bk_quad(&decal_y,v3(ax+0.1f,0.03f,z1),v3(ax+0.5f,0.03f,z1),v3(ax+0.5f,0.03f,z0),v3(ax+0.1f,0.03f,z0),0,0,1,1,t,t,t,t); uint32_t r=C3(150*tr,150*tg,156*tb); bk_quad(&rail_b,v3(ax,0.08f,z0+0.7f),v3(ax+TS,0.08f,z0+0.7f),v3(ax+TS,0.08f,z0+0.8f),v3(ax,0.08f,z0+0.8f),0,0,1,1,r,r,r,r); bk_quad(&rail_b,v3(ax,0.08f,z0+1.6f),v3(ax+TS,0.08f,z0+1.6f),v3(ax+TS,0.08f,z0+1.7f),v3(ax,0.08f,z0+1.7f),0,0,1,1,r,r,r,r); } }
+      tx=e+1; } }
+  /* flush */
+  gfx_blend(0);
+  for(int i=0;i<8;i++) if(gb[i].n){ gfx_tex(tex_ground[i]); gfx_tris(gb[i].v,gb[i].n); }
+  gfx_tex(tex_curb); gfx_tris(curb.v,curb.n);
+  gfx_tex(-1); gfx_tris(decal_y.v,decal_y.n); gfx_tris(decal_w.v,decal_w.n); gfx_tris(rail_b.v,rail_b.n);
+  gfx_tex(tex_roof); gfx_tris(roofb.v,roofb.n);
+  for(int s=0;s<18;s++)for(int g=0;g<2;g++) if(facb[s][g].n){ gfx_tex(tex_fac[s][night][g]); gfx_tris(facb[s][g].v,facb[s][g].n); }
+}
+/* ---- 2D helpers ---- */
+void draw_rect(float x,float y,float w,float h,uint32_t c){ Vtx v[6]={{0,0,c,x,y,0},{0,0,c,x+w,y,0},{0,0,c,x+w,y+h,0},{0,0,c,x,y,0},{0,0,c,x+w,y+h,0},{0,0,c,x,y+h,0}}; gfx_tex(-1); gfx_tris(v,6); }
+int text_w(const char*s,int sc){ return (int)strlen(s)*7*sc; }
+void draw_text(int x,int y,const char*s,uint32_t col,int sc){ int n=0; for(const char*p=s;*p;p++) n++; if(!n) return; Vtx*v=gfx_alloc(n*6); int k=0; float cx=x;
+  for(const char*p=s;*p;p++){ int c=*p; if(c<32||c>126)c=63; c-=32; float u0=(c%16)*8/128.f,v0=(c/16)*12/128.f,u1=u0+8/128.f,v1=v0+12/128.f; float x0=cx,x1=cx+8*sc,y0=y,y1=y+12*sc;
+    v[k++]=(Vtx){u0,v0,col,x0,y0,0};v[k++]=(Vtx){u1,v0,col,x1,y0,0};v[k++]=(Vtx){u1,v1,col,x1,y1,0};v[k++]=(Vtx){u0,v0,col,x0,y0,0};v[k++]=(Vtx){u1,v1,col,x1,y1,0};v[k++]=(Vtx){u0,v1,col,x0,y1,0}; cx+=7*sc; }
+  gfx_blend(1); gfx_tex(tex_font); gfx_tris(v,k); gfx_blend(0); }
+void draw_poly_fan(float cx,float cy,float r,int n,uint32_t col,float a0,float a1){ Vtx*v=gfx_alloc(n*3); int k=0; for(int i=0;i<n;i++){ float t0=a0+(a1-a0)*i/n,t1=a0+(a1-a0)*(i+1)/n; v[k++]=(Vtx){0,0,col,cx,cy,0}; v[k++]=(Vtx){0,0,col,cx+cosf(t0)*r,cy+sinf(t0)*r,0}; v[k++]=(Vtx){0,0,col,cx+cosf(t1)*r,cy+sinf(t1)*r,0}; } gfx_tex(-1); gfx_tris(v,k); }
+void draw_blob_shadow(V3 p,float r,float a){ Vtx*v=gfx_alloc(6); uint32_t c=RGBA(0,0,0,(int)(a*255)); float y=p.y+0.03f; v[0]=(Vtx){0,0,c,p.x-r,y,p.z-r};v[1]=(Vtx){1,0,c,p.x+r,y,p.z-r};v[2]=(Vtx){1,1,c,p.x+r,y,p.z+r};v[3]=v[0];v[4]=v[2];v[5]=(Vtx){0,1,c,p.x-r,y,p.z+r}; gfx_blend(1); gfx_tex(tex_shadow); gfx_tris(v,6); gfx_blend(0); }
