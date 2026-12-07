@@ -85,7 +85,23 @@ static float dem_sample(float x,float z){
   float b=terrain_elev_dm[iz1][ix]*(1-fx)+terrain_elev_dm[iz1][ix1]*fx;
   return (a*(1-fz)+b*fz)*0.1f;
 }
-float ground_y(float x,float z){ int tx=(int)floorf(x/TS),ty=(int)floorf(z/TS); float g=tile_gy(tx,ty); if(g<0)g=0; return g+dem_sample(x,z); }
+/* Interpolate the base surface between tile centres.  The old per-tile
+ * height step made sidewalks, plazas and water edges look like stacked
+ * blocks.  Sampling this continuous field also keeps feet, tyres and props
+ * on the same smoothed surface as the rendered ground mesh. */
+static float smooth_tile_base(float x,float z){
+  float gx=x/TS-0.5f, gz=z/TS-0.5f;
+  int ix=(int)floorf(gx), iz=(int)floorf(gz);
+  float fx=gx-ix, fz=gz-iz;
+  int x0=ix, x1=ix+1, z0=iz, z1=iz+1;
+  if(x0<0)x0=0; if(x1<0)x1=0; if(x0>=MAP_W)x0=MAP_W-1; if(x1>=MAP_W)x1=MAP_W-1;
+  if(z0<0)z0=0; if(z1<0)z1=0; if(z0>=MAP_H)z0=MAP_H-1; if(z1>=MAP_H)z1=MAP_H-1;
+  float a=tile_gy(x0,z0)*(1-fx)+tile_gy(x1,z0)*fx;
+  float b=tile_gy(x0,z1)*(1-fx)+tile_gy(x1,z1)*fx;
+  float h=a*(1-fz)+b*fz;
+  return h<0.0f?0.0f:h;
+}
+float ground_y(float x,float z){ return smooth_tile_base(x,z)+dem_sample(x,z); }
 /* ---- sky / lighting ---- */
 static uint32_t lerpc(uint32_t a,uint32_t b,float t){ int r=(a&255)+(((int)(b&255)-(int)(a&255))*t),g=((a>>8)&255)+((((int)(b>>8)&255)-(int)((a>>8)&255))*t),bb=((a>>16)&255)+((((int)(b>>16)&255)-(int)((a>>16)&255))*t); return RGBA(r,g,bb,255); }
 void sky_color(uint32_t*top,uint32_t*hor){ float d=daylight; uint32_t nt=RGBA(10,12,36,255),nh=RGBA(40,34,70,255),dt=RGBA(70,120,200,255),dh=RGBA(210,190,170,255),st=RGBA(60,40,120,255),sh=RGBA(255,150,100,255);
@@ -143,10 +159,10 @@ void world_draw(V3 eye,V3 fwd,float tm){
         /* ground beneath building (so no gaps) */
         tx=e+1; continue; }
       /* ground run */
-      int g=MAP_GROUND(tx,ty); int cl=gclass(g); float gy=tile_gy(tx,ty); int e=tx;
+      int g=MAP_GROUND(tx,ty); int cl=gclass(g); float gy=smooth_tile_base((tx+0.5f)*TS,(ty+0.5f)*TS); int e=tx;
       float x0=tx*TS,x1=(tx+1)*TS,z0=ty*TS,z1=(ty+1)*TS; float rep=cl==3?0.25f:0.5f; float uo=cl==3?tm*0.03f:0;
       uint32_t c=gcol; if(cl==2||cl==7){ int hsh=hash2(tx,ty)%24; int r=255-hsh,gg=255-hsh/2; c=C3(r*tr,gg*tg,255*tb);}
-      float y00=gy+dem_sample(x0,z0), y10=gy+dem_sample(x1,z0), y11=gy+dem_sample(x1,z1), y01=gy+dem_sample(x0,z1);
+      float y00=ground_y(x0,z0), y10=ground_y(x1,z0), y11=ground_y(x1,z1), y01=ground_y(x0,z1);
       bk_quad(&gb[cl],v3(x0,y01,z1),v3(x1,y11,z1),v3(x1,y10,z0),v3(x0,y00,z0),tx*rep+uo,ty*rep,(tx+1)*rep+uo,(ty+1)*rep,c,c,c,c);
       /* curbs & banks: neighbours lower */
       for(int k=tx;k<=e;k++){ float ax=k*TS,bx=(k+1)*TS;
