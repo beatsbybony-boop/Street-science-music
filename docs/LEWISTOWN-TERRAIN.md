@@ -12,7 +12,7 @@ Install Python 3, then:
 
 ```sh
 python -m pip install requests rasterio numpy
-python tools/fetch_lewistown_dem.py
+python tools/fetch_lewistown_dem.py --center-lat VERIFIED_LAT --center-lon VERIFIED_LON --georef-verified
 ```
 
 The script queries the official TNM Access API, downloads the intersecting DEM
@@ -34,9 +34,10 @@ or its archived inputs before baking and enabling a real DEM.
 
 ## Alignment requirement
 
-The default center (40.5990 N, 77.5710 W) is an initial downtown-Lewistown
-estimate, not yet proven to be the exact center of the existing OSM-derived
-512 x 512 map. Before enabling terrain in gameplay, compare the map generator's
+The old default center (40.5990 N, 77.5710 W) was only an initial estimate and has
+been removed. The downloader now requires explicit centre coordinates and a
+--georef-verified acknowledgement. See docs/LEWISTOWN-GEOREFERENCE-AUDIT.md for the
+repository-history findings and the outstanding alignment requirements. Before enabling terrain in gameplay, compare the map generator's
 original geographic bounds and origin with these settings. Do not ship a DEM
 that is shifted relative to roads/buildings.
 
@@ -50,10 +51,11 @@ checked-in grid is still deliberately flat (all zeroes), so no real USGS
 elevation is visible in the game yet.
 
 The remaining blocker is georeferencing: the original OSM map's geographic
-bounding box and pixel/tile transform are absent from the checked-in source.
-Do not run the DEM bake using the provisional center as if it were verified.
-Recover the original generator or its source inputs first, then compare known
-Lewistown landmarks and road alignments before enabling the generated grid.
+bounding box and pixel/tile transform are absent from the checked-in source and
+visible PSP branches. The explicit CLI acknowledgement is a safety interlock, not
+proof of alignment. Recover the original generator or source inputs first, then
+compare multiple known Lewistown landmarks and road alignments before enabling the
+generated grid. See docs/LEWISTOWN-GEOREFERENCE-AUDIT.md.
 
 ## Source and attribution
 
