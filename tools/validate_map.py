@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the checked-in 512x512 map and its vehicle road graph.
-
-Run from the repository root: python3 tools/validate_map.py
-This is a structural data check, not a substitute for driving the game in PPSSPP.
-"""
+"""Validate the checked-in 512x512 map and its vehicle road graph."""
 from collections import deque
 from pathlib import Path
 import re
@@ -15,7 +11,7 @@ SOURCE = (ROOT / "src/map_data.c").read_text(encoding="utf-8")
 
 
 def macro(name):
-    match = re.search(r"^#define\\s+" + re.escape(name) + r"\\s+(\\d+)\\s*$", HEADER, re.M)
+    match = re.search(r"^#define\s+" + re.escape(name) + r"\s+(\d+)\s*$", HEADER, re.M)
     if not match:
         raise AssertionError(f"missing map header constant {name}")
     return int(match.group(1))
@@ -23,7 +19,7 @@ def macro(name):
 
 def initializer(name):
     match = re.search(
-        r"\\b" + re.escape(name) + r"\\s*=\\s*\\{(.*?)\\n\\};",
+        r"\b" + re.escape(name) + r"\s*=\s*\{(.*?)\n\};",
         SOURCE,
         re.S,
     )
@@ -33,15 +29,13 @@ def initializer(name):
 
 
 def integer_rows(name):
-    body = initializer(name)
-    rows = re.findall(r"\\{([^{}]*)\\}", body)
-    return [[int(value) for value in re.findall(r"-?\\d+", row)] for row in rows]
+    rows = re.findall(r"\{([^{}]*)\}", initializer(name))
+    return [[int(value) for value in re.findall(r"-?\d+", row)] for row in rows]
 
 
 def token_rows(name):
-    body = initializer(name)
-    rows = re.findall(r"\\{([^{}]*)\\}", body)
-    return [re.findall(r"\\bT_[A-Z0-9_]+\\b", row) for row in rows]
+    rows = re.findall(r"\{([^{}]*)\}", initializer(name))
+    return [re.findall(r"\bT_[A-Z0-9_]+\b", row) for row in rows]
 
 
 def main():
@@ -95,14 +89,11 @@ def main():
             if target not in visited:
                 visited.add(target)
                 queue.append(target)
-    assert len(visited) == nodes, (
-        f"road graph is disconnected: reached {len(visited)} of {nodes} nodes"
-    )
+    assert len(visited) == nodes, f"road graph is disconnected: reached {len(visited)} of {nodes} nodes"
 
     degrees = [len(row) for row in adjacency]
-    directed_links = sum(degrees)
     print(f"Map dimensions: {width} x {height} ({width * height:,} tiles)")
-    print(f"Road graph: {nodes} nodes, {directed_links // 2} reciprocal edges")
+    print(f"Road graph: {nodes} nodes, {len(reciprocal_edges) // 2} reciprocal edges")
     print(f"Connectivity: all {nodes} nodes in one component")
     print(f"Road alignment: all {nodes} nodes fall on road-class map tiles")
     print(f"Node degree range: {min(degrees)}-{max(degrees)}")
