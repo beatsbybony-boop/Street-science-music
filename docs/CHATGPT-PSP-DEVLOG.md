@@ -166,3 +166,12 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - This is a texture-only pass in the existing 64x64 facade atlas; no additional polygons, texture slots, UV changes, or draw calls.
 - Reference direction: Lewistown's documented downtown commercial district is predominantly two-to-four-storey masonry, with the storefronts historically the most altered part of the street facade. Current local examples include the restored Fosnot-Wilson storefront at 13 East Market Street and the 1929 Art Deco Montgomery Ward building at Monument Square.
 - Code commit and PSP/host validation: pending.
+
+
+## Upper-storey window variation pass (2026-12-07)
+
+- Replaced the identical two-window upper-floor pattern with three restrained style families: narrower/taller sash windows, broader openings, and the existing middle proportion.
+- Added style-dependent transom or lower-sash divisions, adjusted lintel/sill positions to match each opening, and small keystone caps on selected older masonry facades.
+- All changes are baked into the existing 64x64 facade textures; no new geometry, texture slots, UV changes, or draw calls.
+- This is a general architectural variation pass, not a claim that any one facade reproduces a named Lewistown building. Specific landmark storefronts still need verified footprints and reference photography.
+- Code commit: 9ae84e5150b540d51e9642592ae57018c86e753c. PSP and host-render validation pending.
