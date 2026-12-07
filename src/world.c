@@ -67,9 +67,9 @@ static void facade_post(uint32_t*p,int style,int night,int gf,int house){
   for(int y=0;y<64;y++)for(int x=0;x<64;x++){ uint32_t c=p[y*64+x]; int r=c&255,g=(c>>8)&255,b=(c>>16)&255; float bl=sinf(x*0.31f+style)*sinf(y*0.27f+gf)*7.0f; float streak=((x*37+style*11)%64<5)?(y<40?-10.0f:0):0; float edge=(y>52?-(y-52)*1.4f:0); float d=bl+streak+edge; p[y*64+x]=RGBA(clampi(r+(int)d),clampi(g+(int)d),clampi(b+(int)d),255); }
   if(gf&&!house){ /* painted band at the base (like VCS storefronts) + signboard */
     const uint8_t*w=wallcol[style]; for(int y=50;y<64;y++)for(int x=0;x<64;x++){ int d=(int)(rnd()%7)-3; p[y*64+x]=PX(clampi(w[0]*45/100+d+30),clampi(w[1]*35/100+d),clampi(w[2]*35/100+d)); }
-    uint8_t bc[3]={(uint8_t)(200+style*7%55),(uint8_t)(170+style*13%80),(uint8_t)(40+style*23%60)}; if(style%3==0){bc[0]=210;bc[1]=40;bc[2]=40;} 
+    static const uint8_t signcol[6][3]={{42,76,61},{48,64,91},{112,45,48},{56,56,54},{202,185,145},{126,83,47}}; const uint8_t *bc=signcol[style%6]; 
     for(int y=2;y<14;y++)for(int x=2;x<62;x++) p[y*64+x]=PX(bc[0],bc[1],bc[2]); for(int x=2;x<62;x++){ p[2*64+x]=PX(30,20,20); p[13*64+x]=PX(30,20,20);} 
-    const char*nm=shopnames[(style*5+gf+night*0)%12]; int len=(int)strlen(nm); int x0=32-len*7/2; uint32_t tc=(bc[0]>180&&bc[1]<90)?PX(255,236,120):PX(150,20,20);
+    const char*nm=shopnames[(style*5+gf+night*0)%12]; int len=(int)strlen(nm); int x0=32-len*7/2; uint32_t tc=(style%6==4)?PX(48,42,35):PX(244,232,204);
     for(int k=0;k<len;k++){ int c=nm[k]-32; for(int yy=0;yy<12;yy++)for(int xx=0;xx<8;xx++){ if(font_px[c*96+yy*8+xx]){ int px=x0+k*7+xx,py=1+yy; if(px>=3&&px<61&&py>2&&py<13) p[py*64+px]=tc; } } } }
   if(!gf){ for(int k=0;k<2;k++) if(rnd()%100<30){ int x0=k?40:12; for(int y=52;y<58;y++)for(int x=x0;x<x0+12;x++) p[y*64+x]=PX(150,154,160); } }
 }
@@ -350,6 +350,23 @@ void world_draw(V3 eye,V3 fwd,float tm){
                   bk_quad(&roofb,v3(xb,ay,z),v3(xa,ay,z),v3(xa,ay,oz),v3(xb,ay,oz),0,0,1,1,ac,ac,ac,ac);
                   bk_quad(&roofb,v3(xb,ay,oz),v3(xa,ay,oz),v3(xa,ay-0.10f,oz),v3(xb,ay-0.10f,oz),0,0,1,1,ac,ac,ac,ac);
                 }
+              }
+            }
+            /* Lewistown's older commercial blocks use pronounced masonry
+             * cornices and stepped metal/terra-cotta trim. Add a restrained
+             * projecting two-course cornice to taller exposed street fronts. */
+            if(floors>=2 && (st%4!=2)){
+              float cy=H-0.18f, dep=0.16f, oz=side?(z+dep):(z-dep);
+              uint32_t corn=shc((const uint8_t[]){196,177,145},0.92f,tr,tg,tb);
+              uint32_t shade=shc(wallcol[st],0.58f,tr,tg,tb);
+              if(side){
+                bk_quad(&roofb,v3(ax,cy,oz),v3(bx,cy,oz),v3(bx,cy-0.14f,oz),v3(ax,cy-0.14f,oz),0,0,1,1,corn,corn,corn,corn);
+                bk_quad(&roofb,v3(ax,cy, z),v3(bx,cy,z),v3(bx,cy,oz),v3(ax,cy,oz),0,0,1,1,corn,corn,corn,corn);
+                bk_quad(&roofb,v3(ax,cy-0.14f,oz),v3(bx,cy-0.14f,oz),v3(bx,cy-0.22f,oz),v3(ax,cy-0.22f,oz),0,0,1,1,shade,shade,shade,shade);
+              }else{
+                bk_quad(&roofb,v3(bx,cy,oz),v3(ax,cy,oz),v3(ax,cy-0.14f,oz),v3(bx,cy-0.14f,oz),0,0,1,1,corn,corn,corn,corn);
+                bk_quad(&roofb,v3(bx,cy,z),v3(ax,cy,z),v3(ax,cy,oz),v3(bx,cy,oz),0,0,1,1,corn,corn,corn,corn);
+                bk_quad(&roofb,v3(bx,cy-0.14f,oz),v3(ax,cy-0.14f,oz),v3(ax,cy-0.22f,oz),v3(bx,cy-0.22f,oz),0,0,1,1,shade,shade,shade,shade);
               }
             }
           } }
