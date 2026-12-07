@@ -215,3 +215,11 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - Applies consistently to both visible wall orientations, reducing the repeated-clone appearance where adjacent buildings share a facade style.
 - Uses existing vertex tinting and facade batches; no new textures, polygons, UV changes, or draw calls.
 - Code commit: 3bc54598343303a704a84b3a7a4dce4508caec31. Build validation pending.
+
+
+## Facade tone consistency and build verification (2026-12-07)
+
+- Extended the per-building material-tone multiplier to the east/west wall faces as well as the north/south facade runs. Previously, only two wall orientations received the variation, leaving side walls noticeably more uniform.
+- The tint remains deterministic per map location and uses existing vertex colors; no additional textures, geometry, or draw calls.
+- Code commit: `db1206691287df73011e87396559a4240aec04e9`.
+- The preceding code commit `3bc54598343303a704a84b3a7a4dce4508caec31` passed both automated checks: host-render smoke run `47910296929` and PSP EBOOT build run `47910296767`. The documentation-only commit `b9522d584f34a20f198588c475691c31c814660b` also passed the PSP build run `47910307751`. The latest east/west tint correction is queued for its own validation.
