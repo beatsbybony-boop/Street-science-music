@@ -1,0 +1,36 @@
+# ChatGPT PSP Development Track
+
+This branch is a parallel development track based on `psp-port`. It must not overwrite Claude's work or change the `psp-port`, `psp-dist`, or PS1 `play-build` branches.
+
+## Baseline inspected (2026-12-07)
+
+- Base branch: `psp-port`, commit `7da6b65011d0e17cceb3deea5cc64b5aceada558`.
+- The project is a native C / PSPSDK PSP application using the PSP GU renderer at 480x272.
+- The source includes a separate host renderer, PSP entry point, world/map renderer, procedural facade and ground textures, low-poly vehicle meshes, humanoid meshes, traffic and pedestrian simulation, player movement, car entry/exit, police heat, and drug-trading systems.
+- The map data is generated into `src/map_data.c`; the PSP build uses `Makefile` and `psp-config`.
+- GitHub Actions run 47795035960 completed successfully on the base commit and published an `EBOOT.PBP` (1,068,522 bytes) to `psp-dist`.
+- This proves the current source compiles and packages as a PSP EBOOT in CI. It does not prove real-hardware performance, complete gameplay, or visual quality on a PSP.
+
+## Visual target
+
+Aim for an original, grounded mid-2000s PSP open-world look inspired by the technical presentation of GTA: Vice City Stories / Liberty City Stories, without copying their protected assets.
+
+- Textured low-poly 3D buildings with distinct storefronts, windows, doors, awnings, signs, rooflines, grime and material variation.
+- Recognizable, proportionate American cars with readable silhouettes, wheels, glass, lights and trim.
+- Human-scale NPCs with varied clothing and silhouettes; avoid blocky Roblox-like proportions.
+- Realistic small-town street dressing: curbs, asphalt wear, sidewalks, utility poles and wires, streetlights, signs, bins, hydrants, trees and distant Pennsylvania hills.
+- Warm but restrained early-2000s color grading, baked lighting, fog and practical PSP draw distances.
+- No top-down camera and no cartoon/plastic materials.
+
+## Development rules
+
+1. Keep this branch independent from Claude's active branch.
+2. Preserve the PS1 project and all original gameplay systems as reference.
+3. Make changes in small, reviewable commits.
+4. Build with the repository's PSP CI workflow after every meaningful code change.
+5. Treat CI success as compile/package evidence only; separately inspect PPSSPP screenshots and, when possible, real PSP performance.
+6. Never claim a feature is tested unless the test evidence is recorded.
+
+## Next milestone
+
+Establish a repeatable visual test scene in the existing real Lewistown map: one complete street block, one player character, several parked and moving cars, a small pedestrian group, and a consistent third-person camera. Use this scene to measure visual quality, triangle count, texture memory, frame rate, and draw distance before scaling changes across the map.
