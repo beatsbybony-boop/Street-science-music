@@ -218,7 +218,7 @@ static void road_patch(Bk *b,float x0,float x1,float z0,float z1,
       RoadPt a=in[k], q=in[(k+1)&3]; int ai=a.cov>=0.25f, qi=q.cov>=0.25f;
       if(ai&&qi) out[n++]=q;
       else if(ai&&!qi) out[n++]=road_lerp(a,q,(0.25f-a.cov)/(q.cov-a.cov));
-      else if(!ai&&qi){ out[n++]=road_lerp(a,q,(0.5f-a.cov)/(q.cov-a.cov)); out[n++]=q; }
+      else if(!ai&&qi){ out[n++]=road_lerp(a,q,(0.25f-a.cov)/(q.cov-a.cov)); out[n++]=q; }
     }
     if(n<3) continue;
     for(int k=1;k<n-1;k++){
