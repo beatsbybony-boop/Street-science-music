@@ -124,6 +124,18 @@ static void bk_quad(Bk*b,V3 a,V3 bb,V3 c,V3 d,float u0,float v0,float u1,float v
 /* Paint the sidewalk wedge outside a rounded road corner.  The asphalt
  * tile remains continuous underneath; this overlay turns the map's square
  * raster corners into a small, multi-segment curb return. */
+static uint32_t road_edge_tint(int tx,int ty,int corner,uint32_t road,uint32_t shoulder){
+  int ax=tx, bx=tx+1, ay=ty, by=ty+1;
+  if(corner==0){ax=tx-1;bx=tx;ay=ty-1;by=ty;}
+  else if(corner==1){ax=tx;bx=tx+1;ay=ty-1;by=ty;}
+  else if(corner==2){ax=tx;bx=tx+1;ay=ty;by=ty+1;}
+  else {ax=tx-1;bx=tx;ay=ty;by=ty+1;}
+  int count=tile_road(ax,ay)+tile_road(bx,ay)+tile_road(ax,by)+tile_road(bx,by);
+  float t=count*0.25f;
+  int rr=(road&255),rg=(road>>8)&255,rb=(road>>16)&255;
+  int sr=(shoulder&255),sg=(shoulder>>8)&255,sb=(shoulder>>16)&255;
+  return RGBA((int)(sr+(rr-sr)*t),(int)(sg+(rg-sg)*t),(int)(sb+(rb-sb)*t),255);
+}
 static void road_corner_wedge(Bk*b,float x,float z,int sx,int sz,float a0,float a1,uint32_t col){
   const float r=0.72f, step=(a1-a0)/6.0f;
   float cx=x+sx*r, cz=z+sz*r;
@@ -189,7 +201,12 @@ void world_draw(V3 eye,V3 fwd,float tm){
       float x0=tx*TS,x1=(tx+1)*TS,z0=ty*TS,z1=(ty+1)*TS; float rep=cl==3?0.25f:0.5f; float uo=cl==3?tm*0.03f:0;
       uint32_t c=gcol; if(cl==2||cl==7){ int hsh=hash2(tx,ty)%24; int r=255-hsh,gg=255-hsh/2; c=C3(r*tr,gg*tg,255*tb);}
       float y00=ground_y(x0,z0), y10=ground_y(x1,z0), y11=ground_y(x1,z1), y01=ground_y(x0,z1);
-      bk_quad(&gb[cl],v3(x0,y01,z1),v3(x1,y11,z1),v3(x1,y10,z0),v3(x0,y00,z0),tx*rep+uo,ty*rep,(tx+1)*rep+uo,(ty+1)*rep,c,c,c,c);
+      if(cl==0){
+        uint32_t shoulder=C3(154*tr,153*tg,151*tb);
+        uint32_t c0=road_edge_tint(tx,ty,0,c,shoulder),c1=road_edge_tint(tx,ty,1,c,shoulder);
+        uint32_t c2=road_edge_tint(tx,ty,2,c,shoulder),c3=road_edge_tint(tx,ty,3,c,shoulder);
+        bk_quad(&gb[cl],v3(x0,y01,z1),v3(x1,y11,z1),v3(x1,y10,z0),v3(x0,y00,z0),tx*rep+uo,ty*rep,(tx+1)*rep+uo,(ty+1)*rep,c3,c2,c1,c0);
+      } else bk_quad(&gb[cl],v3(x0,y01,z1),v3(x1,y11,z1),v3(x1,y10,z0),v3(x0,y00,z0),tx*rep+uo,ty*rep,(tx+1)*rep+uo,(ty+1)*rep,c,c,c,c);
       /* Round exposed outside corners of asphalt runs.  A six-segment
        * concrete return is cheap on PSP and removes the square pixel-step
        * silhouette where a street turns into a sidewalk or plaza. */
