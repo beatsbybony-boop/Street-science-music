@@ -94,9 +94,10 @@ static void facade_post(uint32_t*p,int style,int night,int gf,int house){
      * enough to avoid clipping ascenders and descenders at PSP resolution. */
     const char*nm=shopnames[(style*5+gf+night*0)%12]; int len=(int)strlen(nm); int x0=32-len*4; uint32_t tc=(style%6==4)?PX(48,42,35):PX(244,232,204);
     /* Fine inset keyline gives the painted board a readable sign frame. */
-    for(int x=4;x<60;x++){ p[2*64+x]=PX(112,104,91); p[13*64+x]=PX(112,104,91); }
-    for(int y=2;y<=13;y++){ p[y*64+4]=PX(112,104,91); p[y*64+59]=PX(112,104,91); }
-    for(int k=0;k<len;k++){ int c=nm[k]-32; for(int yy=0;yy<12;yy++)for(int xx=0;xx<8;xx++){ if(font_px[c*96+yy*8+xx]){ int px=x0+k*8+xx,py=2+yy; if(px>=5&&px<59&&py>2&&py<14) p[py*64+px]=tc; } } } }
+    for(int x=2;x<62;x++){ p[1*64+x]=PX(30,20,20); p[14*64+x]=PX(30,20,20); }
+    for(int y=1;y<=14;y++){ p[y*64+4]=PX(112,104,91); p[y*64+59]=PX(112,104,91); }
+    /* Keep all twelve glyph rows clear of the sign's border. */
+    for(int k=0;k<len;k++){ int c=nm[k]-32; for(int yy=0;yy<12;yy++)for(int xx=0;xx<8;xx++){ if(font_px[c*96+yy*8+xx]){ int px=x0+k*8+xx,py=2+yy; if(px>=5&&px<59&&py>=2&&py<=13) p[py*64+px]=tc; } } } }
   if(!gf){ for(int k=0;k<2;k++) if(rnd()%100<30){ int x0=k?40:12; for(int y=52;y<58;y++)for(int x=x0;x<x0+12;x++) p[y*64+x]=PX(150,154,160); } }
 }
 void world_init(void){
