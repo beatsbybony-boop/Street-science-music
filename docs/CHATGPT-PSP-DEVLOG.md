@@ -34,3 +34,13 @@ Aim for an original, grounded mid-2000s PSP open-world look inspired by the tech
 ## Next milestone
 
 Establish a repeatable visual test scene in the existing real Lewistown map: one complete street block, one player character, several parked and moving cars, a small pedestrian group, and a consistent third-person camera. Use this scene to measure visual quality, triangle count, texture memory, frame rate, and draw distance before scaling changes across the map.
+
+
+## Latest terrain and placement pass (2026-12-07)
+
+- Added bilinear sampling hooks for a compact 129 x 129 height grid and propagated sampled ground height into the ground mesh, building bases, road markings, railway details, trees, streetlights, pedestrian movement, and vehicle movement.
+- Fixed the visible vehicle meshes and their blob shadows to render at the sampled ground height rather than world y=0. Raised deal-location and home markers from a hard-coded y=0.1 to the sampled local ground height.
+- Fixed pedestrian map-boundary access and conformed road and rail details to terrain at their individual vertices.
+- Latest code commit: `bb157140290ba1d0b530613ca47594fbc8403d2f`.
+- CI run 47855954290 completed successfully; the PSP EBOOT artifact was uploaded (454,823 bytes). This is compile/package verification, not a PPSSPP or physical-PSP runtime test.
+- The checked-in terrain grid is still deliberately flat. The USGS DEM fetch script is present, but its provisional map center must not be used until the missing OSM map-generator bounds and tile transform are recovered. No real Lewistown elevation has yet been baked into the game.
