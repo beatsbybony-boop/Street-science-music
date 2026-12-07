@@ -63,3 +63,11 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - The host smoke test now renders a usable road-driving scene: the lowrider starts on the street and drives forward rather than immediately nosing into the nearby building.
 - Host preview run 47857271801 completed successfully and uploaded spawn/driving screenshots. PSP build run 47857271735 completed successfully for commit `310a7355a0c073a64f5443a61ef81ce579deb24e`.
 - The host-render image is only a software-renderer preview. The real PSP EBOOT still needs PPSSPP or hardware testing for camera feel, frame rate, and visual correctness.
+
+
+## Expanded gameplay smoke coverage (2026-12-07)
+
+- Extended the automated host script beyond the original spawn-and-drive checks.
+- The next host run now exercises starter-car driving, exiting the car, a short on-foot movement segment, opening the trading interface, and leaving the trade screen.
+- The workflow captures five separate screenshots so regressions in the third-person on-foot scene or trading HUD are visible in CI artifacts.
+- This is input-path/render smoke coverage only; it does not replace controller testing in PPSSPP or on a PSP.
