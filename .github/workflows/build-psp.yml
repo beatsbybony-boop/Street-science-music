@@ -2,6 +2,7 @@ name: build-psp
 on:
   push: { branches: [psp-port] }
   workflow_dispatch:
+permissions: { contents: write }
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -13,6 +14,13 @@ jobs:
           make -j2
           mkdir -p dist/PSP/GAME/StreetSciencePSP
           cp EBOOT.PBP dist/PSP/GAME/StreetSciencePSP/
-          ls -la dist/PSP/GAME/StreetSciencePSP
       - uses: actions/upload-artifact@v4
         with: { name: StreetSciencePSP, path: dist }
+      - name: Publish build to psp-dist branch
+        run: |
+          apt-get update -qq && apt-get install -y -qq zip git >/dev/null 2>&1 || true
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          cd dist && zip -qr ../StreetSciencePSP-build.zip PSP && cd ..
+          rm -rf /tmp/pub && mkdir /tmp/pub && cp StreetSciencePSP-build.zip /tmp/pub/ && cp EBOOT.PBP /tmp/pub/
+          cd /tmp/pub && git init -q -b psp-dist && git config user.email a@b.c && git config user.name ci && git add -A && git commit -qm "build $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" psp-dist
