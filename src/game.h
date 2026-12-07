@@ -8,6 +8,7 @@ void game_frame(const Pad*p, float dt);
 void game_debug_teleport(float tx,float ty,float yaw);
 void game_debug_get_position(float *x,float *z);
 void game_debug_enter_car(void);
+void game_debug_host_car_at(float tx,float ty,float yaw);
 void game_debug_set_time(float hour);
 void game_debug_open_trade(void);
 #endif
