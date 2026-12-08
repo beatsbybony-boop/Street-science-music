@@ -32,7 +32,7 @@ north-up or south-up.
 
 ## Why the current DEM centre is unsafe
 
-The previous DEM script defaulted to 40.5990 N, 77.5710 W. That was only an estimate.
+The previous DEM script defaulted to 40.5990 N, 77.5710 W. That was only an estimate. On 2026-12-08 the legacy centre-point downloader was disabled entirely: even requiring explicit coordinates and a user acknowledgement did not validate the map origin, rotation, axis direction or scale.
 The game map's Monument Square marker is around tile (216,128) / (218,127), while
 the map's courthouse anchor is around (184,114). These are useful internal landmarks,
 but their tile indices are not a documented geographic transform.
