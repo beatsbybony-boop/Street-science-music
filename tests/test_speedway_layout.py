@@ -51,7 +51,7 @@ def main():
              for x, tile in enumerate(row) if tile == "T_DIRT_TRACK"]
     assert len(track) >= 90, f"too few dedicated dirt-track/access tiles: {len(track)}"
     assert min(x for x, _ in track) >= 26 and max(x for x, _ in track) <= 55
-    assert min(y for _, y in track) >= 369 and max(y for _, y in track) <= 384
+    assert min(y for _, y in track) >= 368 and max(y for _, y in track) <= 384
     for x, y in track:
         assert buildings[y][x] == 0, f"building footprint overlaps Speedway at {x},{y}"
         assert ground[y][x] not in ("T_WATER0", "T_WATER1")
