@@ -53,7 +53,7 @@ def inspect_tile(tile, temp_root):
         rasters = [i for i in zf.infolist()
                    if PurePosixPath(i.filename).suffix.lower() in (".tif", ".tiff")]
         if not rasters:
-            raise ValueError(f"{tile}: archive contains no GeoTIFF")
+            raise ValueError(f"{tile}: archive contains no GeoTIFF; members={zf.namelist()[:40]}")
         if len(rasters) != 1:
             raise ValueError(f"{tile}: expected one GeoTIFF, found {len(rasters)}")
         info = rasters[0]
