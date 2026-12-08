@@ -35,7 +35,14 @@ def main():
     assert ranked[0]["top_score"] == 1.0
     assert ranked[0]["unique_strong_candidate"]
     assert ranked[0]["candidates"][0]["matched_name_count"] == 2
-    duplicated = module.rank_matches(\n        [{"node": 12, "degree": 4, "tile": [10, 20], "local_names": ["NORTH MAIN STREET", "MILL STREET"]},\n         {"node": 13, "degree": 3, "tile": [11, 20], "local_names": ["NORTH MAIN STREET", "MILL STREET"]}],\n        [{"x": 1.0, "y": 2.0, "road_names": ["N Main St", "Mill St"]}]\n    )\n    assert not duplicated[0]["unique_strong_candidate"]\n    assert not duplicated[1]["unique_strong_candidate"]\n    print(f"Named road intersection tests passed: {len(local)} local junctions extracted.")
+    duplicated = module.rank_matches(
+        [{"node": 12, "degree": 4, "tile": [10, 20], "local_names": ["NORTH MAIN STREET", "MILL STREET"]},
+         {"node": 13, "degree": 3, "tile": [11, 20], "local_names": ["NORTH MAIN STREET", "MILL STREET"]}],
+        [{"x": 1.0, "y": 2.0, "road_names": ["N Main St", "Mill St"]}]
+    )
+    assert not duplicated[0]["unique_strong_candidate"]
+    assert not duplicated[1]["unique_strong_candidate"]
+    print(f"Named road intersection tests passed: {len(local)} local junctions extracted.")
 
 
 if __name__ == "__main__":
