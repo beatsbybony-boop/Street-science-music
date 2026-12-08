@@ -15,7 +15,7 @@ def main():
     box = module.projected_search_bbox(points, 1500)
     assert len(box) == 4 and box[0] < box[2] and box[1] < box[3]
     tighter = module.projected_search_bbox(points, 500)
-    assert all(a < b for a, b in zip(tighter, box))
+    assert tighter[0] > box[0] and tighter[1] > box[1]\n    assert tighter[2] < box[2] and tighter[3] < box[3]
     try:
         module.projected_search_bbox(points, -1)
     except ValueError:
