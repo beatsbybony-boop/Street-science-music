@@ -110,5 +110,6 @@ jobs:
             build/lewistown_new_map_candidate.json
             build/pasda_lidar_tile_candidates.json
             build/pasda_selected_dem_audit.json
+            build/pasda_candidate_dem_coverage.json
             game_host
           if-no-files-found: error
