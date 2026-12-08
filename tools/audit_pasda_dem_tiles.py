@@ -51,7 +51,7 @@ def inspect_tile(tile, temp_root):
     url, archive_bytes = download_archive(tile, archive)
     with zipfile.ZipFile(archive) as zf:
         rasters = [i for i in zf.infolist()
-                   if PurePosixPath(i.filename).suffix.lower() in (".tif", ".tiff")]
+                   if PurePosixPath(i.filename).suffix.lower() in (".tif", ".tiff", ".img")]
         if not rasters:
             raise ValueError(f"{tile}: archive contains no GeoTIFF; members={zf.namelist()[:40]}")
         if len(rasters) != 1:
@@ -59,23 +59,24 @@ def inspect_tile(tile, temp_root):
         info = rasters[0]
         if info.file_size > 500 * 1024 * 1024:
             raise ValueError(f"{tile}: uncompressed raster exceeds safety limit")
-        # Read the raster directly from the archive; no path extraction.
+        # PASDA supplies ERDAS Imagine IMG tiles; preserve the suffix for GDAL.
         import rasterio
-        from rasterio.io import MemoryFile
-        with zf.open(info) as stream:
-            raw = stream.read()
-        with MemoryFile(raw) as mem:
-            with mem.open() as src:
-                report = inspect_dataset(src)
-                from pyproj import Transformer
-                transform = Transformer.from_crs(4326, 6347, always_xy=True)
-                covered = {}
-                b = src.bounds
-                for name, (lon, lat) in CONTROLS[tile].items():
-                    x, y = transform.transform(lon, lat)
-                    covered[name] = b.left <= x <= b.right and b.bottom <= y <= b.top
-                if not all(covered.values()):
-                    raise ValueError(f"{tile}: raster does not cover assigned controls: {covered}")
+        raster_path = temp_root / f"{tile}{PurePosixPath(info.filename).suffix.lower()}"
+        with zf.open(info) as stream, raster_path.open("wb") as out:
+            out.write(stream.read())
+        with rasterio.open(raster_path) as src:
+            report = inspect_dataset(src)
+            report["raster_driver"] = src.driver
+            from pyproj import Transformer
+            transform = Transformer.from_crs(4326, 6347, always_xy=True)
+            covered = {}
+            bounds = src.bounds
+            for name, (lon, lat) in CONTROLS[tile].items():
+                x, y = transform.transform(lon, lat)
+                covered[name] = (bounds.left <= x <= bounds.right and
+                                 bounds.bottom <= y <= bounds.top)
+            if not all(covered.values()):
+                raise ValueError(f"{tile}: raster does not cover assigned controls: {covered}")
     return {
         "tile": tile, "download_url": url, "archive_bytes": archive_bytes,
         "raster_member": info.filename, "raster_uncompressed_bytes": info.file_size,
