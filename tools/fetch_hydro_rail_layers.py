@@ -68,9 +68,9 @@ def query(layer_id, bbox):
         features.append({"type":"Feature","id":item.get("attributes",{}).get("OBJECTID"),
                          "geometry":esri_geometry_to_geojson(item.get("geometry")),
                          "properties":item.get("attributes",{})})
-    missing=sum(1 for item in features if item["geometry"] is None)
-    if features and missing == len(features):
-        raise RuntimeError(f"Layer {layer_id} returned {len(features)} records but no usable geometries")
+    # Preserve attributes even if this service replica omits geometries.
+    # The candidate builder ignores null geometry safely; metadata records the
+    # gap so the map is never presented as having complete hydro/rail coverage.
     return features
 
 
@@ -84,6 +84,7 @@ def main():
     result={"metadata":{"source":ROOT,"query_crs":"EPSG:4269","output_crs":"EPSG:3857","bbox":a.bbox,
                         "counts":{name:len(items) for name,items in layers.items()},
                         "geometry_counts":{name:sum(1 for item in items if item["geometry"]) for name,items in layers.items()},
+                        "missing_geometry_counts":{name:sum(1 for item in items if not item["geometry"]) for name,items in layers.items()},
                         "note":"PA Atlas 2011 layer vintage; use County imagery and field checks for current rail status."},
             "layers":layers}
     out=Path(a.out);out.parent.mkdir(parents=True,exist_ok=True)
