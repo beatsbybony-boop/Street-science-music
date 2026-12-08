@@ -11,11 +11,33 @@ def esri_geometry_to_geojson(geometry):
     """Convert ArcGIS REST geometry objects to GeoJSON geometry objects."""
     if not geometry:
         return None
-    if "paths" in geometry:
-        paths = geometry["paths"]
-        if len(paths) == 1:
-            return {"type": "LineString", "coordinates": paths[0]}
-        return {"type": "MultiLineString", "coordinates": paths}
+    if "paths" in geometry or "curvePaths" in geometry:
+        # ArcGIS may return true curves; request densified paths below and
+        # retain a defensive endpoint fallback for curvePaths responses.
+        paths = geometry.get("paths") or geometry.get("curvePaths") or []
+        linear_paths = []
+        for path in paths:
+            points = []
+            for segment in path:
+                if isinstance(segment, (list, tuple)) and len(segment) >= 2 and all(
+                    isinstance(value, (int, float)) for value in segment[:2]
+                ):
+                    points.append(segment)
+                elif isinstance(segment, dict):
+                    for key in ("c", "a", "b"):
+                        value = segment.get(key)
+                        if isinstance(value, list):
+                            candidates = value if value and isinstance(value[0], list) else [value]
+                            for candidate in candidates:
+                                if len(candidate) >= 2 and all(isinstance(v, (int, float)) for v in candidate[:2]):
+                                    points.append(candidate)
+            if len(points) >= 2:
+                linear_paths.append(points)
+        if not linear_paths:
+            return None
+        if len(linear_paths) == 1:
+            return {"type": "LineString", "coordinates": linear_paths[0]}
+        return {"type": "MultiLineString", "coordinates": linear_paths}
     if "rings" in geometry:
         rings = geometry["rings"]
         if not rings:
@@ -33,7 +55,7 @@ def query(layer_id, bbox):
     params={"where":"1=1",
             "geometry":json.dumps({"xmin":bbox[0],"ymin":bbox[1],"xmax":bbox[2],"ymax":bbox[3],"spatialReference":{"wkid":4269}}),
             "geometryType":"esriGeometryEnvelope","inSR":4269,"spatialRel":"esriSpatialRelIntersects",
-            "outFields":"*","returnGeometry":"true","outSR":3857,"f":"json"}
+            "outFields":"*","returnGeometry":"true","returnTrueCurves":"false","outSR":3857,"f":"json"}
     url=f"{ROOT}/{layer_id}/query?"+urllib.parse.urlencode(params)
     req=urllib.request.Request(url,headers={"User-Agent":"StreetSciencePSP-map-builder/1.0"})
     with urllib.request.urlopen(req,timeout=90) as response: data=json.loads(response.read().decode("utf-8"))
