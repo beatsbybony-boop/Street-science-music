@@ -92,6 +92,12 @@ def main():
     parser.add_argument("--out", required=True)
     parser.add_argument("--limit", type=int, default=8)
     args = parser.parse_args()
+    for input_path in (args.local, args.county):
+        if not Path(input_path).is_file():
+            raise SystemExit(
+                f"Missing topology input: {input_path}. "
+                "Run the local-road exporter and County-road fetch step first."
+            )
     local_data = json.loads(Path(args.local).read_text())
     county_data = json.loads(Path(args.county).read_text())
     local = junctions(local_data.get("features", []), local=True)
