@@ -80,28 +80,35 @@ def audit(candidate_path, output_path, grid_size=51):
     if not chosen:
         raise RuntimeError("PASDA returned no DEM tile polygons intersecting the candidate.")
 
-    reports = []
-    failures = []
-    with tempfile.TemporaryDirectory(prefix="ss-candidate-dem-") as tmp:
-        root = Path(tmp)
-        for name in sorted(chosen):
-            try:
-                reports.append(inspect_tile(name, root))
-            except Exception as exc:
-                failures.append({"tile": name, "error": str(exc)})
-
-    # Candidate grid is EPSG:32618; PASDA rasters are NAD83(2011) / UTM18N.
-    # Transform each sample into the DEM CRS rather than assuming identical axes.
+    # Generate deterministic candidate-grid samples and transform them into
+    # the DEM's NAD83(2011) / UTM18N coordinate system.
     to_dem = Transformer.from_crs(32618, 6347, always_xy=True)
-    tested = []
+    sample_points = []
+    sample_locations = []
     for row in range(grid_size):
         north = bounds[3] - (bounds[3]-bounds[1]) * row / (grid_size-1)
         for col in range(grid_size):
             east = bounds[0] + (bounds[2]-bounds[0]) * col / (grid_size-1)
             x, y = to_dem.transform(east, north)
-            if not point_covered(x, y, reports):
-                tested.append({"row": row, "column": col, "easting_32618": east,
-                               "northing_32618": north})
+            sample_points.append((x, y))
+            sample_locations.append({"row": row, "column": col,
+                                     "easting_32618": east, "northing_32618": north})
+
+    reports = []
+    failures = []
+    valid_ids = set()
+    with tempfile.TemporaryDirectory(prefix="ss-candidate-dem-") as tmp:
+        root = Path(tmp)
+        for name in sorted(chosen):
+            try:
+                report = inspect_tile(name, root, sample_points=sample_points)
+                reports.append(report)
+                valid_ids.update(report.get("valid_sample_ids") or [])
+            except Exception as exc:
+                failures.append({"tile": name, "error": str(exc)})
+
+    missing_ids = [i for i in range(len(sample_points)) if i not in valid_ids]
+    tested = [sample_locations[i] for i in missing_ids]
     complete = not failures and not tested and bool(reports)
     result = {
         "candidate": str(candidate_path),
@@ -116,11 +123,13 @@ def audit(candidate_path, output_path, grid_size=51):
                           "samples_tested": grid_size*grid_size,
                           "uncovered_sample_count": len(tested),
                           "first_uncovered_samples": tested[:100]},
-        "coverage_by_raster_bounds_complete": complete,
-        "nodata_pixel_sampling_performed": False,
+        "coverage_by_valid_dem_pixels_complete": complete,
+        "valid_dem_sample_count": len(valid_ids),
+        "nodata_or_masked_sample_count": len(tested),
+        "nodata_pixel_sampling_performed": True,
         "terrain_baking_authorized": False,
         "limitations": [
-            "Coverage is checked against raster footprints, not pixel-level nodata values",
+            "DEM pixel validity is sampled at 51x51 candidate grid points; this is not a full-resolution nodata scan",
             "The candidate map transform remains a separate alignment decision",
             "No runtime map or terrain data is modified"
         ]
@@ -134,7 +143,7 @@ def audit(candidate_path, output_path, grid_size=51):
     if failures:
         raise RuntimeError(f"{len(failures)} DEM tiles failed metadata/source validation.")
     if not complete:
-        raise RuntimeError(f"DEM raster footprints leave {len(tested)} sampled map points uncovered.")
+        raise RuntimeError(f"DEM pixel coverage leaves {len(tested)} sampled map points uncovered or masked.")
     return result
 
 
