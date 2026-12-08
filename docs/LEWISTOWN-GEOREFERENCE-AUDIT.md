@@ -355,3 +355,32 @@ coordinates and the meaning of their game-map marker positions. The audit does
 not match game-road geometry to County-road geometry, solve map origin or
 rotation, or authorize terrain baking. The generated game graph remains in
 local coordinates until a verified transform is recovered.
+
+## Local road-network topology audit (2026-12-08)
+
+The generated road graph now has a repeatable topology fingerprint in
+`tools/audit_local_road_topology.py`, with regression coverage in
+`tests/test_local_road_topology.py`. The host-preview workflow extracts the
+fingerprint into `build/local_road_topology.json` and includes it in the
+preview artifact.
+
+The completed host-preview run (GitHub Actions run `48085326013`, commit
+`e3b03c97ebcf051f68e8f356f2336dabed66027e`) reports:
+
+- 962 nodes and 1,085 unique edges
+- 234 junctions and 63 endpoints
+- 0 isolated nodes
+- 1 connected component containing all 962 nodes
+- Edge lengths: 3.394 m minimum, 16.8 m median, 309.786 m maximum
+
+The PSP EBOOT workflow for the same commit also completed successfully
+(run `48085325756`). The host preview rendered the spawn, downtown, driving,
+on-foot, trading, speedway and landmark smoke scenes and uploaded the artifact.
+
+This closes the **internal graph-integrity check**, not geographic alignment.
+The fingerprint is explicitly in local game metres and has no CRS, geographic
+origin, rotation, or verified scale. It cannot be overlaid honestly on the
+County centerlines until those missing map-source details or reliable matched
+road-intersection controls are recovered. The existing landmark fit remains
+rejected; the 8 m independent-check threshold and 2.4 m runtime-scale gate
+remain unchanged. LiDAR terrain baking therefore remains blocked.
