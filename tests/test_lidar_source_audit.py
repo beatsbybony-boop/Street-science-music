@@ -2,7 +2,16 @@
 """Unit tests for the LiDAR GeoTIFF source metadata preflight."""
 from types import SimpleNamespace
 
-from tools.inspect_lidar_dem import EXPECTED_EPSG, inspect_dataset
+import importlib.util
+from pathlib import Path
+
+_spec = importlib.util.spec_from_file_location(
+    "inspect_lidar_dem", Path(__file__).resolve().parents[1] / "tools" / "inspect_lidar_dem.py"
+)
+_module = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_module)
+EXPECTED_EPSG = _module.EXPECTED_EPSG
+inspect_dataset = _module.inspect_dataset
 
 
 class FakeCRS:
