@@ -52,7 +52,7 @@ def main():
     nodes = parse_pairs(source, "const uint16_t node_pos[N_NODES][2]")
     links = parse_links(source)
     header = Path("src/map_data.h").read_text(encoding="utf-8")
-    declared = re.search(r"^#define\\s+N_NODES\\s+(\\d+)\\s*$", header, re.M)
+    declared = re.search(r"^#define\s+N_NODES\s+(\d+)\s*$", header, re.M)
     if not declared:
         raise SystemExit("Could not read N_NODES from src/map_data.h")
     expected_nodes = int(declared.group(1))
