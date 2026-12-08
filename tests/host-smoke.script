@@ -37,7 +37,7 @@ run 1 0 0 8
 shot artifacts/08-after-trade.ppm
 
 # Sample distant sectors to catch missing render coverage beyond downtown.
-tp 52.5 408.5 0
+tp 54.5 291.5 0
 shot artifacts/09-speedway.ppm
 tp 265.5 318.5 0
 shot artifacts/10-mitchell-field.ppm
@@ -61,11 +61,11 @@ run 12 0 -1 1
 expect 0 1228.8 0 1228.8
 
 # Speedway access road: verify the off-map landmark remains at its established location.
-tp 72.5 408.5 0
+tp 56.5 281.5 0
 shot artifacts/13-speedway-access.ppm
 
-# Drive along the straight opening section of the Speedway access road.
-carat 12.5 349.5 1.5707963
+# Drive east along the north straight of the relocated dirt oval.
+carat 54.5 285.5 1.5707963
 run 30 0 0 1
-expect 30 60 835 845
+expect 120 160 680 710
 shot artifacts/14-speedway-driving.ppm
