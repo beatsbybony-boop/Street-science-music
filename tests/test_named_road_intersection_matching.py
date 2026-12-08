@@ -14,6 +14,15 @@ def main():
     assert module.normalize_name("West Water Avenue") == module.normalize_name("W WATER AVE")
     assert module.name_similarity("NORTH MAIN STREET", "N Main St") == 1.0
     assert module.name_similarity("NORTH MAIN STREET", "SOUTH MAIN STREET") < 1.0
+    assert module.road_family_similarity("NORTH MAIN STREET", "MAIN") == 1.0
+    assert module.road_family_similarity("WEST MARKET STREET", "MARKET") == 1.0
+    assert module.family_intersection_score(
+        ["NORTH MAIN STREET", "SOUTH MAIN STREET", "WEST MARKET STREET"],
+        ["MAIN", "MARKET"]) == 1.0
+    family_pairs = module.matched_family_pairs(
+        ["NORTH MAIN STREET", "SOUTH MAIN STREET", "WEST MARKET STREET"],
+        ["MAIN", "MARKET"])
+    assert len(family_pairs) == 2, "north/south variants must count as one road family"
     assert module.intersection_name_score(
         ["NORTH MAIN STREET", "MILL STREET"],
         ["N Main St", "Mill St"]) == 1.0
@@ -38,6 +47,8 @@ def main():
     assert ranked[0]["top_score"] == 1.0
     assert ranked[0]["unique_strong_candidate"]
     assert ranked[0]["candidates"][0]["matched_name_count"] == 2
+    assert ranked[0]["family_candidates"]
+    assert ranked[0]["family_top_score"] == 1.0
     duplicated = module.rank_matches(
         [{"node": 12, "degree": 4, "tile": [10, 20], "local_names": ["NORTH MAIN STREET", "MILL STREET"]},
          {"node": 13, "degree": 3, "tile": [11, 20], "local_names": ["NORTH MAIN STREET", "MILL STREET"]}],
