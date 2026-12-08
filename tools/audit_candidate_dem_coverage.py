@@ -83,6 +83,11 @@ def audit(candidate_path, output_path, grid_size=51):
     # Generate deterministic candidate-grid samples and transform them into
     # the DEM's NAD83(2011) / UTM18N coordinate system.
     to_dem = Transformer.from_crs(32618, 6347, always_xy=True)
+    dem_corners = [to_dem.transform(x, y) for x, y in (
+        (bounds[0], bounds[1]), (bounds[0], bounds[3]),
+        (bounds[2], bounds[1]), (bounds[2], bounds[3]))]
+    scan_bounds = (min(p[0] for p in dem_corners), min(p[1] for p in dem_corners),
+                   max(p[0] for p in dem_corners), max(p[1] for p in dem_corners))
     sample_points = []
     sample_locations = []
     for row in range(grid_size):
@@ -101,7 +106,7 @@ def audit(candidate_path, output_path, grid_size=51):
         root = Path(tmp)
         for name in sorted(chosen):
             try:
-                report = inspect_tile(name, root, sample_points=sample_points)
+                report = inspect_tile(name, root, sample_points=sample_points, scan_bounds=scan_bounds)
                 reports.append(report)
                 valid_ids.update(report.get("valid_sample_ids") or [])
             except Exception as exc:
@@ -127,9 +132,16 @@ def audit(candidate_path, output_path, grid_size=51):
         "valid_dem_sample_count": len(valid_ids),
         "nodata_or_masked_sample_count": len(tested),
         "nodata_pixel_sampling_performed": True,
+        "full_resolution_candidate_scan": {
+            "performed": True,
+            "scanned_pixel_count": full_scan_pixels,
+            "valid_pixel_count": full_scan_valid,
+            "nodata_or_nonfinite_pixel_count": full_scan_nodata,
+            "complete_with_zero_nodata": full_scan_complete
+        },
         "terrain_baking_authorized": False,
         "limitations": [
-            "DEM pixel validity is sampled at 51x51 candidate grid points; this is not a full-resolution nodata scan",
+            "Full-resolution scan covers the candidate bounding rectangle in the DEM CRS; tile overlaps may be counted more than once",
             "The candidate map transform remains a separate alignment decision",
             "No runtime map or terrain data is modified"
         ]
