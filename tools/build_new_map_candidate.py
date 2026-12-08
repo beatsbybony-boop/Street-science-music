@@ -86,6 +86,10 @@ def build(source, anchor, buildings=None, hydro_rail=None):
     anchor_to_utm = Transformer.from_crs("EPSG:4326", "EPSG:32618", always_xy=True)
     ox, oy = anchor_to_utm.transform(*anchor)
     grid = [[0] * SIZE for _ in range(SIZE)]
+    building_grid = [[0] * SIZE for _ in range(SIZE)]
+    water_grid = [[0] * SIZE for _ in range(SIZE)]
+    rail_grid = [[0] * SIZE for _ in range(SIZE)]
+    stream_grid = [[0] * SIZE for _ in range(SIZE)]
     kept, points = 0, 0
     for feature in source.get("features", []):
         for line in iter_lines(feature.get("geometry") or {}):
