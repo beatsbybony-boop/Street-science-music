@@ -254,3 +254,33 @@ origin, rotation, road geometry, or terrain was changed as part of this closeout
 The next valid action is to obtain the original map-generation input/metadata or
 match several clearly identifiable intersections in the generated map to County
 centerlines, then run the independent fit/check georeference workflow.
+
+
+## Step 4 — LiDAR source preparation started (2026-12-08)
+
+PASDA's official metadata identifies the South Central Pennsylvania 2017 QL2
+LiDAR project as covering Mifflin County. It documents a 1 m hydro-flattened
+bare-earth DEM product, horizontal NAD83 (2011) / UTM Zone 18 in metres,
+and vertical NAVD88 (GEOID12B) in metres. Acquisition was in fall 2017.
+The metadata also records independent accuracy checkpoints separate from
+the ground control points used in calibration.
+
+Source metadata:
+https://www.pasda.psu.edu/uci/FullMetadataDisplay.aspx?file=USGS_LiDAR2017.xml
+
+A new preflight utility, `tools/inspect_lidar_dem.py`, checks a candidate
+GeoTIFF's horizontal CRS (EPSG:6347), one-band elevation structure, pixel
+resolution (no coarser than 2 m), raster dimensions, bounds, data type,
+NoData value and any vertical-datum tags. It writes a JSON report only; it
+does not modify game terrain. Its report explicitly leaves bare-earth status
+unverified because a GeoTIFF's CRS and pixel size alone cannot prove the
+source is a bare-earth product or establish its vertical datum.
+
+Regression tests cover accepted source metadata, wrong horizontal CRS,
+coarse resolution, and the explicit bare-earth caution. These tests are
+included in host-preview CI.
+
+The next terrain operation remains blocked on the Step 3 map transform.
+Even a correctly sourced 1 m DEM cannot be sampled into the game map until
+the tile origin, orientation and scale are verified. No terrain heights have
+been baked or enabled by this step.
