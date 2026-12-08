@@ -301,3 +301,35 @@ The distribution also exposes a small ancillary tile-layout shapefile archive:
 This is a better next step than downloading the entire multi-gigabyte county archive: inspect the tile-layout geometry/attributes, determine which 1,500 m tiles intersect the eventual verified game extent, and retrieve only those DEM tiles if the distribution exposes them individually. The tile-layout archive has been located but not yet downloaded or inspected; no tile IDs or individual DEM URLs are asserted here.
 
 The PASDA listing confirms the source product includes tiled bare-earth DEMs, while the metadata specifies NAD83(2011) / UTM Zone 18 metres and NAVD88 (GEOID12B) metres. A candidate file still must pass the repository's GeoTIFF metadata audit and have its product provenance verified before baking.
+
+
+## Step 4 — PASDA tile-index query utility (2026-12-08)
+
+The PASDA LiDAR Navigator exposes a public ArcGIS feature layer named
+**USGS LiDAR 2017** (MapServer layer 31). Its published fields include
+`Name`, `Bare_Earth_DEM`, `First_Return_DSM`, `Intensity`, `LAS`, and
+`Nav_Source`. This is a tile-index layer, not the raster DEM itself.
+
+A new utility, `tools/find_pasda_lidar_tiles.py`, queries that layer with an
+explicit WGS84 bounding box and records candidate tile polygons and product
+links. It follows ArcGIS pagination and reports service errors rather than
+silently returning a partial list. The required `--bbox WEST SOUTH EAST NORTH`
+argument intentionally has no default: use a documented search extent for
+the area being inventoried, and do not treat it as the game-map transform.
+
+Example (replace with a justified search extent):
+
+```sh
+python3 tools/find_pasda_lidar_tiles.py --bbox WEST SOUTH EAST NORTH
+```
+
+The output is `build/pasda_lidar_tile_candidates.json`. Candidate DEM files
+must still be downloaded individually, inspected with
+`tools/inspect_lidar_dem.py`, and checked against PASDA product provenance.
+The utility does not download rasters, assert bare-earth status from filenames,
+or authorize terrain baking. Offline tests cover query construction, tile
+attribute extraction, geometry retention, and ArcGIS error handling; host-preview
+CI runs those tests.
+
+Layer metadata:
+https://apps.pasda.psu.edu/arcgis/rest/services/PA_Lidar_Navigator/MapServer/31
