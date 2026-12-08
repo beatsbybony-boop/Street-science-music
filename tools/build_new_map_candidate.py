@@ -47,7 +47,41 @@ def rasterize_segment(grid, a, b, width=1):
                     grid[yy][xx] = 1
 
 
-def build(source, anchor):
+def rasterize_ring(grid, ring, to_utm, origin):
+    projected = []
+    for point in ring:
+        east, north = to_utm.transform(float(point[0]), float(point[1]))
+        tx = (east - origin[0] + RADIUS_M) / METRES_PER_TILE
+        ty = (RADIUS_M - (north - origin[1])) / METRES_PER_TILE
+        projected.append((tx, ty))
+    if len(projected) < 3:
+        return
+    min_y = max(0, int(math.floor(min(p[1] for p in projected))))
+    max_y = min(SIZE - 1, int(math.ceil(max(p[1] for p in projected))))
+    for y in range(min_y, max_y + 1):
+        scan_y = y + 0.5
+        intersections = []
+        for a, b in zip(projected, projected[1:] + projected[:1]):
+            if (a[1] <= scan_y < b[1]) or (b[1] <= scan_y < a[1]):
+                intersections.append(a[0] + (scan_y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]))
+        intersections.sort()
+        for left, right in zip(intersections[0::2], intersections[1::2]):
+            x0 = max(0, int(math.ceil(left - 0.5)))
+            x1 = min(SIZE - 1, int(math.floor(right - 0.5)))
+            for x in range(x0, x1 + 1):
+                grid[y][x] = 1
+
+
+def iter_polygons(geometry):
+    kind = geometry.get("type")
+    coords = geometry.get("coordinates", [])
+    if kind == "Polygon":
+        yield coords
+    elif kind == "MultiPolygon":
+        yield from coords
+
+
+def build(source, anchor, buildings=None):
     to_utm = Transformer.from_crs("EPSG:3857", "EPSG:32618", always_xy=True)
     anchor_to_utm = Transformer.from_crs("EPSG:4326", "EPSG:32618", always_xy=True)
     ox, oy = anchor_to_utm.transform(*anchor)
@@ -73,7 +107,20 @@ def build(source, anchor):
                 points += 1
             if touched:
                 kept += 1
+    building_count = 0
+    if buildings:
+        for feature in buildings.get("features", []):
+            geometry = feature.get("geometry") or {}
+            touched = False
+            for polygon in iter_polygons(geometry):
+                if not polygon:
+                    continue
+                rasterize_ring(building_grid, polygon[0], to_utm, (ox, oy))
+                touched = True
+            if touched:
+                building_count += 1
     occupied = sum(sum(row) for row in grid)
+    occupied_buildings = sum(sum(row) for row in building_grid)
     if kept < 10 or occupied < 100:
         raise ValueError(f"candidate road coverage suspiciously small: {kept} lines, {occupied} pixels")
     metadata = {
@@ -86,7 +133,7 @@ def build(source, anchor):
         "bounds_local_m": [-RADIUS_M, -RADIUS_M, RADIUS_M, RADIUS_M],
         "width": SIZE, "height": SIZE,
         "metres_per_tile": METRES_PER_TILE,
-        "road_features_with_in_extent_segments": kept,
+        "road_features_with_in_extent_segments": kept,\n        "building_features_rasterized": building_count,\n        "occupied_building_pixels": occupied_buildings,
         "segments_rasterized": points,
         "occupied_road_pixels": occupied,
         "runtime_map_modified": False,
@@ -96,17 +143,17 @@ def build(source, anchor):
             "must be visually checked against orthographic imagery before runtime integration"
         ]
     }
-    return {"metadata": metadata, "road_grid": grid}
+    return {"metadata": metadata, "road_grid": grid, "building_grid": building_grid}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--roads", required=True)
-    parser.add_argument("--controls", default="data/lewistown_landmark_controls.csv")
+    parser.add_argument("--controls", default="data/lewistown_landmark_controls.csv")\n    parser.add_argument("--buildings", help="County building-footprint GeoJSON in EPSG:3857")
     parser.add_argument("--out", default="build/lewistown_new_map_candidate.json")
     args = parser.parse_args()
     source = json.loads(Path(args.roads).read_text(encoding="utf-8"))
-    result = build(source, read_anchor(args.controls))
+    building_data = json.loads(Path(args.buildings).read_text(encoding="utf-8")) if args.buildings else None\n    result = build(source, read_anchor(args.controls), building_data)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, separators=(",", ":")) + "\n", encoding="utf-8")
