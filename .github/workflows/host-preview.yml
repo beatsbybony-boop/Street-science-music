@@ -32,9 +32,13 @@ jobs:
         run: python3 tests/test_county_intersections.py
       - name: Inventory County road intersections (diagnostic only)
         run: python3 tools/audit_county_intersections.py build/mifflin_reference_roads.geojson --controls data/lewistown_landmark_controls.csv --nearest-per-control 5 --out build/county_intersection_inventory.json
-      - name: Test named road intersection matching\n        run: python3 tests/test_named_road_intersection_matching.py\n      - name: Test rotation-invariant junction topology matching
+      - name: Test named road intersection matching
+        run: python3 tests/test_named_road_intersection_matching.py
+      - name: Test rotation-invariant junction topology matching
         run: python3 tests/test_junction_topology.py
-      - name: Match local and County junctions by street names (diagnostic only)\n        run: python3 tools/match_named_road_intersections.py --county build/county_intersection_inventory.json --out build/named_road_intersection_matches.json\n      - name: Test local road topology fingerprint
+      - name: Match local and County junctions by street names (diagnostic only)
+        run: python3 tools/match_named_road_intersections.py --county build/county_intersection_inventory.json --out build/named_road_intersection_matches.json
+      - name: Test local road topology fingerprint
         run: python3 tests/test_local_road_topology.py
       - name: Extract local road topology fingerprint
         run: python3 tools/audit_local_road_topology.py --out build/local_road_topology.json
@@ -84,7 +88,8 @@ jobs:
             build/county_intersection_inventory.json
             build/landmark_split_audit.json
             build/local_road_topology.json
-            build/junction_topology_matches.json\n            build/named_road_intersection_matches.json
+            build/junction_topology_matches.json
+            build/named_road_intersection_matches.json
             build/lewistown_reference_preview.geojson
             build/pasda_lidar_tile_candidates.json
             build/pasda_selected_dem_audit.json
