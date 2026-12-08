@@ -156,7 +156,7 @@ extern const int16_t parked_pos[N_PARKED][4];
     style_decls="\n".join(style_decl(old,n) for n in ("style_h","style_roof","style_wall"))
     c=['#include <stdint.h>','#include "tiles.h"','#include "map_data_candidate.h"',style_decls]
     c.append("const uint8_t map_a[MAP_H][MAP_W] = "+grid_rows(ground,str)+";")
-    c.append("const uint8_t map_b[MAP_H][MAP_W] = "+grid_rows(styles, str)+";")
+    c.append("const uint8_t map_b[MAP_H][MAP_W] = "+grid_rows(style_grid, str)+";")
     c.append("const uint8_t map_street[MAP_H/2][MAP_W/2] = {{0}};")
     c.append("const uint16_t train_x[TRAIN_N]={0},train_y[TRAIN_N]={0},rail_x[RAIL_N]={0},rail_y[RAIL_N]={0};")
     c.append("const uint16_t node_pos[N_NODES][2]={"+",".join("{%d,%d}"%tuple(p) for p in nodes)+"};")
