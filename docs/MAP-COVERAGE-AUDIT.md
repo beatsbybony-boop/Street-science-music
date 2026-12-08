@@ -3,10 +3,10 @@
 ## Verified by automated checks
 
 - The checked-in ground map is 512 x 512 tiles.
-- The 962-node vehicle route graph is one reciprocal connected component.
+- The 971-node vehicle route graph is one reciprocal connected component.
 - Every route node is within map bounds and falls on a road-class tile.
-- A new narrow access road connects the existing west-edge road network to the established Middle Road Speedway gameplay marker at tile (72, 408).
-- The access-road corridor preserves the existing Speedway location and its nearby dirt/grass track area; it does not move the landmark or invent a new oval.
+- The relocated Middle Road Speedway sits at tile (54, 291) in a field with no building footprints or water in the oval footprint.
+- A dedicated dirt surface forms an eight-node oval and a short access throat connects it to the existing town road graph.
 - Host preview renders the spawn/downtown scenes and remote samples at Middle Road Speedway, Mitchell Field, Train Station and Stone Arch.
 - Automated on-foot movement tests attempt to leave each of the four map edges; all four remain inside the world.
 - PSP EBOOT and host-preview CI both pass on the current development branch.
@@ -23,7 +23,7 @@ Automated checks verify that the oval and access tiles overlap no building footp
 
 ## Next validation steps
 
-1. Add road-following smoke tests that drive a vehicle along the new access connection, rather than only teleporting to its destination.
+1. Inspect the new oval and access approach in the host-rendered smoke images.
 2. Check all named POIs for proximity to walkable surfaces and vehicle routes.
-3. Verify long-distance driving and the Speedway approach in PPSSPP on actual PSP-compatible rendering.
-4. Continue checking the access-road visual transition and nearby dirt-track layout against map/aerial references.
+3. Verify long-distance driving and the Speedway loop in PPSSPP on actual PSP-compatible rendering.
+4. Continue checking the independent Lewistown road preview and map alignment before changing the main street layout.
