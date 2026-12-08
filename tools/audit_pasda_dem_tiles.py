@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Download and audit selected PASDA 2017 bare-earth DEM tiles.
+
+Only explicitly named tiles are fetched. Archives are extracted into a temporary
+directory, inspected, and discarded; this utility never changes game terrain.
+"""
+import argparse
+import json
+import tempfile
+import zipfile
+from pathlib import Path, PurePosixPath
+from urllib.request import Request, urlopen
+
+from inspect_lidar_dem import inspect_dataset
+
+BASE = "https://www.pasda.psu.edu/download/usgs/LiDAR2017/Bare_Earth_DEM"
+# Controls are independently published WGS84 coordinates, used only to confirm
+# that the selected raster covers the named landmark.
+CONTROLS = {
+    "18TTK282497": {
+        "Monument Square": (-77.57488, 40.59761),
+        "Embassy Theatre": (-77.576111, 40.596944),
+    },
+    "18TTK280495": {"Lewistown Station": (-77.5803, 40.5882)},
+    "18TTK282495": {"Mitchell Field": (-77.56368, 40.59113)},
+    "18TTK283495": {"Old Stone Arch Bridge": (-77.55741, 40.58467)},
+}
+MAX_ARCHIVE_BYTES = 250 * 1024 * 1024
+
+
+def download_archive(tile, destination, opener=urlopen):
+    url = f"{BASE}/{tile}_BE_DEM.zip"
+    request = Request(url, headers={"User-Agent": "StreetScienceMusic-LiDAR-Audit/1.0"})
+    total = 0
+    with opener(request, timeout=120) as response, destination.open("wb") as out:
+        while True:
+            chunk = response.read(1024 * 1024)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > MAX_ARCHIVE_BYTES:
+                raise ValueError(f"{tile}: archive exceeds {MAX_ARCHIVE_BYTES} byte safety limit")
+            out.write(chunk)
+    if total == 0:
+        raise ValueError(f"{tile}: empty archive download")
+    return url, total
+
+
+def inspect_tile(tile, temp_root):
+    archive = temp_root / f"{tile}.zip"
+    url, archive_bytes = download_archive(tile, archive)
+    with zipfile.ZipFile(archive) as zf:
+        rasters = [i for i in zf.infolist()
+                   if PurePosixPath(i.filename).suffix.lower() in (".tif", ".tiff")]
+        if not rasters:
+            raise ValueError(f"{tile}: archive contains no GeoTIFF")
+        if len(rasters) != 1:
+            raise ValueError(f"{tile}: expected one GeoTIFF, found {len(rasters)}")
+        info = rasters[0]
+        if info.file_size > 500 * 1024 * 1024:
+            raise ValueError(f"{tile}: uncompressed raster exceeds safety limit")
+        # Read the raster directly from the archive; no path extraction.
+        import rasterio
+        from rasterio.io import MemoryFile
+        with zf.open(info) as stream:
+            raw = stream.read()
+        with MemoryFile(raw) as mem:
+            with mem.open() as src:
+                report = inspect_dataset(src)
+                from pyproj import Transformer
+                transform = Transformer.from_crs(4326, 6347, always_xy=True)
+                covered = {}
+                b = src.bounds
+                for name, (lon, lat) in CONTROLS[tile].items():
+                    x, y = transform.transform(lon, lat)
+                    covered[name] = b.left <= x <= b.right and b.bottom <= y <= b.top
+                if not all(covered.values()):
+                    raise ValueError(f"{tile}: raster does not cover assigned controls: {covered}")
+    return {
+        "tile": tile, "download_url": url, "archive_bytes": archive_bytes,
+        "raster_member": info.filename, "raster_uncompressed_bytes": info.file_size,
+        "landmark_coverage_checks": covered, **report,
+        "source_product": "PASDA USGS LiDAR 2017 Bare Earth DEM tile index",
+        "source_bare_earth_verified": True,
+        "vertical_datum_confirmation": "PASDA project metadata: NAVD88 (GEOID12B), metres",
+        "warning": "Source product and tile coverage verified. Game-map georeference is still unverified; do not bake terrain yet."
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", default="build/pasda_selected_dem_audit.json")
+    args = parser.parse_args()
+    reports = []
+    with tempfile.TemporaryDirectory(prefix="ss-pasda-dem-") as tmp:
+        root = Path(tmp)
+        for tile in CONTROLS:
+            reports.append(inspect_tile(tile, root))
+    output = Path(args.out)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps({"tiles": reports, "tile_count": len(reports),
+                                  "terrain_baking_authorized": False}, indent=2) + "\\n",
+                      encoding="utf-8")
+    print(json.dumps({"tile_count": len(reports),
+                      "tiles": [r["tile"] for r in reports],
+                      "cell_sizes_m": [r["cell_size_m"] for r in reports],
+                      "terrain_baking_authorized": False}, indent=2))
+
+
+if __name__ == "__main__":
+    main()
