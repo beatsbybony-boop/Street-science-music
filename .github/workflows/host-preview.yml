@@ -81,7 +81,9 @@ jobs:
         run: python3 tools/validate_map.py
       - name: Render fresh-map alignment overlay against County orthophoto
         run: python3 tools/render_new_map_overlay.py --candidate build/lewistown_new_map_candidate.json --orthophoto build/lewistown_county_orthophoto.jpg --bbox -8638896.14 4949869.19 -8632296.14 4956469.19 --out build/lewistown_alignment_overlay.png
-      - name: Audit LiDAR coverage across the complete fresh-map candidate\n        run: python3 tools/audit_candidate_dem_coverage.py --candidate build/lewistown_new_map_candidate.json --out build/pasda_candidate_dem_coverage.json\n      - name: Build software-renderer test harness
+      - name: Audit LiDAR coverage across the complete fresh-map candidate
+        run: python3 tools/audit_candidate_dem_coverage.py --candidate build/lewistown_new_map_candidate.json --out build/pasda_candidate_dem_coverage.json
+      - name: Build software-renderer test harness
         run: gcc -O2 -DHOSTDBG -Isrc src/main_host.c src/game.c src/world.c src/model.c src/gfx_host.c src/map_data.c -lm -o game_host
       - name: Render spawn and driving smoke scenes
         run: |
