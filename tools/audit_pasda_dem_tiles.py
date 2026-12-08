@@ -64,8 +64,21 @@ def inspect_tile(tile, temp_root):
         raster_path = temp_root / f"{tile}{PurePosixPath(info.filename).suffix.lower()}"
         with zf.open(info) as stream, raster_path.open("wb") as out:
             out.write(stream.read())
+        xml_member = next((i for i in zf.infolist()
+                           if PurePosixPath(i.filename).suffix.lower() == ".xml"), None)
+        xml_text = ""
+        if xml_member:
+            with zf.open(xml_member) as stream:
+                xml_text = stream.read(20000).decode("utf-8", errors="replace")
         with rasterio.open(raster_path) as src:
-            report = inspect_dataset(src)
+            try:
+                report = inspect_dataset(src)
+            except ValueError as exc:
+                raise ValueError(
+                    f"{tile}: {exc}; raster_crs={src.crs!s}; "
+                    f"raster_wkt={src.crs.to_wkt() if src.crs else None}; "
+                    f"raster_tags={src.tags()}; xml_metadata={xml_text[:6000]}"
+                ) from exc
             report["raster_driver"] = src.driver
             from pyproj import Transformer
             transform = Transformer.from_crs(4326, 6347, always_xy=True)
