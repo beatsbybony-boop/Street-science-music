@@ -27,5 +27,6 @@ def test_bounds_and_scale():
 
 if __name__ == "__main__":
     test_raster_line()
+    test_polygon_raster()
     test_bounds_and_scale()
     print("PASS: fresh-map candidate raster tests")
