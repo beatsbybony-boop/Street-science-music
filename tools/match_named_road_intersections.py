@@ -10,10 +10,11 @@ import json
 import re
 import unicodedata
 from pathlib import Path
-
-from export_map_road_graph import array_body, parse_links, parse_pairs
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from export_map_road_graph import array_body, parse_links, parse_pairs
 MAP_C = ROOT / "src" / "map_data.c"
 MAP_H = ROOT / "src" / "map_data.h"
 REPLACEMENTS = {
