@@ -13,7 +13,7 @@ jobs:
       - name: Install GIS validation dependencies
         run: python3 -m pip install --user numpy pyproj rasterio
       - name: Validate elevation pipeline scripts
-        run: python3 -m py_compile tools/fit_map_georef.py tools/bake_lidar_terrain.py tools/fetch_lewistown_dem.py tools/export_map_road_graph.py tools/fetch_mifflin_roads.py tests/test_georef.py tests/test_county_roads.py tests/test_legacy_dem_guard.py tools/audit_landmark_scale.py tests/test_landmark_scale.py tools/inspect_lidar_dem.py tests/test_lidar_source_audit.py tools/find_pasda_lidar_tiles.py tests/test_pasda_lidar_tiles.py tools/audit_pasda_dem_tiles.py
+        run: python3 -m py_compile tools/fit_map_georef.py tools/bake_lidar_terrain.py tools/fetch_lewistown_dem.py tools/export_map_road_graph.py tools/fetch_mifflin_roads.py tests/test_georef.py tests/test_county_roads.py tests/test_legacy_dem_guard.py tools/audit_landmark_scale.py tests/test_landmark_scale.py tools/inspect_lidar_dem.py tests/test_lidar_source_audit.py tools/find_pasda_lidar_tiles.py tests/test_pasda_lidar_tiles.py tools/audit_pasda_dem_tiles.py tools/fetch_lewistown_reference_roads.py tests/test_reference_roads_extent.py
       - name: Test LiDAR source metadata audit
         run: python3 tests/test_lidar_source_audit.py
       - name: Test PASDA LiDAR tile-index query
@@ -22,6 +22,10 @@ jobs:
         run: python3 tools/find_pasda_lidar_tiles.py --bbox -77.62 40.57 -77.54 40.62 --out build/pasda_lidar_tile_candidates.json
       - name: Download and audit landmark-covering PASDA DEM tiles
         run: python3 tools/audit_pasda_dem_tiles.py --out build/pasda_selected_dem_audit.json
+      - name: Test landmark-bounded County road search extent
+        run: python3 tests/test_reference_roads_extent.py
+      - name: Fetch County road centerlines around known Lewistown landmarks
+        run: python3 tools/fetch_lewistown_reference_roads.py --out build/mifflin_reference_roads.geojson
       - name: Test georeference safety gates
         run: python3 tests/test_georef.py
       - name: Test County road geometry conversion
@@ -48,6 +52,7 @@ jobs:
           path: |
             artifacts/*.ppm
             build/lewistown_local_roads.json
+            build/mifflin_reference_roads.geojson
             build/pasda_lidar_tile_candidates.json
             build/pasda_selected_dem_audit.json
             game_host
