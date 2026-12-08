@@ -384,3 +384,35 @@ County centerlines until those missing map-source details or reliable matched
 road-intersection controls are recovered. The existing landmark fit remains
 rejected; the 8 m independent-check threshold and 2.4 m runtime-scale gate
 remain unchanged. LiDAR terrain baking therefore remains blocked.
+
+## Provisional landmark-coordinate correction (2026-12-08)
+
+A source cross-check found that two provisional longitude/latitude entries were
+not consistent with the mapped landmark locations. The Embassy Theatre control
+was using the National Register coordinate at 40.596944, -77.576111; the
+OpenStreetMap-mapped building point is 40.59696, -77.57429. The Old Stone Arch
+Bridge control was using 40.58467, -77.55741; the National Register location is
+approximately 40.58454, -77.55650. The control CSV now uses the latter pair of
+coordinates. References:
+- Embassy Theatre mapped building point:
+  https://mapcarta.com/N4708541985
+- Old Stone Arch Bridge National Register coordinate:
+  https://treealive.com/nr/09000096
+
+This correction materially reduces the Monument Square–Embassy pairwise-scale
+outlier. Recalculation from the revised five-point control table gives a median
+pairwise scale of approximately 5.71 m per map tile (ten pairs range from about
+5.42 to 6.75 m/tile). A provisional affine fit still has approximately 25.3 m
+RMS residual and a maximum residual of approximately 43.5 m. Both the residual
+and the approximately 5.7 m/tile scale remain far outside the verified
+georeference gates (8 m independent-check residual and 2.4 m runtime tile
+scale). This is evidence that the earlier coordinate table was partly wrong,
+but it does not validate the tile indices or recover the source transform.
+Mitchell Field also remains a weak control because its marker represents a
+field area rather than a surveyed road intersection.
+
+Do not treat this revised table as surveyed ground control, do not change the
+runtime scale, and do not bake terrain from this provisional fit. The next
+valid step is to establish exact corresponding road intersections or surveyed
+landmark points in both the local graph and County GIS, then use independent
+holdout points to test the transform.
