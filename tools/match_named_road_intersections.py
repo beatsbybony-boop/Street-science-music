@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Rank local road junctions against County intersections using street names.
+
+The map_street raster supplies names from the legacy generated map. County
+intersection candidates come from the official Mifflin County centerlines.
+Scores are diagnostic only: no coordinate transform or georeference is solved.
+"""
+import argparse
+import json
+import re
+import unicodedata
+from pathlib import Path
+
+from export_map_road_graph import array_body, parse_links, parse_pairs
+
+ROOT = Path(__file__).resolve().parents[1]
+MAP_C = ROOT / "src" / "map_data.c"
+MAP_H = ROOT / "src" / "map_data.h"
+REPLACEMENTS = {
+    "NORTH": "N", "SOUTH": "S", "EAST": "E", "WEST": "W",
+    "STREET": "ST", "AVENUE": "AVE", "ROAD": "RD", "DRIVE": "DR",
+    "LANE": "LN", "BOULEVARD": "BLVD", "COURT": "CT", "CIRCLE": "CIR",
+    "HIGHWAY": "HWY", "ALLEY": "ALY", "PARKWAY": "PKWY",
+    "TERRACE": "TER", "PLACE": "PL", "EXTENSION": "EXT",
+    "EXTENDED": "EXT", "ROUTE": "RTE",
+}
+
+
+def normalize_name(value):
+    text = unicodedata.normalize("NFKD", str(value)).encode("ascii", "ignore").decode()
+    tokens = re.findall(r"[A-Z0-9]+", text.upper())
+    return tuple(REPLACEMENTS.get(token, token) for token in tokens)
+
+
+def name_similarity(first, second):
+    a, b = set(normalize_name(first)), set(normalize_name(second))
+    if not a or not b:
+        return 0.0
+    if a == b:
+        return 1.0
+    overlap = len(a & b)
+    if not overlap:
+        return 0.0
+    jaccard = overlap / len(a | b)
+    containment = overlap / min(len(a), len(b))
+    return 0.65 * jaccard + 0.35 * containment
+
+
+def intersection_name_score(local_names, county_names):
+    local = sorted({str(n) for n in local_names if str(n).strip()})
+    county = sorted({str(n) for n in county_names if str(n).strip()})
+    if not local or not county:
+        return 0.0
+    forward = [max(name_similarity(a, b) for b in county) for a in local]
+    reverse = [max(name_similarity(b, a) for a in local) for b in county]
+    return (sum(forward) / len(forward) + sum(reverse) / len(reverse)) / 2.0
+
+
+def local_junctions(source):
+    nodes = parse_pairs(source, "const uint16_t node_pos[N_NODES][2]")
+    links = parse_links(source)
+    if len(nodes) != len(links):
+        raise ValueError("local node and adjacency counts differ")
+    match = re.search(
+        r"const char \\*const street_name\\[\\d+\\]\\s*=\\s*\\{([\\s\\S]*?)\\};",
+        source)
+    if not match:
+        raise ValueError("could not read local street-name table")
+    names = [m.group(1) for m in re.finditer(r'"((?:[^"\\\\]|\\\\.)*)"', match.group(1))]
+    body = array_body(source, "const uint8_t map_street[MAP_H/2][MAP_W/2]")
+    values = [int(v) for v in re.findall(r"\\d+", body)]
+    if len(values) != 256 * 256:
+        raise ValueError(f"map_street has {len(values)} values, expected 65536")
+    street_grid = [values[y * 256:(y + 1) * 256] for y in range(256)]
+    header = MAP_H.read_text(encoding="utf-8")
+    core_match = re.search(r"^#define\\s+GIS_CORE_NODES\\s+(\\d+)\\s*$", header, re.M)
+    if not core_match:
+        raise ValueError("could not read GIS_CORE_NODES")
+    core_count = int(core_match.group(1))
+    result = []
+    for index, ((sx, sy), adjacent) in enumerate(zip(nodes[:core_count], links[:core_count])):
+        degree = sum(0 <= target < core_count for target in adjacent)
+        if degree < 3:
+            continue
+        tx, ty = sx // 64, sy // 64
+        cx, cy = tx // 2, ty // 2
+        ids = set()
+        for yy in range(max(0, cy - 1), min(255, cy + 1) + 1):
+            for xx in range(max(0, cx - 1), min(255, cx + 1) + 1):
+                sid = street_grid[yy][xx]
+                if 0 < sid < len(names) and names[sid].strip():
+                    ids.add(sid)
+        local_names = sorted(names[sid] for sid in ids)
+        if local_names:
+            result.append({
+                "node": index, "degree": degree, "tile": [tx, ty],
+                "local_names": local_names
+            })
+    return result
+
+
+def rank_matches(local, county, limit=5):
+    ranked = []
+    for junction in local:
+        candidates = []
+        for point in county:
+            road_names = point.get("road_names") or []
+            score = intersection_name_score(junction["local_names"], road_names)
+            if score <= 0:
+                continue
+            candidates.append({
+                "score": round(score, 4),
+                "county_xy_m": [point.get("x"), point.get("y")],
+                "county_names": sorted(set(road_names))
+            })
+        candidates.sort(key=lambda item: item["score"], reverse=True)
+        top = candidates[:limit]
+        top_score = top[0]["score"] if top else 0.0
+        second_score = top[1]["score"] if len(top) > 1 else 0.0
+        ranked.append({
+            "node": junction["node"], "degree": junction["degree"],
+            "game_tile": junction["tile"], "local_names": junction["local_names"],
+            "top_score": top_score,
+            "top_margin": round(top_score - second_score, 4),
+            "unique_strong_candidate": top_score >= 0.75 and top_score - second_score >= 0.15,
+            "candidates": top
+        })
+    ranked.sort(key=lambda item: (item["top_score"], item["top_margin"]), reverse=True)
+    return ranked
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--county", default="build/county_intersection_inventory.json")
+    parser.add_argument("--source", default=str(MAP_C))
+    parser.add_argument("--out", default="build/named_road_intersection_matches.json")
+    args = parser.parse_args()
+    source = Path(args.source).read_text(encoding="utf-8")
+    county_data = json.loads(Path(args.county).read_text(encoding="utf-8"))
+    local = local_junctions(source)
+    ranked = rank_matches(local, county_data.get("intersections", []))
+    strong = [item for item in ranked if item["unique_strong_candidate"]]
+    result = {
+        "method": "normalized street-name overlap at local graph junctions",
+        "local_junctions_with_names": len(local),
+        "county_intersections": county_data.get("intersection_count", 0),
+        "ranked_junctions": len(ranked),
+        "unique_strong_candidates": len(strong),
+        "georeference_status": "not_attempted",
+        "warning": (
+            "Street-name matches are candidate controls only. Names can repeat, "
+            "be missing, or differ between source datasets. Inspect each match "
+            "against geometry and independent landmarks before fitting any transform."
+        ),
+        "matches": ranked
+    }
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, indent=2) + "\\n", encoding="utf-8")
+    print(json.dumps({k: result[k] for k in (
+        "local_junctions_with_names", "county_intersections",
+        "ranked_junctions", "unique_strong_candidates", "georeference_status")}))
+
+
+if __name__ == "__main__":
+    main()
