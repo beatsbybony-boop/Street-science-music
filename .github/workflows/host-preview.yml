@@ -18,7 +18,9 @@ jobs:
         run: python3 tests/test_lidar_source_audit.py
       - name: Test PASDA LiDAR tile-index query
         run: python3 tests/test_pasda_lidar_tiles.py
-      - name: Inventory PASDA DEM tiles around Lewistown\n        run: python3 tools/find_pasda_lidar_tiles.py --bbox -77.62 40.57 -77.54 40.62 --out build/pasda_lidar_tile_candidates.json\n      - name: Test georeference safety gates
+      - name: Inventory PASDA DEM tiles around Lewistown
+        run: python3 tools/find_pasda_lidar_tiles.py --bbox -77.62 40.57 -77.54 40.62 --out build/pasda_lidar_tile_candidates.json
+      - name: Test georeference safety gates
         run: python3 tests/test_georef.py
       - name: Test County road geometry conversion
         run: python3 tests/test_county_roads.py
@@ -44,5 +46,6 @@ jobs:
           path: |
             artifacts/*.ppm
             build/lewistown_local_roads.json
+            build/pasda_lidar_tile_candidates.json
             game_host
           if-no-files-found: error
