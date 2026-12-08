@@ -51,8 +51,16 @@ def main():
     source = Path(args.source).read_text(encoding="utf-8")
     nodes = parse_pairs(source, "const uint16_t node_pos[N_NODES][2]")
     links = parse_links(source)
-    if len(nodes) != 962 or len(links) != len(nodes):
-        raise SystemExit(f"Unexpected road graph dimensions: {len(nodes)} nodes, {len(links)} link rows")
+    header = Path("src/map_data.h").read_text(encoding="utf-8")
+    declared = re.search(r"^#define\\s+N_NODES\\s+(\\d+)\\s*$", header, re.M)
+    if not declared:
+        raise SystemExit("Could not read N_NODES from src/map_data.h")
+    expected_nodes = int(declared.group(1))
+    if len(nodes) != expected_nodes or len(links) != len(nodes):
+        raise SystemExit(
+            f"Unexpected road graph dimensions: {len(nodes)} nodes, "
+            f"{len(links)} link rows; header declares {expected_nodes}"
+        )
     if any(not (0 <= x < MAP_TILES * SUBTILES_PER_TILE and
                 0 <= y < MAP_TILES * SUBTILES_PER_TILE) for x, y in nodes):
         raise SystemExit("Road graph node outside the 512x512 tile map")
