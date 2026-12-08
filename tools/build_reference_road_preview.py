@@ -33,6 +33,52 @@ def lines_for_feature(geometry):
     return []
 
 
+def clip_segment_to_square(a, b, radius_m):
+    """Clip one local-metre segment to the square preview extent."""
+    xmin = ymin = -radius_m
+    xmax = ymax = radius_m
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    t0, t1 = 0.0, 1.0
+    for p, q in ((-dx, a[0] - xmin), (dx, xmax - a[0]),
+                 (-dy, a[1] - ymin), (dy, ymax - a[1])):
+        if abs(p) < 1e-12:
+            if q < 0:
+                return None
+            continue
+        t = q / p
+        if p < 0:
+            t0 = max(t0, t)
+        else:
+            t1 = min(t1, t)
+        if t0 > t1:
+            return None
+    return ([a[0] + t0 * dx, a[1] + t0 * dy],
+            [a[0] + t1 * dx, a[1] + t1 * dy])
+
+
+def clip_polyline_to_square(points, radius_m):
+    """Preserve every segment portion inside the preview, including crossings."""
+    output, current = [], []
+    for a, b in zip(points, points[1:]):
+        clipped = clip_segment_to_square(a, b, radius_m)
+        if clipped is None:
+            if len(current) >= 2:
+                output.append(current)
+            current = []
+            continue
+        start, end = clipped
+        if current and all(abs(current[-1][i] - start[i]) < 1e-6 for i in (0, 1)):
+            if any(abs(current[-1][i] - end[i]) >= 1e-6 for i in (0, 1)):
+                current.append(end)
+        else:
+            if len(current) >= 2:
+                output.append(current)
+            current = [start, end]
+    if len(current) >= 2:
+        output.append(current)
+    return output
+
+
 def build_preview(collection, anchor_lonlat, radius_m=2500.0):
     if not 250 <= radius_m <= 10000:
         raise ValueError("radius must be between 250 and 10000 metres")
@@ -49,15 +95,10 @@ def build_preview(collection, anchor_lonlat, radius_m=2500.0):
                 if len(point) < 2:
                     continue
                 east, north = to_utm.transform(float(point[0]), float(point[1]))
-                x, y = east - anchor_x, north - anchor_y
-                if abs(x) <= radius_m and abs(y) <= radius_m:
-                    points.append([round(x, 2), round(y, 2)])
-                else:
-                    if len(points) >= 2:
-                        projected_lines.append(points)
-                    points = []
-            if len(points) >= 2:
-                projected_lines.append(points)
+                points.append([east - anchor_x, north - anchor_y])
+            for clipped in clip_polyline_to_square(points, radius_m):
+                projected_lines.append([[round(x, 2), round(y, 2)]
+                                        for x, y in clipped])
         if not projected_lines:
             continue
         out_geom = ({"type": "LineString", "coordinates": projected_lines[0]}
