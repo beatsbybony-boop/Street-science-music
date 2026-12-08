@@ -3,7 +3,7 @@
 ## Verified by automated checks
 
 - The checked-in ground map is 512 x 512 tiles.
-- The 971-node vehicle route graph is one reciprocal connected component.
+- The full 971-node vehicle route graph is one reciprocal connected component: 918 core town-road nodes, 44 outer-edge rural-spur nodes, and 9 Speedway access/oval nodes. GIS alignment exports intentionally exclude the 53 gameplay-only nodes so the fictional Speedway does not distort comparisons with County streets.
 - Every route node is within map bounds and falls on a road-class tile.
 - The relocated Middle Road Speedway sits at tile (54, 291) in a field with no building footprints or water in the oval footprint.
 - A dedicated dirt surface forms an eight-node oval and a short access throat connects it to the existing town road graph.
