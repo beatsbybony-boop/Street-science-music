@@ -31,7 +31,7 @@ jobs:
       - name: Test County road intersection inventory
         run: python3 tests/test_county_intersections.py
       - name: Inventory County road intersections (diagnostic only)
-        run: python3 tools/audit_county_intersections.py build/mifflin_reference_roads.geojson --out build/county_intersection_inventory.json
+        run: python3 tools/audit_county_intersections.py build/mifflin_reference_roads.geojson --controls data/lewistown_landmark_controls.csv --nearest-per-control 5 --out build/county_intersection_inventory.json
       - name: Test local road topology fingerprint
         run: python3 tests/test_local_road_topology.py
       - name: Extract local road topology fingerprint
