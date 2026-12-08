@@ -416,3 +416,32 @@ runtime scale, and do not bake terrain from this provisional fit. The next
 valid step is to establish exact corresponding road intersections or surveyed
 landmark points in both the local graph and County GIS, then use independent
 holdout points to test the transform.
+
+## Exhaustive independent landmark split audit (2026-12-08)
+
+Added `tools/audit_landmark_splits.py` and
+`tests/test_landmark_splits.py`. With the five current provisional controls,
+the audit evaluates all ten possible three-control affine fits and uses the
+remaining two controls as independent holdouts for each candidate. The
+current host-preview artifact (run `48122551493`, commit
+`88f0a137358e9f8bb198fe63fe1dab3d55695d88`) reports:
+
+- 10 fit/holdout splits evaluated
+- 0 splits passed both the independent residual and runtime-scale gates
+- Best residual split: Embassy Theatre, Lewistown Station and Old Stone Arch
+  Bridge as fit controls; Monument Square and Mitchell Field as holdouts
+- Best split holdout RMS: 44.542 m; worst holdout: 54.732 m
+- Fitted scale: X 5.595 m/tile, Y 5.699 m/tile, versus runtime 2.4 m/tile
+
+The audit is diagnostic only and does not emit a georeference manifest. The
+test suite includes a synthetic valid transform, a scale-mismatch rejection,
+and a regression assertion that the current provisional Lewistown controls
+continue to fail independent holdout validation. The host-preview workflow
+and PSP EBOOT build both completed successfully for the audited source state.
+
+Conclusion: the current five landmark pins are not adequate to register the
+local map to County GIS. The mismatch is not explained by choosing a different
+three-point subset. Do not bake LiDAR or alter runtime tile scale from this
+evidence. Replace weak area/building-centre controls with surveyed or
+independently cross-checked road-intersection controls before attempting a
+verified transform.
