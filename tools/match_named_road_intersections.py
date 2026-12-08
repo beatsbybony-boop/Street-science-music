@@ -100,21 +100,45 @@ def local_junctions(source):
     return result
 
 
+def matched_name_pairs(local_names, county_names, threshold=0.70):
+    candidates = []
+    for local_name in local_names:
+        for county_name in county_names:
+            score = name_similarity(local_name, county_name)
+            if score >= threshold:
+                candidates.append((score, local_name, county_name))
+    candidates.sort(reverse=True)
+    used_local, used_county, pairs = set(), set(), []
+    for score, local_name, county_name in candidates:
+        if local_name in used_local or county_name in used_county:
+            continue
+        used_local.add(local_name)
+        used_county.add(county_name)
+        pairs.append({
+            "local": local_name, "county": county_name,
+            "score": round(score, 4)
+        })
+    return pairs
+
+
 def rank_matches(local, county, limit=5):
     ranked = []
     for junction in local:
         candidates = []
         for point in county:
-            road_names = point.get("road_names") or []
+            road_names = sorted(set(point.get("road_names") or []))
             score = intersection_name_score(junction["local_names"], road_names)
             if score <= 0:
                 continue
+            pairs = matched_name_pairs(junction["local_names"], road_names)
             candidates.append({
                 "score": round(score, 4),
+                "matched_name_count": len(pairs),
+                "matched_names": pairs,
                 "county_xy_m": [point.get("x"), point.get("y")],
-                "county_names": sorted(set(road_names))
+                "county_names": road_names
             })
-        candidates.sort(key=lambda item: item["score"], reverse=True)
+        candidates.sort(key=lambda item: (item["score"], item["matched_name_count"]), reverse=True)
         top = candidates[:limit]
         top_score = top[0]["score"] if top else 0.0
         second_score = top[1]["score"] if len(top) > 1 else 0.0
@@ -123,12 +147,28 @@ def rank_matches(local, county, limit=5):
             "game_tile": junction["tile"], "local_names": junction["local_names"],
             "top_score": top_score,
             "top_margin": round(top_score - second_score, 4),
-            "unique_strong_candidate": top_score >= 0.75 and top_score - second_score >= 0.15,
             "candidates": top
         })
     ranked.sort(key=lambda item: (item["top_score"], item["top_margin"]), reverse=True)
+    top_keys = {}
+    for item in ranked:
+        if item["candidates"]:
+            xy = item["candidates"][0]["county_xy_m"]
+            key = tuple(round(float(v), 1) for v in xy)
+            top_keys[key] = top_keys.get(key, 0) + 1
+    for item in ranked:
+        best = item["candidates"][0] if item["candidates"] else None
+        key = tuple(round(float(v), 1) for v in best["county_xy_m"]) if best else None
+        item["unique_strong_candidate"] = bool(
+            best
+            and len(item["local_names"]) >= 2
+            and len(best["county_names"]) >= 2
+            and best["matched_name_count"] >= 2
+            and item["top_score"] >= 0.75
+            and item["top_margin"] >= 0.10
+            and top_keys.get(key) == 1
+        )
     return ranked
-
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
