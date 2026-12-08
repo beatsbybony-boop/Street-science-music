@@ -19,23 +19,25 @@ def junctions(features, local=False, snap=1.5):
         if local and props.get("kind") != "road_segment":
             continue
         geometry = feature.get("geometry") or {}
-        if geometry.get("type") != "LineString":
-            continue
-        line = geometry.get("coordinates") or []
-        if len(line) < 2:
-            continue
-        a, b = line[0], line[-1]
-        if local:
-            na, nb = props.get("from_node"), props.get("to_node")
-            if na is None or nb is None:
-                continue
-        else:
-            na = (round(a[0] / snap), round(a[1] / snap))
-            nb = (round(b[0] / snap), round(b[1] / snap))
-        for node, point, other in ((na, a, b), (nb, b, a)):
-            points[node] = point[:2]
-            dx, dy = other[0] - point[0], other[1] - point[1]
-            adjacency[node].append(math.atan2(dy, dx) % (2 * math.pi))
+        kind = geometry.get("type")
+        lines = ([geometry.get("coordinates", [])] if kind == "LineString"
+                 else geometry.get("coordinates", []) if kind == "MultiLineString" else [])
+        for line in lines:
+            for a, b in zip(line, line[1:]):
+                if len(a) < 2 or len(b) < 2:
+                    continue
+                if local:
+                    na = tuple(round(v, 4) for v in a[:2])
+                    nb = tuple(round(v, 4) for v in b[:2])
+                else:
+                    na = (round(a[0] / snap), round(a[1] / snap))
+                    nb = (round(b[0] / snap), round(b[1] / snap))
+                if na == nb:
+                    continue
+                for node, point, other in ((na, a, b), (nb, b, a)):
+                    points[node] = point[:2]
+                    dx, dy = other[0] - point[0], other[1] - point[1]
+                    adjacency[node].append(math.atan2(dy, dx) % (2 * math.pi))
     result = []
     for node, bearings in adjacency.items():
         if len(bearings) < 3:
