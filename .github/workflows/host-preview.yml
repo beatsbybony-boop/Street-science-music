@@ -91,7 +91,9 @@ jobs:
       - name: Build candidate-map host renderer
         run: gcc -O2 -DHOSTDBG -DFRESH_MAP_CANDIDATE -DTS=9.765625f -Isrc src/main_host.c src/game.c src/world.c src/model.c src/gfx_host.c build/map_data_candidate.c -lm -o game_host_candidate
       - name: Smoke-test full-scale candidate road graph and renderer
-        run: ./game_host_candidate build/host-smoke-candidate.script
+        run: |
+          mkdir -p artifacts
+          ./game_host_candidate build/host-smoke-candidate.script
       - name: Build software-renderer test harness
         run: gcc -O2 -DHOSTDBG -Isrc src/main_host.c src/game.c src/world.c src/model.c src/gfx_host.c src/map_data.c -lm -o game_host
       - name: Render spawn and driving smoke scenes
