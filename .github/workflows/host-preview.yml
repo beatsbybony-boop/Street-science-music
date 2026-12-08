@@ -10,8 +10,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install GIS validation dependencies
+        run: python3 -m pip install --user numpy pyproj
       - name: Validate elevation pipeline scripts
-        run: python3 -m py_compile tools/fit_map_georef.py tools/bake_lidar_terrain.py tools/fetch_lewistown_dem.py tools/export_map_road_graph.py tools/fetch_mifflin_roads.py
+        run: python3 -m py_compile tools/fit_map_georef.py tools/bake_lidar_terrain.py tools/fetch_lewistown_dem.py tools/export_map_road_graph.py tools/fetch_mifflin_roads.py tests/test_georef.py
+      - name: Test georeference safety gates
+        run: python3 tests/test_georef.py
       - name: Export local road graph for GIS alignment
         run: python3 tools/export_map_road_graph.py --out build/lewistown_local_roads.json
       - name: Validate full map and vehicle road graph
