@@ -484,3 +484,10 @@ The existing map remains intact until that replacement passes those checks.
 ## Gameplay-only road nodes excluded from geographic matching — 2026-12-08
 
 The vehicle graph now contains 971 nodes. Its first 918 nodes are the original town-road network; nodes 918–961 form the previously added outer-edge rural connector, and nodes 962–970 form the relocated Speedway access and dirt oval. The map header records this boundary as `GIS_CORE_NODES 918`. GIS road export and topology fingerprint tools use only the 918 core nodes, filtering gameplay-only links, while the full 971-node graph remains validated for gameplay connectivity. This prevents the fictional Speedway layout and outer-edge connector from being treated as surveyed Lewistown streets.
+
+
+## Name-aware junction matching (December 8, 2026)
+
+The generated map includes a 256 x 256 `map_street` name raster and a 222-entry street-name table. A new diagnostic, `tools/match_named_road_intersections.py`, samples nearby street IDs around each core graph junction and compares normalized street-name sets with the County intersection inventory.
+
+The matcher normalizes common directional and street-type variants (for example, NORTH MAIN STREET / N MAIN ST) and ranks County candidates by bidirectional name overlap. It does not infer a coordinate transform or certify a control point. Repeated names and different source naming conventions remain possible, so high-scoring matches must still be checked against geometry and independent landmarks before they can be used in a georeference fit.
