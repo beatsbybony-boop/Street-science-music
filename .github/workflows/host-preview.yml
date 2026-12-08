@@ -69,6 +69,8 @@ jobs:
         run: python3 tests/test_reference_road_preview.py
       - name: Build independent north-up County-road preview (not runtime map)
         run: python3 tools/build_reference_road_preview.py --roads build/mifflin_reference_roads.geojson --out build/lewistown_reference_preview.geojson
+      - name: Build isolated fresh Lewistown road-map candidate
+        run: python3 tools/build_new_map_candidate.py --roads build/mifflin_reference_roads.geojson --out build/lewistown_new_map_candidate.json
       - name: Validate full map and vehicle road graph
         run: python3 tools/validate_map.py
       - name: Build software-renderer test harness
@@ -91,6 +93,7 @@ jobs:
             build/junction_topology_matches.json
             build/named_road_intersection_matches.json
             build/lewistown_reference_preview.geojson
+            build/lewistown_new_map_candidate.json
             build/pasda_lidar_tile_candidates.json
             build/pasda_selected_dem_audit.json
             game_host
