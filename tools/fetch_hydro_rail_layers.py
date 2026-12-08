@@ -3,7 +3,7 @@
 import argparse, json, urllib.parse, urllib.request
 from pathlib import Path
 
-ROOT="https://apps.pasda.psu.edu/arcgis/rest/services/PA_Atlas2011/MapServer"
+ROOT="https://maps.pasda.psu.edu/ArcGIS/rest/services/PA_Atlas2011/MapServer"
 LAYERS={"active_rail":10,"inactive_rail":11,"waterbody":22,"flowline":23}
 
 
