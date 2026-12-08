@@ -16,6 +16,6 @@ assert nodes[0]["degree"] == 3, nodes
 assert len(nodes[0]["gaps"]) == 3
 assert mod.signature_distance(nodes[0], nodes[0]) == 0
 assert mod.signature_distance(nodes[0], {"degree":4,"gaps":[.25]*4}) is None
-other = dict(nodes[0], neighbour_degrees=[1, 1, 1])
+other = dict(nodes[0], neighbour_degrees=[4, 4, 4])
 assert mod.signature_distance(nodes[0], other) > 0
 print("Junction topology tests passed: split polylines, T-junction and signature ranking.")
