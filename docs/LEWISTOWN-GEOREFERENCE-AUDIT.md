@@ -479,3 +479,8 @@ Lewistown area and Middle Road Speedway, rather than preserving undocumented
 generated tile positions. Before replacing runtime map data, render a GIS
 overlay and validate multiple named intersections and independent landmarks.
 The existing map remains intact until that replacement passes those checks.
+
+
+## Gameplay-only road nodes excluded from geographic matching — 2026-12-08
+
+The vehicle graph now contains 971 nodes. Its first 918 nodes are the original town-road network; nodes 918–961 form the previously added outer-edge rural connector, and nodes 962–970 form the relocated Speedway access and dirt oval. The map header records this boundary as `GIS_CORE_NODES 918`. GIS road export and topology fingerprint tools use only the 918 core nodes, filtering gameplay-only links, while the full 971-node graph remains validated for gameplay connectivity. This prevents the fictional Speedway layout and outer-edge connector from being treated as surveyed Lewistown streets.
