@@ -125,6 +125,7 @@ jobs:
             build/map_data_candidate.h
             build/terrain_data_candidate.h
             build/lewistown_runtime_map_candidate_manifest.json
+            build/host-smoke-candidate.script
             artifacts/candidate-overview.ppm
             artifacts/candidate-monument-square.ppm
             game_host
