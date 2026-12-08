@@ -6,6 +6,7 @@ verified geographic transform, so no default Lewistown extent is supplied.
 """
 import argparse
 import json
+import math
 import sys
 import urllib.parse
 import urllib.request
@@ -55,19 +56,40 @@ def main():
         raise SystemExit("County road service returned no feature layers")
     features = []
     layer_report = []
-    envelope = json.dumps({"xmin": xmin, "ymin": ymin, "xmax": xmax,
-                           "spatialReference": {"wkid": 3857}})
+    # Some hosted ArcGIS layers reject Web Mercator envelope reprojection.
+    radius = 6378137.0
+    def mercator_to_lonlat(x, y):
+        lon = math.degrees(x / radius)
+        lat = math.degrees(2.0 * math.atan(math.exp(y / radius)) - math.pi / 2.0)
+        return lon, lat
+    corners = [mercator_to_lonlat(x, y) for x in (xmin, xmax) for y in (ymin, ymax)]
+    envelope_4326 = json.dumps({
+        "xmin": min(p[0] for p in corners), "ymin": min(p[1] for p in corners),
+        "xmax": max(p[0] for p in corners), "ymax": max(p[1] for p in corners),
+        "spatialReference": {"wkid": 4326}
+    })
+    envelope_3857 = json.dumps({"xmin": xmin, "ymin": ymin, "xmax": xmax,
+                                "spatialReference": {"wkid": 3857}})
     for layer in layers:
         lid = layer["id"]
         metadata = get_json(f"{SERVICE}/{lid}", {"f": "json"})
         if metadata.get("geometryType") not in ("esriGeometryPolyline", "esriGeometryLine"):
             continue
-        ids = get_json(f"{SERVICE}/{lid}/query", {
+        query_url = f"{SERVICE}/{lid}/query"
+        query_common = {
             "f": "json", "where": "1=1", "returnIdsOnly": "true",
-            "geometry": envelope, "geometryType": "esriGeometryEnvelope",
-            "inSR": 3857, "spatialRel": "esriSpatialRelIntersects",
-            "outSR": 3857
+            "geometryType": "esriGeometryEnvelope",
+            "spatialRel": "esriSpatialRelIntersects", "outSR": 3857
+        }
+        query_sr = 3857
+        ids = get_json(query_url, {
+            **query_common, "geometry": envelope_3857, "inSR": 3857
         }).get("objectIds", [])
+        if not ids:
+            query_sr = 4326
+            ids = get_json(query_url, {
+                **query_common, "geometry": envelope_4326, "inSR": 4326
+            }).get("objectIds", [])
         fields = ",".join(f["name"] for f in metadata.get("fields", [])
                           if f.get("type") != "esriFieldTypeBlob")
         for start in range(0, len(ids), 150):
@@ -84,8 +106,13 @@ def main():
                     continue
                 features.append({"type": "Feature",
                                  "properties": feature.get("attributes", {}), "geometry": geom})
-        layer_report.append({"id": lid, "name": metadata.get("name"),
-                             "features_in_extent": len(ids)})
+        layer_report.append({
+            "id": lid, "name": metadata.get("name"),
+            "features_in_extent": len(ids), "query_spatial_reference": query_sr,
+            "layer_spatial_reference": metadata.get("extent", {}).get("spatialReference",
+                                        metadata.get("sourceSpatialReference")),
+            "layer_extent": metadata.get("extent")
+        })
     if not layer_report:
         raise SystemExit("No polyline layers found in the County road service")
     out = Path(args.out)
