@@ -32,7 +32,7 @@ jobs:
         run: python3 tests/test_local_road_topology.py
       - name: Extract local road topology fingerprint
         run: python3 tools/audit_local_road_topology.py --out build/local_road_topology.json
-      - name: Audit known landmarks against County road centerlines
+      # Re-run the full audit whenever provisional landmark controls change.\n      - name: Audit known landmarks against County road centerlines
         run: python3 tools/audit_landmark_road_proximity.py data/lewistown_landmark_controls.csv build/mifflin_reference_roads.geojson --out build/landmark_road_proximity.json
       - name: Test georeference safety gates
         run: python3 tests/test_georef.py
