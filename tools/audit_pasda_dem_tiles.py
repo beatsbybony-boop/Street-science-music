@@ -46,7 +46,7 @@ def download_archive(tile, destination, opener=urlopen):
     return url, total
 
 
-def inspect_tile(tile, temp_root, sample_points=None):
+def inspect_tile(tile, temp_root, sample_points=None, scan_bounds=None):
     archive = temp_root / f"{tile}.zip"
     url, archive_bytes = download_archive(tile, archive)
     with zipfile.ZipFile(archive) as zf:
@@ -105,12 +105,36 @@ def inspect_tile(tile, temp_root, sample_points=None):
                     value = next(src.sample([(sx, sy)], masked=True))[0]
                     if not np.ma.is_masked(value) and np.isfinite(float(value)):
                         valid_sample_ids.append(sample_id)
+
+            full_scan = None
+            if scan_bounds is not None:
+                import numpy as np
+                from rasterio.windows import Window, from_bounds
+                requested = from_bounds(*scan_bounds, transform=src.transform)
+                requested = requested.round_offsets().round_lengths()
+                clipped = requested.intersection(Window(0, 0, src.width, src.height))
+                if clipped.width <= 0 or clipped.height <= 0:
+                    full_scan = {"scanned_pixel_count": 0, "valid_pixel_count": 0,
+                                 "nodata_or_nonfinite_pixel_count": 0}
+                else:
+                    values = src.read(1, window=clipped, masked=True)
+                    data = np.asarray(values.data)
+                    invalid = np.ma.getmaskarray(values) | ~np.isfinite(data)
+                    total = int(data.size)
+                    invalid_count = int(np.count_nonzero(invalid))
+                    full_scan = {
+                        "window": [int(clipped.col_off), int(clipped.row_off),
+                                   int(clipped.width), int(clipped.height)],
+                        "scanned_pixel_count": total,
+                        "valid_pixel_count": total - invalid_count,
+                        "nodata_or_nonfinite_pixel_count": invalid_count,
+                    }
     return {
         "tile": tile, "download_url": url, "archive_bytes": archive_bytes,
         "raster_member": info.filename, "raster_uncompressed_bytes": info.file_size,
         "landmark_coverage_checks": covered, **report,
         "valid_sample_ids": valid_sample_ids if sample_points is not None else None,
-        "sampled_valid_pixel_count": len(valid_sample_ids) if sample_points is not None else None,
+        "sampled_valid_pixel_count": len(valid_sample_ids) if sample_points is not None else None,\n        "full_resolution_scan": full_scan,
         "source_product": "PASDA USGS LiDAR 2017 Bare Earth DEM tile index",
         "source_bare_earth_verified": True,
         "vertical_datum_confirmation": "PASDA project metadata: NAVD88 (GEOID12B), metres",
