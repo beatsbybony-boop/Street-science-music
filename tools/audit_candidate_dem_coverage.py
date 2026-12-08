@@ -115,6 +115,13 @@ def audit(candidate_path, output_path, grid_size=51):
     missing_ids = [i for i in range(len(sample_points)) if i not in valid_ids]
     tested = [sample_locations[i] for i in missing_ids]
     complete = not failures and not tested and bool(reports)
+    scan_reports = [r.get("full_resolution_scan") for r in reports]
+    full_scan_pixels = sum((r or {}).get("scanned_pixel_count", 0) for r in scan_reports)
+    full_scan_valid = sum((r or {}).get("valid_pixel_count", 0) for r in scan_reports)
+    full_scan_nodata = sum((r or {}).get("nodata_or_nonfinite_pixel_count", 0) for r in scan_reports)
+    full_scan_complete = (not failures and bool(scan_reports) and
+                          all(r is not None and r.get("scanned_pixel_count", 0) > 0
+                              for r in scan_reports) and full_scan_nodata == 0)
     result = {
         "candidate": str(candidate_path),
         "candidate_crs": "EPSG:32618",
@@ -156,6 +163,8 @@ def audit(candidate_path, output_path, grid_size=51):
         raise RuntimeError(f"{len(failures)} DEM tiles failed metadata/source validation.")
     if not complete:
         raise RuntimeError(f"DEM pixel coverage leaves {len(tested)} sampled map points uncovered or masked.")
+    if not full_scan_complete:
+        raise RuntimeError("Full-resolution DEM scan is incomplete or contains NoData/nonfinite pixels.")
     return result
 
 
