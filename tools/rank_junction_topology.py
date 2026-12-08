@@ -14,6 +14,7 @@ from pathlib import Path
 def junctions(features, local=False, snap=1.5):
     adjacency = defaultdict(list)
     points = {}
+    neighbours = defaultdict(set)
     for feature in features:
         props = feature.get("properties") or {}
         if local and props.get("kind") != "road_segment":
@@ -38,7 +39,9 @@ def junctions(features, local=False, snap=1.5):
                     points[node] = point[:2]
                     dx, dy = other[0] - point[0], other[1] - point[1]
                     adjacency[node].append(math.atan2(dy, dx) % (2 * math.pi))
+                    neighbours[node].add(other_node := (nb if node == na else na))
     result = []
+    degree_by_node = {node: len(bearings) for node, bearings in adjacency.items()}
     for node, bearings in adjacency.items():
         if len(bearings) < 3:
             continue
@@ -49,16 +52,20 @@ def junctions(features, local=False, snap=1.5):
             if i == len(bearings) - 1:
                 nxt += 2 * math.pi
             gaps.append((nxt - angle) / (2 * math.pi))
+        neighbour_degrees = sorted(degree_by_node.get(other, 0) for other in neighbours[node])
         result.append({"node": node, "xy": points[node], "degree": len(bearings),
-                       "gaps": sorted(gaps)})
+                       "gaps": sorted(gaps), "neighbour_degrees": neighbour_degrees})
     return result
 
 
 def signature_distance(a, b):
     if a["degree"] != b["degree"]:
         return None
-    # Sorted cyclic angular gaps are invariant to global rotation and reflection.
-    return sum(abs(x-y) for x, y in zip(a["gaps"], b["gaps"]))
+    # Angular gaps ignore absolute orientation; neighbour degrees add local context.
+    angular = sum(abs(x-y) for x, y in zip(a["gaps"], b["gaps"]))
+    profile_a, profile_b = a["neighbour_degrees"], b["neighbour_degrees"]
+    profile = sum(abs(x-y) for x, y in zip(profile_a, profile_b)) / max(1, len(profile_a))
+    return angular + 0.15 * profile
 
 
 def rank(local, county, limit=8):
@@ -104,7 +111,7 @@ def main():
     county = junctions(county_data.get("features", []), local=False)
     matches = rank(local, county, max(1, args.limit))
     result = {
-        "method": "degree plus sorted cyclic bearing-gap signature",
+        "method": "degree, sorted cyclic bearing-gap signature, and adjacent-node degree profile",
         "local_junction_count": len(local),
         "county_junction_count": len(county),
         "matches": matches,
