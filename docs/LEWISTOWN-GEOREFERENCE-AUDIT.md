@@ -333,3 +333,25 @@ CI runs those tests.
 
 Layer metadata:
 https://apps.pasda.psu.edu/arcgis/rest/services/PA_Lidar_Navigator/MapServer/31
+
+## Official County-road proximity audit result (2026-12-08)
+
+The host-preview workflow now fetches the County centerlines and runs
+`tools/audit_landmark_road_proximity.py` against the five provisional landmark
+coordinates. The latest completed report checked 4,597 County road segments.
+Nearest centerline distances were:
+
+| Provisional control | Nearest County road | Distance |
+| --- | --- | ---: |
+| Monument Square | N MAIN ST | 18.30 m |
+| Embassy Theatre | N WAYNE ST | 7.86 m |
+| Lewistown Station | HELEN ST (GRANVILLE municipality) | 28.42 m |
+| Mitchell Field | LINDBERGH WAY | 111.19 m |
+| Old Stone Arch Bridge | S MAIN ST | 18.47 m |
+
+These are coordinate sanity checks only. The large Mitchell Field offset and
+the station's municipality attribution are reasons to revisit those control
+coordinates and the meaning of their game-map marker positions. The audit does
+not match game-road geometry to County-road geometry, solve map origin or
+rotation, or authorize terrain baking. The generated game graph remains in
+local coordinates until a verified transform is recovered.
