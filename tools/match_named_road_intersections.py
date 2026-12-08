@@ -62,18 +62,18 @@ def local_junctions(source):
     if len(nodes) != len(links):
         raise ValueError("local node and adjacency counts differ")
     match = re.search(
-        r"const char \\*const street_name\\[\\d+\\]\\s*=\\s*\\{([\\s\\S]*?)\\};",
+        r"const char \*const street_name\[\d+\]\s*=\s*\{([\s\S]*?)\};",
         source)
     if not match:
         raise ValueError("could not read local street-name table")
-    names = [m.group(1) for m in re.finditer(r'"((?:[^"\\\\]|\\\\.)*)"', match.group(1))]
+    names = [m.group(1) for m in re.finditer(r'"((?:[^"\\]|\\.)*)"', match.group(1))]
     body = array_body(source, "const uint8_t map_street[MAP_H/2][MAP_W/2]")
-    values = [int(v) for v in re.findall(r"\\d+", body)]
+    values = [int(v) for v in re.findall(r"\d+", body)]
     if len(values) != 256 * 256:
         raise ValueError(f"map_street has {len(values)} values, expected 65536")
     street_grid = [values[y * 256:(y + 1) * 256] for y in range(256)]
     header = MAP_H.read_text(encoding="utf-8")
-    core_match = re.search(r"^#define\\s+GIS_CORE_NODES\\s+(\\d+)\\s*$", header, re.M)
+    core_match = re.search(r"^#define\s+GIS_CORE_NODES\s+(\d+)\s*$", header, re.M)
     if not core_match:
         raise ValueError("could not read GIS_CORE_NODES")
     core_count = int(core_match.group(1))
@@ -156,7 +156,7 @@ def main():
     }
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(result, indent=2) + "\\n", encoding="utf-8")
+    out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: result[k] for k in (
         "local_junctions_with_names", "county_intersections",
         "ranked_junctions", "unique_strong_candidates", "georeference_status")}))
