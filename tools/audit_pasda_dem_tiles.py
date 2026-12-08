@@ -89,7 +89,7 @@ def inspect_tile(tile, temp_root):
             transform = Transformer.from_crs(4326, 6347, always_xy=True)
             covered = {}
             bounds = src.bounds
-            for name, (lon, lat) in CONTROLS[tile].items():
+            for name, (lon, lat) in CONTROLS.get(tile, {}).items():
                 x, y = transform.transform(lon, lat)
                 covered[name] = (bounds.left <= x <= bounds.right and
                                  bounds.bottom <= y <= bounds.top)
