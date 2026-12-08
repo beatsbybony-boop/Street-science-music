@@ -91,6 +91,26 @@ def local_junctions(source):
                 sid = street_grid[yy][xx]
                 if 0 < sid < len(names) and names[sid].strip():
                     ids.add(sid)
+        # Sample along each incident road edge as well as around the junction.
+        # map_street is a coarse 2x2-tile raster, so edge sampling often finds
+        # the cross-street name that is absent from the junction cell itself.
+        for target in adjacent:
+            if not 0 <= target < core_count:
+                continue
+            ex, ey = nodes[target]
+            edge_ids = []
+            for fraction in (0.2, 0.4, 0.6, 0.8):
+                px = sx + (ex - sx) * fraction
+                py = sy + (ey - sy) * fraction
+                gx = max(0, min(255, int(px // 128)))
+                gy = max(0, min(255, int(py // 128)))
+                sid = street_grid[gy][gx]
+                if 0 < sid < len(names) and names[sid].strip():
+                    edge_ids.append(sid)
+            if edge_ids:
+                counts = {sid: edge_ids.count(sid) for sid in set(edge_ids)}
+                dominant = max(counts.values())
+                ids.update(sid for sid, count in counts.items() if count == dominant)
         local_names = sorted(names[sid] for sid in ids)
         if local_names:
             result.append({
