@@ -32,6 +32,8 @@ def read_control_points(path):
 def projected_search_bbox(points, margin_m=1500.0):
     if margin_m < 0 or margin_m > 10000:
         raise ValueError("margin must be between 0 and 10000 metres")
+    if not points or any(not (-180 <= lon <= 180 and -90 <= lat <= 90) for lon, lat in points):
+        raise ValueError("points must contain valid WGS84 longitude/latitude pairs")
     project = Transformer.from_crs(4326, 3857, always_xy=True)
     projected = [project.transform(lon, lat) for lon, lat in points]
     return (
