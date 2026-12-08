@@ -71,6 +71,7 @@ jobs:
             build/lewistown_local_roads.json
             build/mifflin_reference_roads.geojson
             build/landmark_road_proximity.json
+            build/county_intersection_inventory.json
             build/landmark_split_audit.json
             build/local_road_topology.json
             build/pasda_lidar_tile_candidates.json
