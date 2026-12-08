@@ -6,10 +6,13 @@ County EPSG:3857 centerlines and lists nearby road names. It does not match
 those points to local game-graph nodes or solve a map transform.
 """
 import argparse
+import csv
 import json
 import math
 from collections import defaultdict
 from pathlib import Path
+
+from pyproj import Transformer
 
 NAME_KEYS = ("STREET", "ROAD", "NAME", "FULLNAME", "LABEL")
 
@@ -133,16 +136,53 @@ def inventory(collection, tolerance=1.0):
     return sorted(result, key=lambda p: (p["x"], p["y"]))
 
 
+def nearest_landmark_intersections(points, controls, count=5):
+    """Find nearby County junction candidates for each geographic landmark.
+
+    Distances are geographic proximity only; this does not assert that a
+    landmark marker or any game-graph node corresponds to a County junction.
+    """
+    transform = Transformer.from_crs("EPSG:4326", "EPSG:3857", always_xy=True)
+    result = []
+    for control in controls:
+        x, y = transform.transform(float(control["longitude"]), float(control["latitude"]))
+        ranked = sorted(
+            ((math.hypot(p["x"]-x, p["y"]-y), p) for p in points),
+            key=lambda item: item[0]
+        )[:count]
+        result.append({
+            "name": control["name"],
+            "game_tile_marker": [int(control["tile_x"]), int(control["tile_y"])],
+            "nearest_county_intersections": [
+                {"distance_m": round(distance, 2), "x": p["x"], "y": p["y"],
+                 "road_names": p["road_names"]}
+                for distance, p in ranked
+            ]
+        })
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("roads", help="County centerline GeoJSON in EPSG:3857")
     parser.add_argument("--tolerance-m", type=float, default=1.0)
+    parser.add_argument("--controls", help="CSV of geographic landmark controls")
+    parser.add_argument("--nearest-per-control", type=int, default=5)
     parser.add_argument("--out", default="build/county_intersection_inventory.json")
     args = parser.parse_args()
     if not 0.1 <= args.tolerance_m <= 5:
         parser.error("--tolerance-m must be between 0.1 and 5 metres")
     source = json.loads(Path(args.roads).read_text(encoding="utf-8"))
     points = inventory(source, args.tolerance_m)
+    controls = []
+    if args.controls:
+        with open(args.controls, newline="", encoding="utf-8") as stream:
+            controls = list(csv.DictReader(stream))
+        required = {"name", "tile_x", "tile_y", "longitude", "latitude"}
+        if controls and not required.issubset(controls[0]):
+            parser.error("--controls CSV is missing required columns")
+    if not 1 <= args.nearest_per_control <= 20:
+        parser.error("--nearest-per-control must be between 1 and 20")
     result = {
         "coordinate_system": "EPSG:3857; County centerline coordinates",
         "tolerance_m": args.tolerance_m,
@@ -150,7 +190,9 @@ def main():
         "source_feature_count": len(source.get("features", [])),
         "georeference_status": "not_attempted",
         "warning": "These are County-only intersection candidates. No game-road correspondence or map transform is asserted.",
-        "intersections": points
+        "intersections": points,
+        "nearest_landmark_candidates": nearest_landmark_intersections(
+            points, controls, args.nearest_per_control) if controls else []
     }
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
