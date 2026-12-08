@@ -284,3 +284,20 @@ The next terrain operation remains blocked on the Step 3 map transform.
 Even a correctly sourced 1 m DEM cannot be sampled into the game map until
 the tile origin, orientation and scale are verified. No terrain heights have
 been baked or enabled by this step.
+
+
+## Step 4 — PASDA distribution paths confirmed (2026-12-08)
+
+The PASDA data-summary page for **USGS QL2 LiDAR for Mifflin County, PA 2017** links to the public download directory. Its county-level bare-earth DEM distribution is organized under:
+
+- `https://www.pasda.psu.edu/download/usgs/LiDAR2017/By_County/Bare_Earth_DEM/Tiles/`
+- Mifflin county tile archive: `Mifflin_Bare_Earth_DEM_tiles.zip` (about 3.27 GB)
+- County mosaic archive: `https://www.pasda.psu.edu/download/usgs/LiDAR2017/By_County/Bare_Earth_DEM/Mosaic/Mifflin_Bare_Earth_DEM_mosaic.zip` (about 4.43 GB)
+
+The distribution also exposes a small ancillary tile-layout shapefile archive:
+
+`https://www.pasda.psu.edu/download/usgs/LiDAR2017/Ancillary_files/Shapefiles/140G0218F0041_TileLayout.zip`
+
+This is a better next step than downloading the entire multi-gigabyte county archive: inspect the tile-layout geometry/attributes, determine which 1,500 m tiles intersect the eventual verified game extent, and retrieve only those DEM tiles if the distribution exposes them individually. The tile-layout archive has been located but not yet downloaded or inspected; no tile IDs or individual DEM URLs are asserted here.
+
+The PASDA listing confirms the source product includes tiled bare-earth DEMs, while the metadata specifies NAD83(2011) / UTM Zone 18 metres and NAVD88 (GEOID12B) metres. A candidate file still must pass the repository's GeoTIFF metadata audit and have its product provenance verified before baking.
