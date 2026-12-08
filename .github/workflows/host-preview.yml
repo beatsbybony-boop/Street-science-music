@@ -30,6 +30,7 @@ jobs:
         run: python3 tools/fetch_county_buildings.py --bbox -8638896.14 4949869.19 -8632296.14 4956469.19 --out build/lewistown_buildings.geojson
       - name: Export County orthophoto for new map reference
         run: python3 tools/fetch_county_orthophoto.py --bbox -8638896.14 4949869.19 -8632296.14 4956469.19 --size 2048 --out build/lewistown_county_orthophoto.jpg
+      - name: Test landmark-to-road proximity audit
         run: python3 tests/test_landmark_road_proximity.py
       - name: Test County road intersection inventory
         run: python3 tests/test_county_intersections.py
@@ -90,6 +91,7 @@ jobs:
             build/lewistown_local_roads.json
             build/mifflin_reference_roads.geojson
             build/lewistown_buildings.geojson
+            build/lewistown_county_orthophoto.jpg
             build/landmark_road_proximity.json
             build/county_intersection_inventory.json
             build/landmark_split_audit.json
