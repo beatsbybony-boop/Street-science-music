@@ -58,16 +58,17 @@ def main():
     # independent holdout gate. Revisit this assertion when controls are
     # replaced by surveyed/cross-checked road-intersection points.
     actual_controls = ROOT / "data" / "lewistown_landmark_controls.csv"
-    actual_out = root / "actual_audit.json"
-    result = subprocess.run(
-        [sys.executable, str(SCRIPT), str(actual_controls), "--out", str(actual_out)],
-        text=True, capture_output=True, check=False,
-    )
-    assert result.returncode == 0, result.stderr
-    actual = json.loads(actual_out.read_text())
-    assert actual["candidate_split_count"] == 10
-    assert actual["verified"] is False
-    assert actual["best_candidate"]["check_max_residual_m"] > 8.0
+    with tempfile.TemporaryDirectory() as actual_temp:
+        actual_out = Path(actual_temp) / "actual_audit.json"
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), str(actual_controls), "--out", str(actual_out)],
+            text=True, capture_output=True, check=False,
+        )
+        assert result.returncode == 0, result.stderr
+        actual = json.loads(actual_out.read_text())
+        assert actual["candidate_split_count"] == 10
+        assert actual["verified"] is False
+        assert actual["best_candidate"]["check_max_residual_m"] > 8.0
 
     print("Landmark split audit tests passed: valid independent splits and rejected scale mismatch.")
 
