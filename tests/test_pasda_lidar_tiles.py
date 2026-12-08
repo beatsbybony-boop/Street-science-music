@@ -39,7 +39,35 @@ def main():
         assert "bad query" in str(exc)
     else:
         raise AssertionError("ArcGIS error payload was not rejected")
-    print("PASDA tile-index tests passed: query params, tile fields, geometry, API errors.")
+    class FakeResponse:
+        def __init__(self, payload):
+            self.payload = payload
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self):
+            import json
+            return json.dumps(self.payload).encode("utf-8")
+
+    calls = []
+    pages = [
+        {"features": [{"attributes": {"Name": "tile-1", "Bare_Earth_DEM": "one.img"},
+                       "geometry": {"rings": []}}], "exceededTransferLimit": True},
+        {"features": [{"attributes": {"Name": "tile-2", "Bare_Earth_DEM": "two.img"},
+                       "geometry": {"rings": []}}], "exceededTransferLimit": False},
+    ]
+    def fake_opener(request, timeout=60):
+        calls.append(request.full_url)
+        return FakeResponse(pages[len(calls) - 1])
+
+    fetched = module.fetch_tiles((-77.59, 40.58, -77.55, 40.61), opener=fake_opener)
+    assert [row["tile_name"] for row in fetched] == ["tile-1", "tile-2"]
+    assert len(calls) == 2
+    assert "resultOffset=0" in calls[0]
+    assert "resultOffset=1" in calls[1]
+
+    print("PASDA tile-index tests passed: query params, tile fields, geometry, API errors, pagination.")
 
 
 if __name__ == "__main__":
