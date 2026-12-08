@@ -228,3 +228,29 @@ These coordinate pins and generated map positions still require verification aga
 actual road intersections and the County road centerline layer. The outlier likely
 indicates at least one landmark position is approximate or mismatched; it must not
 be hidden by averaging or loosening tolerances.
+
+## Step 3 closeout review — 2026-12-08
+
+The latest development commit was validated by both GitHub Actions workflows:
+
+- PSP build: successful; EBOOT build and artifact upload completed.
+- Host preview: successful; Python GIS/tool checks, georeference safety tests,
+  County multipart-road geometry tests, landmark scale audit, road-graph export,
+  full map/vehicle-road validation, host renderer compilation, and spawn/driving
+  smoke render all completed successfully.
+
+These results validate the existing game data and build pipeline. They do not
+validate geographic alignment. The map still has no recovered source generator,
+OSM extract, source bounds, CRS, origin, or axis convention. The provisional
+landmark ratios remain inconsistent with the 2.4 m runtime tile size, and the
+Monument Square–Embassy pair remains an outlier. The official County road-centerline
+retrieval utility is ready, but it requires a defensible geographic extent; supplying
+an arbitrary extent would not establish that the game streets match the County data.
+
+**Step 3 is therefore not honestly closable yet.** Its code/build checks are complete,
+but the core real-world road-network match is blocked on recovering the source map
+transform or obtaining enough verified road-intersection controls. No map scale,
+origin, rotation, road geometry, or terrain was changed as part of this closeout.
+The next valid action is to obtain the original map-generation input/metadata or
+match several clearly identifiable intersections in the generated map to County
+centerlines, then run the independent fit/check georeference workflow.
