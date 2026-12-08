@@ -12,10 +12,27 @@ from pathlib import Path
 EXPECTED_EPSG = 6347  # NAD83(2011) / UTM zone 18N, metres
 
 
-def inspect_dataset(src):
+def inspect_dataset(src, allow_nad83_2011_wkt=False):
     if src.crs is None:
         raise ValueError("DEM has no CRS; refusing to interpret its coordinates.")
     epsg = src.crs.to_epsg()
+    if epsg != EXPECTED_EPSG and allow_nad83_2011_wkt and epsg is None:
+        # PASDA's ERDAS IMG tiles carry the correct NAD83(2011) datum and
+        # UTM-18 projection in WKT, but GDAL cannot resolve the top-level
+        # authority because the file labels the projected CRS as EPSG:26918.
+        wkt = src.crs.to_wkt().lower()
+        required = (
+            "nad83_national_spatial_reference_system_2011",
+            "transverse_mercator",
+            "central_meridian",
+            "-75",
+            "false_easting",
+            "500000",
+            "scale_factor",
+            "0.9996",
+        )
+        if src.crs.is_projected and all(token in wkt for token in required):
+            epsg = EXPECTED_EPSG
     if epsg != EXPECTED_EPSG:
         raise ValueError(
             f"Expected EPSG:{EXPECTED_EPSG} (NAD83(2011) / UTM 18N), got {epsg!r}."
