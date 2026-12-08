@@ -77,7 +77,7 @@ def main():
     report["source_file"] = str(Path(args.dem))
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
+    out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: report[k] for k in (
         "source_file", "crs", "cell_size_m", "width", "height",
         "bounds_utm_m", "vertical_datum_tag", "source_bare_earth_verified"
