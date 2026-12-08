@@ -13,7 +13,7 @@ jobs:
       - name: Install GIS validation dependencies
         run: python3 -m pip install --user numpy pyproj rasterio
       - name: Validate elevation pipeline scripts
-        run: python3 -m py_compile tools/fit_map_georef.py tools/bake_lidar_terrain.py tools/fetch_lewistown_dem.py tools/export_map_road_graph.py tools/fetch_mifflin_roads.py tests/test_georef.py tests/test_county_roads.py tests/test_legacy_dem_guard.py tools/audit_landmark_scale.py tests/test_landmark_scale.py tools/inspect_lidar_dem.py tests/test_lidar_source_audit.py tools/find_pasda_lidar_tiles.py tests/test_pasda_lidar_tiles.py tools/audit_pasda_dem_tiles.py tools/fetch_lewistown_reference_roads.py tests/test_reference_roads_extent.py tools/audit_landmark_road_proximity.py tests/test_landmark_road_proximity.py tools/audit_local_road_topology.py tests/test_local_road_topology.py tools/audit_landmark_splits.py tests/test_landmark_splits.py tools/audit_county_intersections.py tests/test_county_intersections.py tools/rank_junction_topology.py tests/test_junction_topology.py
+        run: python3 -m py_compile tools/fit_map_georef.py tools/bake_lidar_terrain.py tools/fetch_lewistown_dem.py tools/export_map_road_graph.py tools/fetch_mifflin_roads.py tests/test_georef.py tests/test_county_roads.py tests/test_legacy_dem_guard.py tools/audit_landmark_scale.py tests/test_landmark_scale.py tools/inspect_lidar_dem.py tests/test_lidar_source_audit.py tools/find_pasda_lidar_tiles.py tests/test_pasda_lidar_tiles.py tools/audit_pasda_dem_tiles.py tools/fetch_lewistown_reference_roads.py tests/test_reference_roads_extent.py tools/audit_landmark_road_proximity.py tests/test_landmark_road_proximity.py tools/audit_local_road_topology.py tests/test_local_road_topology.py tools/audit_landmark_splits.py tests/test_landmark_splits.py tools/audit_county_intersections.py tests/test_county_intersections.py tools/rank_junction_topology.py tests/test_junction_topology.py tools/build_reference_road_preview.py tests/test_reference_road_preview.py
       - name: Test LiDAR source metadata audit
         run: python3 tests/test_lidar_source_audit.py
       - name: Test PASDA LiDAR tile-index query
@@ -59,6 +59,10 @@ jobs:
         run: python3 tools/export_map_road_graph.py --out build/lewistown_local_roads.json
       - name: Rank local junctions against County topology (diagnostic only)
         run: python3 tools/rank_junction_topology.py --local build/lewistown_local_roads.json --county build/mifflin_reference_roads.geojson --out build/junction_topology_matches.json
+      - name: Test independent County-road reference preview
+        run: python3 tests/test_reference_road_preview.py
+      - name: Build independent north-up County-road preview (not runtime map)
+        run: python3 tools/build_reference_road_preview.py --roads build/mifflin_reference_roads.geojson --out build/lewistown_reference_preview.geojson
       - name: Validate full map and vehicle road graph
         run: python3 tools/validate_map.py
       - name: Build software-renderer test harness
@@ -78,7 +82,7 @@ jobs:
             build/county_intersection_inventory.json
             build/landmark_split_audit.json
             build/local_road_topology.json
-            build/junction_topology_matches.json
+            build/junction_topology_matches.json\n            build/lewistown_reference_preview.geojson
             build/pasda_lidar_tile_candidates.json
             build/pasda_selected_dem_audit.json
             game_host
