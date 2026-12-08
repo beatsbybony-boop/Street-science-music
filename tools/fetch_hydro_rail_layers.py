@@ -8,9 +8,12 @@ LAYERS={"active_rail":10,"inactive_rail":11,"waterbody":22,"flowline":23}
 
 
 def esri_geometry_to_geojson(geometry):
-    """Convert ArcGIS REST geometry objects to GeoJSON geometry objects."""
+    """Normalize ArcGIS REST or GeoJSON geometry objects."""
     if not geometry:
         return None
+    # ArcGIS can return GeoJSON directly when f=geojson is requested.
+    if geometry.get("type") in ("LineString", "MultiLineString", "Polygon", "MultiPolygon", "Point"):
+        return geometry
     if "paths" in geometry or "curvePaths" in geometry:
         # ArcGIS may return true curves; request densified paths below and
         # retain a defensive endpoint fallback for curvePaths responses.
@@ -55,7 +58,7 @@ def query(layer_id, bbox):
     params={"where":"1=1",
             "geometry":json.dumps({"xmin":bbox[0],"ymin":bbox[1],"xmax":bbox[2],"ymax":bbox[3],"spatialReference":{"wkid":4269}}),
             "geometryType":"esriGeometryEnvelope","inSR":4269,"spatialRel":"esriSpatialRelIntersects",
-            "outFields":"*","returnGeometry":"true","returnTrueCurves":"false","outSR":3857,"f":"json"}
+            "outFields":"*","returnGeometry":"true","returnTrueCurves":"false","outSR":3857,"f":"geojson"}
     url=f"{ROOT}/{layer_id}/query?"+urllib.parse.urlencode(params)
     req=urllib.request.Request(url,headers={"User-Agent":"StreetSciencePSP-map-builder/1.0"})
     with urllib.request.urlopen(req,timeout=90) as response: data=json.loads(response.read().decode("utf-8"))
