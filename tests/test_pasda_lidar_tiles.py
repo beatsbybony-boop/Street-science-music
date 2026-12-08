@@ -67,6 +67,18 @@ def main():
     assert "resultOffset=0" in calls[0]
     assert "resultOffset=1" in calls[1]
 
+    # A transient ArcGIS HTTP 500 should be retried before failing the run.
+    from urllib.error import HTTPError
+    retry_calls = []
+    def flaky_opener(request, timeout=60):
+        retry_calls.append(request.full_url)
+        if len(retry_calls) == 1:
+            raise HTTPError(request.full_url, 500, "temporary outage", {}, None)
+        return FakeResponse({"features": [], "exceededTransferLimit": False})
+    retried = module.fetch_tiles((-77.59, 40.58, -77.55, 40.61),
+                                 opener=flaky_opener, sleep=lambda _: None)
+    assert retried == [] and len(retry_calls) == 2
+
     print("PASDA tile-index tests passed: query params, tile fields, geometry, API errors, pagination.")
 
 
