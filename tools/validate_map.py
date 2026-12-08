@@ -49,7 +49,7 @@ def main():
 
     road_tiles = {
         "T_ROAD", "T_RD_N", "T_RD_S", "T_RD_W", "T_RD_E",
-        "T_XWALK_H", "T_XWALK_V", "T_TRK_N", "T_TRK_S",
+        "T_XWALK_H", "T_XWALK_V", "T_TRK_N", "T_TRK_S", "T_DIRT_TRACK",
     }
     adjacency = [[] for _ in range(nodes)]
     reciprocal_edges = set()
