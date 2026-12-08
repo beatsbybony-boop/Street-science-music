@@ -138,7 +138,7 @@ def build(source, anchor, buildings=None):
         "occupied_road_pixels": occupied,
         "runtime_map_modified": False,
         "limitations": [
-            "road-only candidate; no buildings, river mask, rail, terrain, or driving graph yet",
+            "road and building footprint candidate; river mask, rail, terrain, and driving graph are separate pending layers",
             "5 km extent is a documented prototype window, not a claim that the oblique image supplies scale",
             "must be visually checked against orthographic imagery before runtime integration"
         ]
