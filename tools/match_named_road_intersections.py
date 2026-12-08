@@ -46,6 +46,78 @@ def name_similarity(first, second):
     containment = overlap / min(len(a), len(b))
     return 0.65 * jaccard + 0.35 * containment
 
+DIRECTION_TOKENS = {"N", "S", "E", "W"}
+ROAD_TYPE_TOKENS = {
+    "ST", "AVE", "RD", "DR", "LN", "BLVD", "CT", "CIR", "HWY",
+    "ALY", "PKWY", "TER", "PL", "EXT", "RTE",
+}
+
+
+def normalize_road_family(value):
+    """Return a base street-name key when source datasets omit direction/type."""
+    tokens = list(normalize_name(value))
+    if tokens and tokens[0] in DIRECTION_TOKENS:
+        tokens.pop(0)
+    if tokens and tokens[-1] in ROAD_TYPE_TOKENS:
+        tokens.pop()
+    return tuple(tokens)
+
+
+def road_family_similarity(first, second):
+    a, b = set(normalize_road_family(first)), set(normalize_road_family(second))
+    if not a or not b:
+        return 0.0
+    if a == b:
+        return 1.0
+    overlap = len(a & b)
+    if not overlap:
+        return 0.0
+    jaccard = overlap / len(a | b)
+    containment = overlap / min(len(a), len(b))
+    return 0.65 * jaccard + 0.35 * containment
+
+
+def family_intersection_score(local_names, county_names):
+    """Compare distinct base road families, avoiding double-counting N/S Main."""
+    def unique_families(names):
+        result = {}
+        for name in sorted({str(n) for n in names if str(n).strip()}):
+            key = normalize_road_family(name)
+            if key:
+                result.setdefault(key, name)
+        return list(result.values())
+
+    local = unique_families(local_names)
+    county = unique_families(county_names)
+    if not local or not county:
+        return 0.0
+    forward = [max(road_family_similarity(a, b) for b in county) for a in local]
+    reverse = [max(road_family_similarity(b, a) for a in local) for b in county]
+    return (sum(forward) / len(forward) + sum(reverse) / len(reverse)) / 2.0
+
+
+def matched_family_pairs(local_names, county_names, threshold=0.65):
+    candidates = []
+    for local_name in local_names:
+        for county_name in county_names:
+            score = road_family_similarity(local_name, county_name)
+            if score >= threshold:
+                candidates.append((score, local_name, county_name))
+    candidates.sort(reverse=True)
+    used_local, used_county, pairs = set(), set(), []
+    for score, local_name, county_name in candidates:
+        local_key = normalize_road_family(local_name)
+        county_key = normalize_road_family(county_name)
+        if local_key in used_local or county_key in used_county:
+            continue
+        used_local.add(local_key)
+        used_county.add(county_key)
+        pairs.append({
+            "local": local_name, "county": county_name,
+            "score": round(score, 4)
+        })
+    return pairs
+
 
 def intersection_name_score(local_names, county_names):
     local = sorted({str(n) for n in local_names if str(n).strip()})
@@ -145,21 +217,34 @@ def rank_matches(local, county, limit=5):
     ranked = []
     for junction in local:
         candidates = []
+        family_candidates = []
         for point in county:
             road_names = sorted(set(point.get("road_names") or []))
             score = intersection_name_score(junction["local_names"], road_names)
-            if score <= 0:
-                continue
             pairs = matched_name_pairs(junction["local_names"], road_names)
-            candidates.append({
-                "score": round(score, 4),
-                "matched_name_count": len(pairs),
-                "matched_names": pairs,
-                "county_xy_m": [point.get("x"), point.get("y")],
-                "county_names": road_names
-            })
+            if score > 0:
+                candidates.append({
+                    "score": round(score, 4),
+                    "matched_name_count": len(pairs),
+                    "matched_names": pairs,
+                    "county_xy_m": [point.get("x"), point.get("y")],
+                    "county_names": road_names
+                })
+            family_score = family_intersection_score(junction["local_names"], road_names)
+            family_pairs = matched_family_pairs(junction["local_names"], road_names)
+            if family_score > 0:
+                family_candidates.append({
+                    "score": round(family_score, 4),
+                    "matched_name_count": len(family_pairs),
+                    "matched_names": family_pairs,
+                    "county_xy_m": [point.get("x"), point.get("y")],
+                    "county_names": road_names
+                })
         candidates.sort(key=lambda item: (item["score"], item["matched_name_count"]), reverse=True)
+        family_candidates.sort(
+            key=lambda item: (item["score"], item["matched_name_count"]), reverse=True)
         top = candidates[:limit]
+        family_top = family_candidates[:limit]
         top_score = top[0]["score"] if top else 0.0
         second_score = top[1]["score"] if len(top) > 1 else 0.0
         ranked.append({
@@ -167,7 +252,12 @@ def rank_matches(local, county, limit=5):
             "game_tile": junction["tile"], "local_names": junction["local_names"],
             "top_score": top_score,
             "top_margin": round(top_score - second_score, 4),
-            "candidates": top
+            "candidates": top,
+            "family_top_score": family_top[0]["score"] if family_top else 0.0,
+            "family_top_margin": round(
+                family_top[0]["score"] - (family_top[1]["score"] if len(family_top) > 1 else 0.0), 4
+            ) if family_top else 0.0,
+            "family_candidates": family_top
         })
     ranked.sort(key=lambda item: (item["top_score"], item["top_margin"]), reverse=True)
     top_keys = {}
@@ -176,6 +266,12 @@ def rank_matches(local, county, limit=5):
             xy = item["candidates"][0]["county_xy_m"]
             key = tuple(round(float(v), 1) for v in xy)
             top_keys[key] = top_keys.get(key, 0) + 1
+    family_top_keys = {}
+    for item in ranked:
+        if item["family_candidates"]:
+            xy = item["family_candidates"][0]["county_xy_m"]
+            key = tuple(round(float(v), 1) for v in xy)
+            family_top_keys[key] = family_top_keys.get(key, 0) + 1
     for item in ranked:
         best = item["candidates"][0] if item["candidates"] else None
         key = tuple(round(float(v), 1) for v in best["county_xy_m"]) if best else None
@@ -187,6 +283,16 @@ def rank_matches(local, county, limit=5):
             and item["top_score"] >= 0.75
             and item["top_margin"] >= 0.10
             and top_keys.get(key) == 1
+        )
+        family_best = item["family_candidates"][0] if item["family_candidates"] else None
+        family_key = tuple(round(float(v), 1) for v in family_best["county_xy_m"]) if family_best else None
+        item["unique_family_candidate"] = bool(
+            family_best
+            and len(family_best["county_names"]) >= 2
+            and family_best["matched_name_count"] >= 2
+            and item["family_top_score"] >= 0.75
+            and item["family_top_margin"] >= 0.10
+            and family_top_keys.get(family_key) == 1
         )
     return ranked
 
@@ -201,8 +307,11 @@ def main():
     local = local_junctions(source)
     ranked = rank_matches(local, county_data.get("intersections", []))
     strong = [item for item in ranked if item["unique_strong_candidate"]]
+    family_strong = [item for item in ranked if item["unique_family_candidate"]]
     result = {
-        "method": "normalized street-name overlap at local graph junctions",
+        "method": "normalized street-name overlap plus direction/type-insensitive road-family candidates",
+        "unique_family_candidates_are_diagnostic_only": True,
+        "unique_family_candidate_count": len(family_strong),
         "local_junctions_with_names": len(local),
         "county_intersections": county_data.get("intersection_count", 0),
         "ranked_junctions": len(ranked),
@@ -220,7 +329,8 @@ def main():
     out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: result[k] for k in (
         "local_junctions_with_names", "county_intersections",
-        "ranked_junctions", "unique_strong_candidates", "georeference_status")}))
+        "ranked_junctions", "unique_strong_candidates",
+        "unique_family_candidate_count", "georeference_status")}))
 
 
 if __name__ == "__main__":
