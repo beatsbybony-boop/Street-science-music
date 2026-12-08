@@ -138,7 +138,7 @@ def audit(candidate_path, output_path, grid_size=51):
     Path(output_path).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: result[k] for k in (
         "tile_names_selected", "tile_count_selected", "tile_failures",
-        "coverage_grid", "coverage_by_raster_bounds_complete",
+        "coverage_grid", "coverage_by_valid_dem_pixels_complete",
         "terrain_baking_authorized")}, indent=2))
     if failures:
         raise RuntimeError(f"{len(failures)} DEM tiles failed metadata/source validation.")
