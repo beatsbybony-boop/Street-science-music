@@ -188,3 +188,43 @@ the acceptance residual on separate rows marked `check`. At least three fit
 controls and two held-out checks are required. The terrain baker also rejects
 older manifests that do not record these independent-check counts and residuals.
 This is a stricter safety gate; it does not yet establish the missing map transform.
+
+
+## Pairwise landmark scale diagnostic
+
+A separate diagnostic was added on 2026-12-08. It compares ground distances between
+named landmark pairs with their distances in the generated tile map. This avoids
+pretending that pair distances alone can solve the map's origin, rotation, or axis
+direction. It is a diagnostic only and does not produce a georeference manifest.
+
+The provisional control table uses the generated positions for Monument Square,
+Embassy Theatre, Lewistown Station, Mitchell Field, and Old Stone Arch Bridge.
+Their published coordinate references are listed below. The ten pairwise ratios
+have a median of approximately 5.67 metres per map tile; nine pairs range from
+about 5.08 to 6.64 m/tile, while the Monument Square–Embassy pair is a strong
+outlier at about 9.83 m/tile. The median is about 2.36 times the PSP runtime
+TS=2.4 m. This independently supports a source/runtime scale mismatch, but the
+outlier and the failed affine residual checks mean these controls are not yet
+accurate enough to georeference or bake terrain. Do not change TS or relax the
+georeference gates based on this diagnostic.
+
+The new `tools/audit_landmark_scale.py` reports every pair, the median scale,
+median absolute deviation, and whether the median agrees with the current runtime
+scale. Its regression test is part of host-preview CI.
+
+Coordinate references used for the provisional check:
+- Monument Square / Mifflin County marker: 40.59761, -77.57488
+  (https://newikis.com/en/List_of_Pennsylvania_state_historical_markers_in_Mifflin_County)
+- Embassy Theatre: 40.596944, -77.576111
+  (https://en.wikipedia.org/wiki/Embassy_Theatre_(Lewistown))
+- Lewistown Station: 40.5882, -77.5803
+  (https://en.wikipedia.org/wiki/Lewistown_station)
+- Mitchell Field: 40.59113, -77.56368
+  (https://mapcarta.com/W119971834)
+- Old Arch Bridge marker: 40.58467, -77.55741
+  (https://newikis.com/en/List_of_Pennsylvania_state_historical_markers_in_Mifflin_County)
+
+These coordinate pins and generated map positions still require verification against
+actual road intersections and the County road centerline layer. The outlier likely
+indicates at least one landmark position is approximate or mismatched; it must not
+be hidden by averaging or loosening tolerances.
