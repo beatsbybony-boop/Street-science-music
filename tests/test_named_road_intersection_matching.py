@@ -25,6 +25,9 @@ def main():
         (Path(__file__).resolve().parents[1] / "src/map_data.c").read_text(encoding="utf-8"))
     assert len(local) > 0, "no named local junctions were extracted"
     assert any("NORTH MAIN STREET" in item["local_names"] for item in local)
+    monument = next(item for item in local if item["node"] == 273)
+    assert "WEST MARKET STREET" in monument["local_names"]
+    assert "SOUTH MAIN STREET" in monument["local_names"]
     ranked = module.rank_matches(
         [{"node": 12, "degree": 4, "tile": [10, 20],
           "local_names": ["NORTH MAIN STREET", "MILL STREET"]}],
