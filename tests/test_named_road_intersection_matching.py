@@ -21,6 +21,10 @@ def main():
         ["NORTH MAIN STREET", "MILL STREET"],
         ["RIVER ROAD", "PINE LANE"]) == 0.0
     assert module.intersection_name_score([], ["N Main St"]) == 0.0
+    local = module.local_junctions(
+        (Path(__file__).resolve().parents[1] / "src/map_data.c").read_text(encoding="utf-8"))
+    assert len(local) > 0, "no named local junctions were extracted"
+    assert any("NORTH MAIN STREET" in item["local_names"] for item in local)
     ranked = module.rank_matches(
         [{"node": 12, "degree": 4, "tile": [10, 20],
           "local_names": ["NORTH MAIN STREET", "MILL STREET"]}],
@@ -30,7 +34,7 @@ def main():
     assert ranked[0]["node"] == 12
     assert ranked[0]["top_score"] == 1.0
     assert ranked[0]["unique_strong_candidate"]
-    print("Named road intersection tests passed.")
+    print(f"Named road intersection tests passed: {len(local)} local junctions extracted.")
 
 
 if __name__ == "__main__":
