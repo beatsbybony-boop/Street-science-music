@@ -18,6 +18,12 @@ jobs:
         run: python3 tests/test_georef.py
       - name: Test County road geometry conversion
         run: python3 tests/test_county_roads.py
+      - name: Ensure guessed-centre DEM path stays disabled
+        run: python3 tests/test_legacy_dem_guard.py
+      - name: Test landmark distance scale audit
+        run: python3 tests/test_landmark_scale.py
+      - name: Generate provisional landmark scale report
+        run: python3 tools/audit_landmark_scale.py data/lewistown_landmark_controls.csv --out build/landmark_scale_audit.json
       - name: Export local road graph for GIS alignment
         run: python3 tools/export_map_road_graph.py --out build/lewistown_local_roads.json
       - name: Validate full map and vehicle road graph
