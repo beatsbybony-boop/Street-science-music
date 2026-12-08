@@ -46,7 +46,7 @@ def download_archive(tile, destination, opener=urlopen):
     return url, total
 
 
-def inspect_tile(tile, temp_root):
+def inspect_tile(tile, temp_root, sample_points=None):
     archive = temp_root / f"{tile}.zip"
     url, archive_bytes = download_archive(tile, archive)
     with zipfile.ZipFile(archive) as zf:
@@ -95,10 +95,22 @@ def inspect_tile(tile, temp_root):
                                  bounds.bottom <= y <= bounds.top)
             if not all(covered.values()):
                 raise ValueError(f"{tile}: raster does not cover assigned controls: {covered}")
+            valid_sample_ids = []
+            if sample_points is not None:
+                import numpy as np
+                for sample_id, (sx, sy) in enumerate(sample_points):
+                    if not (bounds.left <= sx <= bounds.right and
+                            bounds.bottom <= sy <= bounds.top):
+                        continue
+                    value = next(src.sample([(sx, sy)], masked=True))[0]
+                    if not np.ma.is_masked(value) and np.isfinite(float(value)):
+                        valid_sample_ids.append(sample_id)
     return {
         "tile": tile, "download_url": url, "archive_bytes": archive_bytes,
         "raster_member": info.filename, "raster_uncompressed_bytes": info.file_size,
         "landmark_coverage_checks": covered, **report,
+        "valid_sample_ids": valid_sample_ids if sample_points is not None else None,
+        "sampled_valid_pixel_count": len(valid_sample_ids) if sample_points is not None else None,
         "source_product": "PASDA USGS LiDAR 2017 Bare Earth DEM tile index",
         "source_bare_earth_verified": True,
         "vertical_datum_confirmation": "PASDA project metadata: NAVD88 (GEOID12B), metres",
