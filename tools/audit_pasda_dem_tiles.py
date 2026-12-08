@@ -70,9 +70,14 @@ def inspect_tile(tile, temp_root):
         if xml_member:
             with zf.open(xml_member) as stream:
                 xml_text = stream.read(20000).decode("utf-8", errors="replace")
+        xml_normalized = " ".join(xml_text.lower().split())
+        required_xml = ("bare earth dem", "nad 1983 (2011)", "utm zone 18",
+                        "navd 1988 (geoid 12b)", "1-meter raster dem")
+        if not all(token in xml_normalized for token in required_xml):
+            raise ValueError(f"{tile}: sidecar XML lacks required PASDA product/datum metadata")
         with rasterio.open(raster_path) as src:
             try:
-                report = inspect_dataset(src)
+                report = inspect_dataset(src, allow_nad83_2011_wkt=True)
             except ValueError as exc:
                 raise ValueError(
                     f"{tile}: {exc}; raster_crs={src.crs!s}; "
