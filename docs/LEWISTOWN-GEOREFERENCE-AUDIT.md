@@ -97,12 +97,16 @@ first be independently recovered and checked against multiple landmarks.
 ## New georeference and bake tools
 
 - `tools/fit_map_georef.py` fits a six-parameter affine tile-to-UTM transform from
-  a CSV of at least four independent controls (`tile_x,tile_y,longitude,latitude`).
-  It rejects collinear controls and any fit with a maximum residual above 8 m.
-  Tile coordinates refer to tile centres.
+  a CSV with columns `tile_x,tile_y,longitude,latitude,role`. Mark at least three
+  well-separated controls `fit` and at least two geographically separated controls
+  `check`. The check controls are held out of the least-squares fit and independently
+  validate the result; the tool rejects collinear fit controls, held-out residuals
+  above 8 m, and scales inconsistent with the 2.4 m runtime tile size. Tile
+  coordinates refer to tile centres.
 - `tools/bake_lidar_terrain.py` samples a local bare-earth GeoTIFF through that
-  verified transform and writes the runtime 129 x 129 decimetre grid. It rejects
-  unverified manifests, missing DEM coverage, invalid values, and implausible relief.
+  verified transform and writes the runtime 129 x 129 decimetre grid. It independently
+  requires the fit/check counts and both residual limits in the manifest, in addition
+  to rejecting missing DEM coverage, invalid values, and implausible relief.
 
 Example workflow once the control CSV and DEM tile are in hand:
 
@@ -173,3 +177,14 @@ This intentionally blocks DEM baking until the underlying map source scale is
 understood and reconciled. Do not work around this check by increasing the
 tolerance; if the source tiles really represent about 5.5 m, the world scale
 and all distance-dependent gameplay values need a coordinated correction.
+
+## Independent control-point validation correction
+
+A code review on 2026-12-08 found that the first fitter version used all supplied
+controls in the least-squares solution and then measured residuals against those
+same points. That is an in-sample fit, not an independent validation. The fitter
+now requires an explicit `role` column, fits only rows marked `fit`, and measures
+the acceptance residual on separate rows marked `check`. At least three fit
+controls and two held-out checks are required. The terrain baker also rejects
+older manifests that do not record these independent-check counts and residuals.
+This is a stricter safety gate; it does not yet establish the missing map transform.
