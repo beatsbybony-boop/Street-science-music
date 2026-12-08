@@ -13,7 +13,7 @@ jobs:
       - name: Install GIS validation dependencies
         run: python3 -m pip install --user numpy pyproj rasterio
       - name: Validate elevation pipeline scripts
-        run: python3 -m py_compile tools/fit_map_georef.py tools/bake_lidar_terrain.py tools/fetch_lewistown_dem.py tools/export_map_road_graph.py tools/fetch_mifflin_roads.py tests/test_georef.py tests/test_county_roads.py tests/test_legacy_dem_guard.py tools/audit_landmark_scale.py tests/test_landmark_scale.py tools/inspect_lidar_dem.py tests/test_lidar_source_audit.py tools/find_pasda_lidar_tiles.py tests/test_pasda_lidar_tiles.py tools/audit_pasda_dem_tiles.py tools/fetch_lewistown_reference_roads.py tests/test_reference_roads_extent.py tools/audit_landmark_road_proximity.py tests/test_landmark_road_proximity.py tools/audit_local_road_topology.py tests/test_local_road_topology.py
+        run: python3 -m py_compile tools/fit_map_georef.py tools/bake_lidar_terrain.py tools/fetch_lewistown_dem.py tools/export_map_road_graph.py tools/fetch_mifflin_roads.py tests/test_georef.py tests/test_county_roads.py tests/test_legacy_dem_guard.py tools/audit_landmark_scale.py tests/test_landmark_scale.py tools/inspect_lidar_dem.py tests/test_lidar_source_audit.py tools/find_pasda_lidar_tiles.py tests/test_pasda_lidar_tiles.py tools/audit_pasda_dem_tiles.py tools/fetch_lewistown_reference_roads.py tests/test_reference_roads_extent.py tools/audit_landmark_road_proximity.py tests/test_landmark_road_proximity.py tools/audit_local_road_topology.py tests/test_local_road_topology.py tools/audit_landmark_splits.py tests/test_landmark_splits.py
       - name: Test LiDAR source metadata audit
         run: python3 tests/test_lidar_source_audit.py
       - name: Test PASDA LiDAR tile-index query
@@ -35,7 +35,7 @@ jobs:
       # Re-run the full audit whenever provisional landmark controls change.
       - name: Audit known landmarks against County road centerlines
         run: python3 tools/audit_landmark_road_proximity.py data/lewistown_landmark_controls.csv build/mifflin_reference_roads.geojson --out build/landmark_road_proximity.json
-      - name: Test georeference safety gates
+      - name: Test exhaustive independent landmark splits\n        run: python3 tests/test_landmark_splits.py\n      - name: Generate exhaustive landmark split audit\n        run: python3 tools/audit_landmark_splits.py data/lewistown_landmark_controls.csv --out build/landmark_split_audit.json\n      - name: Test georeference safety gates
         run: python3 tests/test_georef.py
       - name: Test County road geometry conversion
         run: python3 tests/test_county_roads.py
@@ -62,7 +62,7 @@ jobs:
             artifacts/*.ppm
             build/lewistown_local_roads.json
             build/mifflin_reference_roads.geojson
-            build/landmark_road_proximity.json
+            build/landmark_road_proximity.json\n            build/landmark_split_audit.json
             build/local_road_topology.json
             build/pasda_lidar_tile_candidates.json
             build/pasda_selected_dem_audit.json
