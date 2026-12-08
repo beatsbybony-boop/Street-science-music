@@ -445,3 +445,37 @@ three-point subset. Do not bake LiDAR or alter runtime tile scale from this
 evidence. Replace weak area/building-centre controls with surveyed or
 independently cross-checked road-intersection controls before attempting a
 verified transform.
+
+
+## December 8 topology-registration result
+
+The County road network and the generated local road graph were compared using
+rotation-invariant junction signatures, then strengthened with adjacent-junction
+degree profiles. The stronger diagnostic found only 4 locally distinctive
+junction signatures among 234 game junctions; repeated T-junction and
+four-way patterns remain common.
+
+A separate two-point similarity-transform hypothesis sweep over the ranked
+candidate pairs did not produce a coherent registration: its best candidate
+aligned only 19 of 234 local junctions within a 12 m residual threshold, with
+a median nearest-junction residual of about 81 m. This is not an accepted
+transform. It is further evidence that the generated graph cannot safely be
+georeferenced by treating these topology candidates as surveyed matches.
+
+The host-preview workflow passed on commit
+`3a3ecf02ee9d7056462eba7b2839396601f29f5d`; the PSP build passed on
+`1ad13361a6099495841829827016e21cf5838a89`. The adjacent-junction regression
+fixture was corrected in the latter commit. These are software validation
+results only, not geographic validation.
+
+## Revised recovery direction
+
+Stop trying to force a transform onto the current generated graph. The safer
+route is to rebuild the street layer from the County's authoritative road
+centerlines in a documented local projected CRS, with Monument Square used as
+a verified geographic anchor and all named POIs independently geocoded. The
+map bounds and tile scale must then be selected to include the requested
+Lewistown area and Middle Road Speedway, rather than preserving undocumented
+generated tile positions. Before replacing runtime map data, render a GIS
+overlay and validate multiple named intersections and independent landmarks.
+The existing map remains intact until that replacement passes those checks.
