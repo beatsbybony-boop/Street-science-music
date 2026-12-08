@@ -23,7 +23,7 @@ def token_rows(name):
 
 def integer_rows(name):
     return [[int(v) for v in re.findall(r"-?\d+", row)]
-            for row in re.findall(r"\{([^{}]*)\}", initializer(name)]
+            for row in re.findall(r"\{([^{}]*)\}", initializer(name))]
 
 
 def macro(name):
