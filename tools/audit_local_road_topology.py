@@ -8,6 +8,7 @@ geographic alignment can compare network structure rather than landmark pins.
 import argparse
 import json
 import math
+import re
 from pathlib import Path
 
 from export_map_road_graph import MAP_C, TILE_METRES, SUBTILES_PER_TILE, array_body, parse_links, parse_pairs
@@ -84,8 +85,8 @@ def main():
     nodes = parse_pairs(source, "const uint16_t node_pos[N_NODES][2]")
     links = parse_links(source)
     header = Path("src/map_data.h").read_text(encoding="utf-8")
-    declared = __import__("re").search(
-        r"^#define\s+GIS_CORE_NODES\s+(\d+)\s*$", header, __import__("re").M)
+    declared = re.search(
+        r"^#define\s+GIS_CORE_NODES\s+(\d+)\s*$", header, re.M)
     if not declared:
         raise SystemExit("Could not read GIS_CORE_NODES from src/map_data.h")
     core_nodes = int(declared.group(1))
