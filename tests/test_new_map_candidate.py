@@ -11,6 +11,15 @@ def test_raster_line():
     module.rasterize_segment(grid, (10, 10), (20, 10))
     assert sum(grid[10]) >= 11
 
+def test_polygon_raster():
+    grid = [[0] * module.SIZE for _ in range(module.SIZE)]
+    # Identity-like transformer and origin; a 10x10 tile square.
+    class Identity:
+        def transform(self, x, y):
+            return x, y
+    module.rasterize_ring(grid, [[0,0],[100,0],[100,100],[0,100],[0,0]], Identity(), (2500,2500))
+    assert sum(sum(row) for row in grid) > 0
+
 def test_bounds_and_scale():
     assert module.SIZE == 512
     assert abs(module.METRES_PER_TILE - 9.765625) < 1e-9
