@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Unit tests for the LiDAR GeoTIFF source metadata preflight."""
+from types import SimpleNamespace
+
+from tools.inspect_lidar_dem import EXPECTED_EPSG, inspect_dataset
+
+
+class FakeCRS:
+    def to_epsg(self):
+        return EXPECTED_EPSG
+
+
+class FakeDataset:
+    crs = FakeCRS()
+    count = 1
+    width = 1500
+    height = 1500
+    transform = SimpleNamespace(a=1.0, e=-1.0)
+    bounds = SimpleNamespace(left=600000.0, bottom=4498000.0,
+                              right=601500.0, top=4499500.0)
+    dtypes = ["float32"]
+    nodata = -9999.0
+
+    def tags(self):
+        return {"AREA_OR_POINT": "Area", "VERTICAL_DATUM": "NAVD88 GEOID12B"}
+
+
+def main():
+    result = inspect_dataset(FakeDataset())
+    assert result["crs"] == "EPSG:6347"
+    assert result["cell_size_m"] == [1.0, 1.0]
+    assert result["vertical_datum_tag"] == "NAVD88 GEOID12B"
+    assert result["source_bare_earth_verified"] is False
+
+    bad = FakeDataset()
+    bad.crs = SimpleNamespace(to_epsg=lambda: 32618)
+    try:
+        inspect_dataset(bad)
+    except ValueError as exc:
+        assert "Expected EPSG:6347" in str(exc)
+    else:
+        raise AssertionError("Wrong horizontal CRS was accepted")
+
+    bad = FakeDataset()
+    bad.transform = SimpleNamespace(a=5.0, e=-5.0)
+    try:
+        inspect_dataset(bad)
+    except ValueError as exc:
+        assert "cell size" in str(exc)
+    else:
+        raise AssertionError("Coarse DEM was accepted")
+
+    print("LiDAR source audit tests passed: CRS, resolution, datum tag, bare-earth caution.")
+
+
+if __name__ == "__main__":
+    main()
