@@ -13,11 +13,13 @@
 
 These checks establish structural map and edge-collision behavior. They do not yet prove every street can be driven, every building collision is correct, or the full map has been traversed in PPSSPP. The Speedway access road is a gameplay connection added at the user's direction because the real landmark sits beyond the mapped town area; it should not be mistaken for a surveyed real-world street alignment.
 
-## Middle Road Speedway access
+## Middle Road Speedway placement and dirt oval
 
-The gameplay marker remains at map tile (72, 408), and the separate nearby Speedway POI marker remains at (52, 408). A 132-tile passable route was traced from the existing road network at the west edge to the gameplay marker. A two-to-three-tile-wide road corridor was added along that route, with 44 new vehicle-route nodes and reciprocal links back into the original graph.
+The real Speedway lies beyond the compact Lewistown section represented by this map. At the user's direction, the in-game venue is placed at a suitable open parcel instead of being presented as an exact real-world location. The new center is tile (54, 291), in a north-central open field beside an existing town road and away from building footprints and water.
 
-The real-world landmark is listed as Middle Road Speedway, 1904 Middle Road, Lewistown, and local visitor information describes it as a dirt track used for tractor racing. The new access road is an intentional in-game connection to the retained landmark location, not a claim that this exact road exists in real life.
+A dedicated dirt oval was cut into that field using a new `T_DIRT_TRACK` surface that renders with the existing dirt material while remaining drivable by the vehicle-route system. The eight-node centerline forms a closed loop approximately 58 m east-west by 29 m north-south. A short dirt access throat connects the north end of the oval to existing road node 46. The Speedway spot marker and POI marker now share the new location.
+
+Automated checks verify that the oval and access tiles overlap no building footprints, the eight-node loop is reciprocal, all new nodes sit on dedicated dirt-track tiles, and the Speedway route remains connected to the town road graph. This is an intentional fictional placement within the playable map, not a surveyed location for the real Middle Road Speedway. The earlier outer-edge road spur remains as a rural connector and is no longer used as the Speedway approach.
 
 ## Next validation steps
 
