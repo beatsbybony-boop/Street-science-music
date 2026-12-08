@@ -20,6 +20,8 @@ def query(params):
 
 
 def fetch(extent):
+    if len(extent) != 4 or extent[0] >= extent[2] or extent[1] >= extent[3]:
+        raise ValueError('extent must be xmin, ymin, xmax, ymax with positive area')
     geometry = {"xmin": extent[0], "ymin": extent[1], "xmax": extent[2], "ymax": extent[3],
                 "spatialReference": {"wkid": 3857}}
     base = {"where": "1=1", "geometry": json.dumps(geometry), "geometryType": "esriGeometryEnvelope",
