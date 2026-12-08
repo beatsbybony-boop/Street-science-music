@@ -81,7 +81,7 @@ def iter_polygons(geometry):
         yield from coords
 
 
-def build(source, anchor, buildings=None):
+def build(source, anchor, buildings=None, hydro_rail=None):
     to_utm = Transformer.from_crs("EPSG:3857", "EPSG:32618", always_xy=True)
     anchor_to_utm = Transformer.from_crs("EPSG:4326", "EPSG:32618", always_xy=True)
     ox, oy = anchor_to_utm.transform(*anchor)
@@ -119,8 +119,40 @@ def build(source, anchor, buildings=None):
                 touched = True
             if touched:
                 building_count += 1
+    hydro_counts = {}
+    if hydro_rail:
+        for layer_name, target in (("waterbody", water_grid), ("active_rail", rail_grid),
+                                   ("inactive_rail", rail_grid), ("flowline", stream_grid)):
+            features = hydro_rail.get("layers", {}).get(layer_name, [])
+            layer_count = 0
+            for feature in features:
+                geometry = feature.get("geometry") or {}
+                touched = False
+                if layer_name == "waterbody":
+                    for polygon in iter_polygons(geometry):
+                        if polygon:
+                            rasterize_ring(target, polygon[0], to_utm, (ox, oy))
+                            touched = True
+                else:
+                    for line in iter_lines(geometry):
+                        projected = []
+                        for point in line:
+                            if len(point) < 2:
+                                continue
+                            east, north = to_utm.transform(float(point[0]), float(point[1]))
+                            projected.append(((east - ox + RADIUS_M) / METRES_PER_TILE,
+                                              (RADIUS_M - (north - oy)) / METRES_PER_TILE))
+                        for a, b in zip(projected, projected[1:]):
+                            rasterize_segment(target, a, b, width=1 if layer_name != "flowline" else 0)
+                            touched = True
+                if touched:
+                    layer_count += 1
+            hydro_counts[layer_name] = layer_count
     occupied = sum(sum(row) for row in grid)
     occupied_buildings = sum(sum(row) for row in building_grid)
+    occupied_water = sum(sum(row) for row in water_grid)
+    occupied_rail = sum(sum(row) for row in rail_grid)
+    occupied_streams = sum(sum(row) for row in stream_grid)
     if kept < 10 or occupied < 100:
         raise ValueError(f"candidate road coverage suspiciously small: {kept} lines, {occupied} pixels")
     metadata = {
@@ -133,7 +165,7 @@ def build(source, anchor, buildings=None):
         "bounds_local_m": [-RADIUS_M, -RADIUS_M, RADIUS_M, RADIUS_M],
         "width": SIZE, "height": SIZE,
         "metres_per_tile": METRES_PER_TILE,
-        "road_features_with_in_extent_segments": kept,\n        "building_features_rasterized": building_count,\n        "occupied_building_pixels": occupied_buildings,
+        "road_features_with_in_extent_segments": kept,\n        "building_features_rasterized": building_count,\n        "occupied_building_pixels": occupied_buildings,\n        "hydro_feature_counts": hydro_counts,\n        "occupied_water_pixels": occupied_water,\n        "occupied_rail_pixels": occupied_rail,\n        "occupied_stream_pixels": occupied_streams,
         "segments_rasterized": points,
         "occupied_road_pixels": occupied,
         "runtime_map_modified": False,
@@ -143,17 +175,17 @@ def build(source, anchor, buildings=None):
             "must be visually checked against orthographic imagery before runtime integration"
         ]
     }
-    return {"metadata": metadata, "road_grid": grid, "building_grid": building_grid}
+    return {"metadata": metadata, "road_grid": grid, "building_grid": building_grid, "water_grid": water_grid, "rail_grid": rail_grid, "stream_grid": stream_grid}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--roads", required=True)
-    parser.add_argument("--controls", default="data/lewistown_landmark_controls.csv")\n    parser.add_argument("--buildings", help="County building-footprint GeoJSON in EPSG:3857")
+    parser.add_argument("--controls", default="data/lewistown_landmark_controls.csv")\n    parser.add_argument("--buildings", help="County building-footprint GeoJSON in EPSG:3857")\n    parser.add_argument("--hydro-rail", help="PA Atlas water and railroad JSON, geometries in EPSG:3857")
     parser.add_argument("--out", default="build/lewistown_new_map_candidate.json")
     args = parser.parse_args()
     source = json.loads(Path(args.roads).read_text(encoding="utf-8"))
-    building_data = json.loads(Path(args.buildings).read_text(encoding="utf-8")) if args.buildings else None\n    result = build(source, read_anchor(args.controls), building_data)
+    building_data = json.loads(Path(args.buildings).read_text(encoding="utf-8")) if args.buildings else None\n    hydro_rail = json.loads(Path(args.hydro_rail).read_text(encoding="utf-8")) if args.hydro_rail else None\n    result = build(source, read_anchor(args.controls), building_data, hydro_rail)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, separators=(",", ":")) + "\n", encoding="utf-8")
