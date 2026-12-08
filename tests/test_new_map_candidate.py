@@ -11,6 +11,12 @@ def test_raster_line():
     module.rasterize_segment(grid, (10, 10), (20, 10))
     assert sum(grid[10]) >= 11
 
+def test_road_centerline_default_is_single_cell_wide():
+    grid = [[0] * module.SIZE for _ in range(module.SIZE)]
+    module.rasterize_segment(grid, (10, 10), (20, 10))
+    assert sum(sum(row) for row in grid) == 11
+    assert sum(grid[9]) == 0 and sum(grid[11]) == 0
+
 def test_polygon_raster():
     grid = [[0] * module.SIZE for _ in range(module.SIZE)]
     # Identity-like transformer and origin; a 10x10 tile square.
@@ -27,6 +33,7 @@ def test_bounds_and_scale():
 
 if __name__ == "__main__":
     test_raster_line()
+    test_road_centerline_default_is_single_cell_wide()
     test_polygon_raster()
     test_bounds_and_scale()
     print("PASS: fresh-map candidate raster tests")
