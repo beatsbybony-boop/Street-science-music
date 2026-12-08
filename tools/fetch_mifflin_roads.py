@@ -25,6 +25,19 @@ def get_json(url, params=None):
     return data
 
 
+def arcgis_paths_to_geometry(paths):
+    """Preserve ArcGIS multipart polyline paths in GeoJSON without joining gaps."""
+    clean = [
+        [[round(float(point[0]), 3), round(float(point[1]), 3)] for point in path]
+        for path in paths if len(path) >= 2
+    ]
+    if not clean:
+        return None
+    if len(clean) == 1:
+        return {"type": "LineString", "coordinates": clean[0]}
+    return {"type": "MultiLineString", "coordinates": clean}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bbox", nargs=4, type=float, required=True,
@@ -66,16 +79,9 @@ def main():
             })
             for feature in result.get("features", []):
                 geometry = feature.get("geometry", {})
-                paths = geometry.get("paths", [])
-                if not paths:
+                geom = arcgis_paths_to_geometry(geometry.get("paths", []))
+                if geom is None:
                     continue
-                coords = [[round(p[0], 3), round(p[1], 3)] for path in paths for p in path]
-                if len(paths) == 1:
-                    geom = {"type": "LineString", "coordinates": coords}
-                else:
-                    geom = {"type": "MultiLineString",
-                            "coordinates": [[[round(p[0], 3), round(p[1], 3)]
-                                             for p in path] for path in paths]}
                 features.append({"type": "Feature",
                                  "properties": feature.get("attributes", {}), "geometry": geom})
         layer_report.append({"id": lid, "name": metadata.get("name"),
