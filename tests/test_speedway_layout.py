@@ -41,6 +41,7 @@ def main():
     links = integer_rows("node_link[N_NODES][6]")
 
     assert macro("N_NODES") == 971
+    assert macro("GIS_CORE_NODES") == 918
     assert (macro("SPW_X"), macro("SPW_Y")) == (54, 291)
     assert spots[1] == [54, 291]
     assert places[20][:2] == [54, 291]
