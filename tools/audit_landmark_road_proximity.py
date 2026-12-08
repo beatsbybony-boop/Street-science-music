@@ -65,7 +65,7 @@ def main():
     result = audit(controls, roads)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(result, indent=2) + "\\n", encoding="utf-8")
+    out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"output": str(out), "control_count": result["control_count"],
                       "road_segment_count": result["road_segment_count"],
                       "nearest_distances_m": {x["name"]: x["nearest_distance_m"] for x in result["controls"]}}))
