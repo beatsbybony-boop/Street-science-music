@@ -38,7 +38,7 @@ extern const uint16_t place_pos[N_PLACES][3];
 #define COURT_Y 114
 #define START_X 223
 #define START_Y 129
-#define SPW_X 54
-#define SPW_Y 291
+#define SPW_X 40
+#define SPW_Y 376
 #define SPW_RX 832
 #define SPW_RY 384
