@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Compile the aligned County GIS candidate into an isolated PSP map dataset.
+
+This creates candidate files under build/ only. It never replaces src/map_data.c
+or changes the shipped runtime map.
+"""
+import argparse, csv, json, math, re
+from pathlib import Path
+from pyproj import Transformer
+from shapely.geometry import shape, box, LineString, MultiLineString, GeometryCollection
+from shapely.ops import transform, unary_union
+
+SIZE=512
+RADIUS=2500.0
+MPT=5000.0/SIZE
+SUB=64
+
+def lines_of(g):
+    if g.is_empty: return
+    if g.geom_type=="LineString": yield g
+    elif hasattr(g,"geoms"):
+        for q in g.geoms: yield from lines_of(q)
+
+def style_decl(src,name):
+    m=re.search(r"(const uint8_t "+re.escape(name)+r"\[256\]\s*=\s*\{.*?\};)",src,re.S)
+    if not m: raise ValueError("legacy style table missing: "+name)
+    return m.group(1)
+
+def grid_rows(grid, fn):
+    return "{\n"+",\n".join("{"+",".join(fn(v) for v in row)+"}" for row in grid)+"\n}"
+
+def main():
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--roads",required=True)
+    ap.add_argument("--candidate",required=True)
+    ap.add_argument("--terrain",required=True)
+    ap.add_argument("--controls",default="data/lewistown_landmark_controls.csv")
+    ap.add_argument("--legacy-source",default="src/map_data.c")
+    ap.add_argument("--out-dir",default="build")
+    a=ap.parse_args()
+    cand=json.loads(Path(a.candidate).read_text())
+    terrain=json.loads(Path(a.terrain).read_text())
+    if cand["metadata"]["width"]!=SIZE or cand["metadata"]["height"]!=SIZE: raise ValueError("candidate grid must be 512x512")
+    if terrain["grid_width"]!=129 or terrain["grid_height"]!=129 or terrain["missing_vertex_count"]: raise ValueError("terrain grid is incomplete")
+    roads=json.loads(Path(a.roads).read_text())
+    to_utm=Transformer.from_crs(3857,32618,always_xy=True)
+    anchor=Transformer.from_crs(4326,32618,always_xy=True).transform(-77.57488,40.59761)
+    extent=box(anchor[0]-RADIUS,anchor[1]-RADIUS,anchor[0]+RADIUS,anchor[1]+RADIUS)
+    projected=[]
+    for f in roads.get("features",[]):
+        g=f.get("geometry")
+        if not g: continue
+        q=transform(to_utm.transform,shape(g)).intersection(extent)
+        projected.extend(list(lines_of(q)))
+    if not projected: raise ValueError("no County road geometry intersects the 5 km map")
+    noded=unary_union(projected)
+    node_map={}; edge_set=set()
+    def node_id(x,y):
+        tx=(x-anchor[0]+RADIUS)/MPT; ty=(RADIUS-(y-anchor[1]))/MPT
+        p=(max(0,min(32768,round(tx*SUB))),max(0,min(32768,round(ty*SUB))))
+        if p not in node_map: node_map[p]=len(node_map)
+        return node_map[p]
+    for ln in lines_of(noded):
+        coords=list(ln.coords)
+        if len(coords)<2: continue
+        u=node_id(*coords[0]); v=node_id(*coords[-1])
+        if u!=v: edge_set.add(tuple(sorted((u,v))))
+    if not edge_set: raise ValueError("County road graph produced no edges")
+    adj=[set() for _ in node_map]
+    for u,v in edge_set: adj[u].add(v); adj[v].add(u)
+    # Keep the largest connected component as the drivable AI graph. All
+    # source roads remain in the visual tile raster.
+    unseen=set(range(len(adj))); comps=[]
+    while unseen:
+        root=unseen.pop(); comp={root}; stack=[root]
+        while stack:
+            u=stack.pop()
+            for v in adj[u]&unseen: unseen.remove(v); comp.add(v); stack.append(v)
+        comps.append(comp)
+    keep=max(comps,key=len)
+    old_ids=sorted(keep); remap={old:i for i,old in enumerate(old_ids)}
+    nodes=[list(node_map.keys())[i] for i in old_ids]
+    links=[]
+    for old in old_ids:
+        p=node_map.keys()
+        x,y=nodes[remap[old]]
+        nbr=sorted((remap[v] for v in adj[old] if v in keep),
+                   key=lambda v: math.atan2(nodes[v][1]-y,nodes[v][0]-x))
+        if len(nbr)>6: raise ValueError(f"road junction degree exceeds six at node {old}: {len(nbr)}")
+        links.append(nbr+[-1]*(6-len(nbr)))
+    if len(nodes)>30000: raise ValueError("road graph exceeds PSP node-index limit")
+    road=cand["road_grid"]; building=cand["building_grid"]; water=cand["water_grid"]; rail=cand["rail_grid"]
+    # Mark graph nodes on the raster so map validation can verify road access.
+    for sx,sy in nodes:
+        x=min(SIZE-1,sx//SUB); y=min(SIZE-1,sy//SUB); road[y][x]=1
+    ground=[["T_GRASS"]*SIZE for _ in range(SIZE)]
+    style_grid=[[0]*SIZE for _ in range(SIZE)]
+    for y in range(SIZE):
+        for x in range(SIZE):
+            if water[y][x]: ground[y][x]="T_WATER0"
+            elif rail[y][x]: ground[y][x]="T_RAIL"
+            elif road[y][x]: ground[y][x]="T_ROAD"
+            elif building[y][x]: style_grid[y][x]=1+((x*37+y*71+(x*y)%97)%97)
+    controls={}
+    with Path(a.controls).open(newline="",encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            e,n=Transformer.from_crs(4326,32618,always_xy=True).transform(float(row["longitude"]),float(row["latitude"]))
+            controls[row["name"]]=(max(0,min(511,(e-anchor[0]+RADIUS)/MPT)),max(0,min(511,(anchor[1]+RADIUS-n)/MPT)))
+    required=["Monument Square","Embassy Theatre","Lewistown Station","Mitchell Field","Old Stone Arch Bridge"]
+    if any(k not in controls for k in required): raise ValueError("one or more named landmark controls are missing")
+    # Speedway remains a clearly identified gameplay extension; the prior
+    # approved venue location is retained as an extension, not a real landmark.
+    speedway=(40.0,376.0)
+    spots=[controls["Monument Square"],speedway,controls["Mitchell Field"],controls["Embassy Theatre"],controls["Lewistown Station"],controls["Old Stone Arch Bridge"]]
+    out=Path(a.out_dir); out.mkdir(parents=True,exist_ok=True)
+    header=f'''#ifndef LEWISTOWN_MAP_DATA_CANDIDATE_H
+#define LEWISTOWN_MAP_DATA_CANDIDATE_H
+#include <stdint.h>
+#define MAP_W 512
+#define MAP_H 512
+#define N_NODES {len(nodes)}
+#define GIS_CORE_NODES {len(nodes)}
+#define TRAIN_N 1
+#define RAIL_N 1
+#define N_STYLES 98
+#define N_PICKUPS 1
+#define N_PARKED 1
+#define N_PLACES 6
+extern const uint8_t map_a[MAP_H][MAP_W], map_b[MAP_H][MAP_W], map_street[MAP_H/2][MAP_W/2];
+extern const uint16_t train_x[TRAIN_N],train_y[TRAIN_N],rail_x[RAIL_N],rail_y[RAIL_N];
+extern const uint8_t style_h[256],style_roof[256],style_wall[256];
+#define MAP_HT(x,y) style_h[map_b[y][x]]
+#define MAP_GROUND(x,y) (map_a[y][x] & 63)
+#define MAP_DECO(x,y) (map_a[y][x] >> 6)
+#define MAP_ROOF(x,y) style_roof[map_b[y][x]]
+#define MAP_WALL(x,y) style_wall[map_b[y][x]]
+extern const uint16_t node_pos[N_NODES][2];
+extern const int16_t node_link[N_NODES][6];
+extern const char *const street_name[1],*const spot_name[6],*const svc_name[5],*const place_name[N_PLACES];
+extern const uint16_t spot_pos[6][2],svc_pos[5][2],pickup_pos[N_PICKUPS][3],place_pos[N_PLACES][3];
+extern const int16_t parked_pos[N_PARKED][4];
+#define MON_X {int(spots[0][0])}
+#define MON_Y {int(spots[0][1])}
+#define COURT_X {int(spots[3][0])}
+#define COURT_Y {int(spots[3][1])}
+#define START_X {int(spots[0][0])}
+#define START_Y {int(spots[0][1])}
+#define SPW_X {int(speedway[0])}
+#define SPW_Y {int(speedway[1])}
+#define SPW_RX 832
+#define SPW_RY 384
+#endif
+'''
+    (out/"map_data_candidate.h").write_text(header)
+    old=Path(a.legacy_source).read_text()
+    style_decls="\n".join(style_decl(old,n) for n in ("style_h","style_roof","style_wall"))
+    c=['#include <stdint.h>','#include "tiles.h"','#include "map_data_candidate.h"',style_decls]
+    c.append("const uint8_t map_a[MAP_H][MAP_W] = "+grid_rows(ground,str)+";")
+    c.append("const uint8_t map_b[MAP_H][MAP_W] = "+grid_rows(styles, str)+";")
+    c.append("const uint8_t map_street[MAP_H/2][MAP_W/2] = {{0}};")
+    c.append("const uint16_t train_x[TRAIN_N]={0},train_y[TRAIN_N]={0},rail_x[RAIL_N]={0},rail_y[RAIL_N]={0};")
+    c.append("const uint16_t node_pos[N_NODES][2]={"+",".join("{%d,%d}"%tuple(p) for p in nodes)+"};")
+    c.append("const int16_t node_link[N_NODES][6]={"+",".join("{"+",".join(map(str,row))+"}" for row in links)+"};")
+    c.append('const char *const street_name[1]={""};')
+    c.append('const char *const spot_name[6]={"MONUMENT SQUARE","MIDDLE ROAD SPEEDWAY","MITCHELL FIELD","EMBASSY THEATRE","TRAIN STATION","STONE ARCH BRIDGE"};')
+    c.append('const char *const svc_name[5]={"SURPLUS GUNS","BONY BODY SHOP","HOSPITAL","BONY HOUSE","BONY GARAGE"};')
+    c.append('const char *const place_name[N_PLACES]={"MONUMENT SQUARE","EMBASSY THEATRE","LEWISTOWN STATION","MITCHELL FIELD","OLD STONE ARCH BRIDGE","MIDDLE ROAD SPEEDWAY"};')
+    def pairs(items): return "{"+",".join("{%d,%d}"%(int(x),int(y)) for x,y in items)+"}"
+    c.append("const uint16_t spot_pos[6][2]="+pairs(spots)+";")
+    c.append("const uint16_t svc_pos[5][2]="+pairs([spots[0],spots[3],spots[4],spots[0],spots[0]])+";")
+    c.append("const uint16_t pickup_pos[N_PICKUPS][3]={{0,0,0}};")
+    c.append("const int16_t parked_pos[N_PARKED][4]={{0,%d,%d,0}};"%(int(spots[0][0]),int(spots[0][1])))
+    c.append("const uint16_t place_pos[N_PLACES][3]={"+",".join("{%d,%d,1}"%(int(x),int(y)) for x,y in [spots[0],spots[3],spots[4],spots[2],spots[5],spots[1]])+"};")
+    (out/"map_data_candidate.c").write_text("\n".join(c)+"\n")
+    elev=terrain["elevation_m"]
+    dm=[[int(round(float(v)*10)) for v in row] for row in elev]
+    th=["#ifndef LEWISTOWN_TERRAIN_CANDIDATE_H","#define LEWISTOWN_TERRAIN_CANDIDATE_H","#define TERRAIN_GRID_W 129","#define TERRAIN_GRID_H 129","#define TERRAIN_BASE_ELEVATION_M 0.0f","#define TERRAIN_MAP_METERS 5000.0f","static const short terrain_elev_dm[TERRAIN_GRID_H][TERRAIN_GRID_W] = "+grid_rows(dm,str)+";","#endif"]
+    (out/"terrain_data_candidate.h").write_text("\n".join(th)+"\n")
+    manifest={"status":"isolated_candidate_not_runtime","extent_m":[5000,5000],"metres_per_tile":MPT,"projection":"EPSG:32618","origin":{"name":"Monument Square","longitude":-77.57488,"latitude":40.59761},"orientation":"north-up; +X east; row 0 north","road_graph_nodes":len(nodes),"road_graph_edges":sum(len(x) for x in links)//2,"discarded_disconnected_graph_components":len(comps)-1,"road_tiles":sum(map(sum,road)),"building_tiles":sum(map(sum,building)),"water_tiles":sum(map(sum,water)),"rail_tiles":sum(map(sum,rail)),"terrain_vertices":terrain["valid_vertex_count"],"terrain_vertical_datum":terrain["vertical_datum"],"landmarks":{k:[round(v[0],2),round(v[1],2)] for k,v in zip(["Monument Square","Middle Road Speedway","Mitchell Field","Embassy Theatre","Lewistown Station","Old Stone Arch Bridge"],spots)},"runtime_map_modified":False,"limitations":["PA Atlas water/rail geometry remains incomplete where source service omitted geometries","building cells use procedural facade styles until landmark-specific modeling","Middle Road Speedway remains a gameplay extension, not a real-world map feature"]}
+    (out/"lewistown_runtime_map_candidate_manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
+    print(json.dumps(manifest,indent=2))
+if __name__=="__main__": main()
