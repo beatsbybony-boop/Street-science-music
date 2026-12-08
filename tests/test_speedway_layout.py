@@ -17,17 +17,17 @@ def initializer(name):
 
 
 def token_rows(name):
-    return [re.findall(r"\\bT_[A-Z0-9_]+\\b", row)
-            for row in re.findall(r"\\{([^{}]*)\\}", initializer(name))]
+    return [re.findall(r"\bT_[A-Z0-9_]+\b", row)
+            for row in re.findall(r"\{([^{}]*)\}", initializer(name))]
 
 
 def integer_rows(name):
-    return [[int(v) for v in re.findall(r"-?\\d+", row)]
-            for row in re.findall(r"\\{([^{}]*)\\}", initializer(name))]
+    return [[int(v) for v in re.findall(r"-?\d+", row)]
+            for row in re.findall(r"\{([^{}]*)\}", initializer(name))]
 
 
 def macro(name):
-    match = re.search(r"^#define\\s+" + re.escape(name) + r"\\s+(\\d+)\\s*$", HEADER, re.M)
+    match = re.search(r"^#define\s+" + re.escape(name) + r"\s+(\d+)\s*$", HEADER, re.M)
     assert match, f"missing {name}"
     return int(match.group(1))
 
