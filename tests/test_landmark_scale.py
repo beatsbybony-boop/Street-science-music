@@ -13,10 +13,10 @@ def main():
     with tempfile.TemporaryDirectory() as temp:
         csv_path = Path(temp) / "controls.csv"
         csv_path.write_text(
-            "name,tile_x,tile_y,longitude,latitude\\n"
-            "A,0,0,-77.5800,40.6000\\n"
-            "B,100,0,-77.5745,40.6000\\n"
-            "C,0,100,-77.5800,40.5946\\n",
+            "name,tile_x,tile_y,longitude,latitude\n"
+            "A,0,0,-77.5800,40.6000\n"
+            "B,100,0,-77.5745,40.6000\n"
+            "C,0,100,-77.5800,40.5946\n",
             encoding="utf-8",
         )
         report = audit(load_controls(csv_path), expected_tile_m=2.4)
