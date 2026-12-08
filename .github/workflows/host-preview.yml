@@ -13,7 +13,7 @@ jobs:
       - name: Install GIS validation dependencies
         run: python3 -m pip install --user numpy pyproj rasterio pillow
       - name: Validate elevation pipeline scripts
-        run: python3 -m py_compile tools/fit_map_georef.py tools/bake_lidar_terrain.py tools/fetch_lewistown_dem.py tools/export_map_road_graph.py tools/fetch_mifflin_roads.py tests/test_georef.py tests/test_county_roads.py tests/test_legacy_dem_guard.py tools/audit_landmark_scale.py tests/test_landmark_scale.py tools/inspect_lidar_dem.py tests/test_lidar_source_audit.py tools/find_pasda_lidar_tiles.py tests/test_pasda_lidar_tiles.py tools/audit_pasda_dem_tiles.py tools/audit_candidate_dem_coverage.py tools/fetch_lewistown_reference_roads.py tests/test_reference_roads_extent.py tools/audit_landmark_road_proximity.py tests/test_landmark_road_proximity.py tools/audit_local_road_topology.py tests/test_local_road_topology.py tools/audit_landmark_splits.py tests/test_landmark_splits.py tools/audit_county_intersections.py tests/test_county_intersections.py tools/rank_junction_topology.py tests/test_junction_topology.py tools/build_reference_road_preview.py tests/test_reference_road_preview.py tools/build_new_map_candidate.py tests/test_new_map_candidate.py tools/fetch_county_buildings.py tests/test_fetch_county_buildings.py tools/fetch_county_orthophoto.py tests/test_fetch_county_orthophoto.py tools/fetch_hydro_rail_layers.py tests/test_hydro_rail_layers.py tools/render_new_map_overlay.py tests/test_speedway_layout.py
+        run: python3 -m py_compile tools/fit_map_georef.py tools/bake_lidar_terrain.py tools/fetch_lewistown_dem.py tools/export_map_road_graph.py tools/fetch_mifflin_roads.py tests/test_georef.py tests/test_county_roads.py tests/test_legacy_dem_guard.py tools/audit_landmark_scale.py tests/test_landmark_scale.py tools/inspect_lidar_dem.py tests/test_lidar_source_audit.py tools/find_pasda_lidar_tiles.py tests/test_pasda_lidar_tiles.py tools/audit_pasda_dem_tiles.py tools/audit_candidate_dem_coverage.py tools/build_candidate_terrain.py tools/fetch_lewistown_reference_roads.py tests/test_reference_roads_extent.py tools/audit_landmark_road_proximity.py tests/test_landmark_road_proximity.py tools/audit_local_road_topology.py tests/test_local_road_topology.py tools/audit_landmark_splits.py tests/test_landmark_splits.py tools/audit_county_intersections.py tests/test_county_intersections.py tools/rank_junction_topology.py tests/test_junction_topology.py tools/build_reference_road_preview.py tests/test_reference_road_preview.py tools/build_new_map_candidate.py tests/test_new_map_candidate.py tools/fetch_county_buildings.py tests/test_fetch_county_buildings.py tools/fetch_county_orthophoto.py tests/test_fetch_county_orthophoto.py tools/fetch_hydro_rail_layers.py tests/test_hydro_rail_layers.py tools/render_new_map_overlay.py tests/test_speedway_layout.py
       - name: Test LiDAR source metadata audit
         run: python3 tests/test_lidar_source_audit.py
       - name: Test PASDA LiDAR tile-index query
@@ -83,6 +83,8 @@ jobs:
         run: python3 tools/render_new_map_overlay.py --candidate build/lewistown_new_map_candidate.json --orthophoto build/lewistown_county_orthophoto.jpg --bbox -8638896.14 4949869.19 -8632296.14 4956469.19 --out build/lewistown_alignment_overlay.png
       - name: Audit LiDAR coverage across the complete fresh-map candidate
         run: python3 tools/audit_candidate_dem_coverage.py --candidate build/lewistown_new_map_candidate.json --out build/pasda_candidate_dem_coverage.json
+      - name: Build isolated LiDAR terrain candidate (not runtime)
+        run: python3 tools/build_candidate_terrain.py --candidate build/lewistown_new_map_candidate.json --out build/lewistown_terrain_candidate.json
       - name: Build software-renderer test harness
         run: gcc -O2 -DHOSTDBG -Isrc src/main_host.c src/game.c src/world.c src/model.c src/gfx_host.c src/map_data.c -lm -o game_host
       - name: Render spawn and driving smoke scenes
@@ -111,5 +113,6 @@ jobs:
             build/pasda_lidar_tile_candidates.json
             build/pasda_selected_dem_audit.json
             build/pasda_candidate_dem_coverage.json
+            build/lewistown_terrain_candidate.json
             game_host
           if-no-files-found: error
