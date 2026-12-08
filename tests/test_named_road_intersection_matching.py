@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Tests for name-aware County/local road intersection ranking."""
+import importlib.util
+from pathlib import Path
+
+MODULE = Path(__file__).resolve().parents[1] / "tools" / "match_named_road_intersections.py"
+spec = importlib.util.spec_from_file_location("named_matches", MODULE)
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+
+
+def main():
+    assert module.normalize_name("NORTH MAIN STREET") == module.normalize_name("N Main St")
+    assert module.normalize_name("West Water Avenue") == module.normalize_name("W WATER AVE")
+    assert module.name_similarity("NORTH MAIN STREET", "N Main St") == 1.0
+    assert module.name_similarity("NORTH MAIN STREET", "SOUTH MAIN STREET") < 1.0
+    assert module.intersection_name_score(
+        ["NORTH MAIN STREET", "MILL STREET"],
+        ["N Main St", "Mill St"]) == 1.0
+    assert module.intersection_name_score(
+        ["NORTH MAIN STREET", "MILL STREET"],
+        ["RIVER ROAD", "PINE LANE"]) == 0.0
+    assert module.intersection_name_score([], ["N Main St"]) == 0.0
+    ranked = module.rank_matches(
+        [{"node": 12, "degree": 4, "tile": [10, 20],
+          "local_names": ["NORTH MAIN STREET", "MILL STREET"]}],
+        [{"x": 1.0, "y": 2.0, "road_names": ["N Main St", "Mill St"]},
+         {"x": 8.0, "y": 9.0, "road_names": ["River Road", "Pine Lane"]}]
+    )
+    assert ranked[0]["node"] == 12
+    assert ranked[0]["top_score"] == 1.0
+    assert ranked[0]["unique_strong_candidate"]
+    print("Named road intersection tests passed.")
+
+
+if __name__ == "__main__":
+    main()
