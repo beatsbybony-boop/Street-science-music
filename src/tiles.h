@@ -54,5 +54,6 @@ enum {
   T_W_GARAGE,
   T_W_SIDING,
   T_W_HOUSE,
+  T_DIRT_TRACK,
   T_COUNT
 };
