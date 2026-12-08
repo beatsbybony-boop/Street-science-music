@@ -33,7 +33,7 @@ def iter_lines(geometry):
         yield from coords
 
 
-def rasterize_segment(grid, a, b, width=1):
+def rasterize_segment(grid, a, b, width=0):
     dx, dy = b[0] - a[0], b[1] - a[1]
     steps = max(1, int(math.ceil(max(abs(dx), abs(dy)) * 2)))
     for step in range(steps + 1):
