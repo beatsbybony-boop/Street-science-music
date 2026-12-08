@@ -56,11 +56,22 @@ def main():
     if not declared:
         raise SystemExit("Could not read N_NODES from src/map_data.h")
     expected_nodes = int(declared.group(1))
+    core_declared = re.search(r"^#define\s+GIS_CORE_NODES\s+(\d+)\s*$", header, re.M)
+    if not core_declared:
+        raise SystemExit("Could not read GIS_CORE_NODES from src/map_data.h")
+    core_nodes = int(core_declared.group(1))
     if len(nodes) != expected_nodes or len(links) != len(nodes):
         raise SystemExit(
             f"Unexpected road graph dimensions: {len(nodes)} nodes, "
             f"{len(links)} link rows; header declares {expected_nodes}"
         )
+    if not 1 <= core_nodes <= len(nodes):
+        raise SystemExit(f"Invalid GIS_CORE_NODES value: {core_nodes}")
+    # Nodes after GIS_CORE_NODES are explicit gameplay-only additions
+    # (the outer rural spur and Speedway loop), not source-town streets.
+    nodes = nodes[:core_nodes]
+    links = [[other for other in row if 0 <= other < core_nodes]
+             for row in links[:core_nodes]]
     if any(not (0 <= x < MAP_TILES * SUBTILES_PER_TILE and
                 0 <= y < MAP_TILES * SUBTILES_PER_TILE) for x, y in nodes):
         raise SystemExit("Road graph node outside the 512x512 tile map")
@@ -96,7 +107,7 @@ def main():
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(collection, separators=(",", ":")) + "\n",
                    encoding="utf-8")
-    print(f"Wrote {out}: {len(nodes)} graph nodes, {len(seen)} unique road segments, 6 landmarks")
+    print(f"Wrote {out}: {len(nodes)} core town-road nodes, {len(seen)} unique road segments, 6 landmarks")
     print("Coordinates are local metres; no geographic CRS or origin is asserted.")
 
 
