@@ -32,8 +32,15 @@ def main():
     if coeff.shape != (3, 2):
         raise SystemExit("Invalid affine transform in georeference manifest.")
     controls = manifest.get("controls", [])
-    if len(controls) < 4 or manifest.get("max_residual_m", 1e9) > 8.0:
-        raise SystemExit("Manifest does not meet the four-control / 8 m residual requirement.")
+    if (len(controls) < 5
+            or int(manifest.get("fit_control_count", 0)) < 3
+            or int(manifest.get("check_control_count", 0)) < 2):
+        raise SystemExit(
+            "Manifest needs at least three fit controls and two independent held-out check controls."
+        )
+    if (float(manifest.get("max_fit_residual_m", 1e9)) > 8.0
+            or float(manifest.get("max_check_residual_m", 1e9)) > 8.0):
+        raise SystemExit("Manifest fit or held-out check residual exceeds the 8 m requirement.")
     runtime_tile_m = 2.4
     manifest_tile_m = float(manifest.get("tile_size_m_runtime", -1))
     scales = (float(manifest.get("tile_x_scale_m", -1)),
