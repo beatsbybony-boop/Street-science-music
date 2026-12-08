@@ -187,11 +187,15 @@ def build(source, anchor, buildings=None, hydro_rail=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--roads", required=True)
-    parser.add_argument("--controls", default="data/lewistown_landmark_controls.csv")\n    parser.add_argument("--buildings", help="County building-footprint GeoJSON in EPSG:3857")\n    parser.add_argument("--hydro-rail", help="PA Atlas water and railroad JSON, geometries in EPSG:3857")
+    parser.add_argument("--controls", default="data/lewistown_landmark_controls.csv")
+    parser.add_argument("--buildings", help="County building-footprint GeoJSON in EPSG:3857")
+    parser.add_argument("--hydro-rail", help="PA Atlas water and railroad JSON, geometries in EPSG:3857")
     parser.add_argument("--out", default="build/lewistown_new_map_candidate.json")
     args = parser.parse_args()
     source = json.loads(Path(args.roads).read_text(encoding="utf-8"))
-    building_data = json.loads(Path(args.buildings).read_text(encoding="utf-8")) if args.buildings else None\n    hydro_rail = json.loads(Path(args.hydro_rail).read_text(encoding="utf-8")) if args.hydro_rail else None\n    result = build(source, read_anchor(args.controls), building_data, hydro_rail)
+    building_data = json.loads(Path(args.buildings).read_text(encoding="utf-8")) if args.buildings else None
+    hydro_rail = json.loads(Path(args.hydro_rail).read_text(encoding="utf-8")) if args.hydro_rail else None
+    result = build(source, read_anchor(args.controls), building_data, hydro_rail)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, separators=(",", ":")) + "\n", encoding="utf-8")
