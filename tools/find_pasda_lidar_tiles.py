@@ -6,6 +6,8 @@ transform, download raster data, or authorize terrain baking.
 """
 import argparse
 import json
+import time
+from urllib.error import HTTPError, URLError
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -52,15 +54,26 @@ def parse_features(payload):
     return rows
 
 
-def fetch_tiles(bbox, opener=urlopen):
+def fetch_tiles(bbox, opener=urlopen, sleep=time.sleep, attempts=4):
     results = []
     offset = 0
     while True:
         request = Request(build_query_url(bbox, offset), headers={
             "User-Agent": "StreetScienceMusic-LiDAR-Source-Audit/1.0"
         })
-        with opener(request, timeout=60) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+        for attempt in range(attempts):
+            try:
+                with opener(request, timeout=60) as response:
+                    payload = json.loads(response.read().decode("utf-8"))
+                break
+            except HTTPError as exc:
+                if exc.code not in (429, 500, 502, 503, 504) or attempt == attempts - 1:
+                    raise
+                sleep(2 ** attempt)
+            except URLError:
+                if attempt == attempts - 1:
+                    raise
+                sleep(2 ** attempt)
         batch = parse_features(payload)
         results.extend(batch)
         if not payload.get("exceededTransferLimit"):
