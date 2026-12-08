@@ -4,7 +4,9 @@
 #include "mathx.h"
 #include "map_data.h"
 #include "tiles.h"
+#ifndef TS
 #define TS 2.4f
+#endif
 extern int tex_shadow, tex_font, tex_glow;
 extern float daylight; extern int world_R;                 /* 1 = day, 0 = night */
 void world_init(void);
