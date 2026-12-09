@@ -51,8 +51,25 @@ def test_camera_fails_when_south_side_is_fully_blocked():
         raise AssertionError("blocked landmark camera search should fail explicitly")
 
 
+def test_speedway_camera_is_outside_oval_and_faces_track():
+    building, water, rail, track, road, walk = (grids() for _ in range(6))
+    # Simulate the candidate's dirt oval ring around tile (152, 80).
+    for yy in range(69, 92):
+        for xx in range(134, 171):
+            q = ((xx-152)/18.0)**2 + ((yy-80)/11.0)**2
+            if 0.82 <= q <= 1.22:
+                track[yy][xx] = 1
+    x, y, sidewalk = BUILDER.choose_landmark_camera_tile(
+        152.0, 80.0, building, water, rail, track, road, walk
+    )
+    assert y > 92.0, "Speedway preview camera must be outside the oval's south edge"
+    assert not track[int(y)][int(x)]
+    assert sidewalk is False
+
+
 if __name__ == "__main__":
     test_camera_prefers_clear_sidewalk_and_avoids_obstacles()
     test_camera_falls_back_to_clear_ground_without_sidewalk()
     test_camera_fails_when_south_side_is_fully_blocked()
+    test_speedway_camera_is_outside_oval_and_faces_track()
     print("Candidate landmark camera tests passed.")
