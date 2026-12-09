@@ -50,3 +50,38 @@ The orthophoto overlay has been visually inspected. County road geometry and bui
 ## Current branch hygiene
 
 The legacy runtime map remains the safe fallback. Do not force `FRESH_MAP_CANDIDATE=1`, remove the alignment gate, or mark the manifest verified merely to get a green build. The immediate workflow improvement is to preserve road/orthophoto alignment evidence before the independent DEM download step, so a PASDA network outage does not erase the useful map QA output.
+
+
+## Additional QA clarification and recovered terrain evidence (2026-12-09)
+
+### Terrain evidence recovered from the prior successful run
+
+The earlier successful host-preview artifact from run `48333875242` contains a full candidate DEM coverage audit and isolated terrain candidate. Its candidate bounds are exactly:
+
+`[279625.66009002854, 4494776.489550483, 284625.66009002854, 4499776.489550483]` in EPSG:32618.
+
+The latest County-only candidate from run `48370743853` has the same anchor, 5 km extent, projection, and computed bounds (all four bounds match exactly). Therefore the prior elevation grid is spatially reusable for diagnostic work against the current candidate; it is not a newly downloaded terrain verification for run `48370743853`.
+
+Prior successful terrain evidence:
+- 16 PASDA 2017 bare-earth DEM tiles selected for the full candidate.
+- 2,601 / 2,601 points passed the 51 x 51 coverage sample.
+- 25,000,000 pixels scanned; 25,000,000 valid; zero NoData/non-finite pixels.
+- 513 x 513 terrain vertices; 263,169 valid; zero missing.
+- Horizontal CRS EPSG:32618; vertical datum NAVD88 (GEOID12B); units metres.
+- Elevation range approximately 135.346–303.117 m; relief approximately 167.771 m.
+
+The newer run `48370743853` still failed its fresh PASDA archive download with `Network is unreachable`. Do not report a fresh terrain pipeline pass for that run. The historical terrain is retained as prior verified evidence and a diagnostic input only.
+
+### Exploratory road-grade diagnostic against the current County-only road raster
+
+The current 755-feature County-only road candidate was sampled against the prior terrain grid after confirming identical candidate bounds and 9.765625 m spacing. The exploratory calculation covered 13,013 occupied road cells and 11,814 adjacent road-cell pairs. Grade percentiles were approximately P50 2.88%, P75 6.76%, P90 12.48%, P95 16.91%, P99 27.64%, and maximum 58.67%; 381 pairs exceeded 20%.
+
+These are diagnostics, not a pass/fail threshold. The steepest raster pairs need review against the orthophoto and source road geometry; raster edge effects and road-cell adjacency can create false steep segments. Do not flatten genuine terrain merely to make the report look better.
+
+### Correct interpretation of the old landmark split report
+
+`landmark_split_audit.json` uses `data/lewistown_landmark_controls.csv`, whose `tile_x/tile_y` values belong to the legacy runtime map, and its default expected tile size is 2.4 m. It is a diagnostic of the old map transform. It is **not** an acceptance test for the new 5 km candidate, whose tile spacing is 9.765625 m. Its historical 0/10 split result must not be presented as a failure of the fresh candidate. Conversely, the fresh candidate's five-pin coordinate audit remains internally self-consistency only and is not independent alignment proof.
+
+### Independent control-source work added
+
+The workflow now inventories nearby NGS geodetic-control candidates from the PASDA Pennsylvania NGS Monumentation layer, preserving each mark's PID, position datum/source/order/check status, and elevation metadata. This inventory is deliberately diagnostic: marks must be screened for horizontal-position quality and recovery/provenance before any are used as independent checkpoints. The inventory itself never sets `alignment_verified=true` or authorizes runtime integration.
