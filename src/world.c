@@ -281,8 +281,15 @@ void world_draw(V3 eye,V3 fwd,float tm){
   int R=world_R; int cx=(int)floorf(eye.x/TS),cy=(int)floorf(eye.z/TS);
   uint32_t white=0; (void)white; int night=dl<0.45f;
   uint32_t gcol=C3(255*tr,255*tg,255*tb);
+  /* Traverse a circular tile window rather than the corners of a square.
+   * The old square visited up to 8,281 cells at R=40 even though the distant
+   * corners were outside the intended world radius. Row spans preserve the
+   * same maximum range while avoiding those unnecessary tile and visibility
+   * tests on the PSP. */
   for(int ty=cy-R;ty<=cy+R;ty++){ if(ty<0||ty>=MAP_H) continue;
-    int tx=cx-R; while(tx<=cx+R){ if(tx<0||tx>=MAP_W){tx++;continue;}
+    int row=ty-cy; int span=(int)sqrtf((float)(R*R-row*row));
+    int tx=cx-span, tx_end=cx+span;
+    while(tx<=tx_end){ if(tx<0||tx>=MAP_W){tx++;continue;}
       float wx=(tx+0.5f)*TS,wz=(ty+0.5f)*TS; if(!visible(wx,wz,eye,fwd)){ tx++; continue; }
       int ht=MAP_HT(tx,ty);
       if(ht>0){ /* building tile: roof & walls */
