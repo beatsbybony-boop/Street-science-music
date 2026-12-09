@@ -1,8 +1,8 @@
 # Lewistown fresh-map alignment QA
 
-Status: **fresh-map source alignment visually checked; candidate remains isolated from runtime map**
+Status: **County-source alignment visually reviewed; candidate remains isolated from runtime map; independent landmark/terrain acceptance is still pending**
 
-Validated on branch `chatgpt-psp-dev`, commit `e1eae06a75ff172b43842c7500e85096b9bcc702`.
+Current candidate specification is maintained on branch `chatgpt-psp-dev`. The manifest explicitly records `alignment_verified: false` and blocks runtime integration pending independent landmark and terrain validation.
 
 ## Coordinate model
 
@@ -17,7 +17,7 @@ Validated on branch `chatgpt-psp-dev`, commit `e1eae06a75ff172b43842c7500e85096b
 - County road centerlines: 764 fetched features; 756 contain in-extent road segments.
 - County building footprints: 8,068 fetched and rasterized features.
 - Orthophoto: 2,048 x 2,048 County image export for the same documented EPSG:3857 envelope.
-- Alignment overlay: reprojected orthophoto into the candidate EPSG:32618 grid, then overlaid roads and building footprints.
+- Alignment overlay: reprojected orthophoto into the candidate EPSG:32618 grid, then overlaid roads and building footprints. This is a visual source-consistency check, not an independent survey-grade alignment proof.
 - Road centerlines use a one-cell raster width (rather than the earlier three-cell stroke).
 - Latest host-preview workflow completed successfully, including candidate generation, map validation, orthophoto overlay render, and host spawn/driving smoke scenes.
 - Latest PSP build workflow completed successfully.
@@ -26,7 +26,7 @@ Validated on branch `chatgpt-psp-dev`, commit `e1eae06a75ff172b43842c7500e85096b
 
 - This validates the **new County-derived candidate's coordinate placement against County orthophoto**, not the old runtime map. The old map remains untouched and its prior landmark-fit audit still fails its scale/residual gates.
 - PA Atlas queries return rail/flowline attributes but no usable geometries in the current response. The candidate therefore records zero water, rail, and stream pixels; these layers are not considered complete.
-- The candidate is not yet wired into runtime `map_data.c`; no terrain has been baked into the runtime.
+- The candidate is not yet wired into runtime `map_data.c`; no terrain has been baked into the runtime. Do not mark the map playable or aligned as a final accepted product until independent landmark residuals, spawn/collision behavior, and terrain integration are checked.
 - Full candidate-area LiDAR coverage passed: 16 intersecting bare-earth tiles; 25,000,000 scanned pixels, all valid; 2,601/2,601 independent coverage samples valid.
 - Isolated terrain sampling passed: 129 x 129 vertices (16,641 total), zero missing vertices, using 16 validated tiles. Elevations are NAVD88 (GEOID12B), metres; sampled range 135.347–302.920 m (167.573 m relief).
 - The terrain candidate spacing is approximately 39.06 m per vertex. This is suitable as a broad terrain base, not final road-edge or building-scale detail; later local refinement will be needed.
@@ -35,4 +35,4 @@ Validated on branch `chatgpt-psp-dev`, commit `e1eae06a75ff172b43842c7500e85096b
 
 ## Next step
 
-Validate the candidate terrain's horizontal registration against the County orthophoto and known landmarks, then inspect the rendered terrain in-game scale. Only after those checks should the new road/building map and broad elevation base be integrated into the PSP runtime. Preserve the old runtime map until the candidate is accepted. Add finer local terrain detail around roads, buildings, and landmark areas after the broad base is verified.
+Next: establish independent landmark checkpoints not used to create the candidate, report horizontal residuals in metres, and inspect the 39.06 m terrain mesh against the orthophoto and landmark elevations. Then test a runtime integration branch with a reversible map switch, verifying spawn position, collision, road graph traversal, traffic, and camera scale before replacing any existing runtime data. Preserve the old runtime map until every gate passes. Preserve the old runtime map until the candidate is accepted. Add finer local terrain detail around roads, buildings, and landmark areas after the broad base is verified.
