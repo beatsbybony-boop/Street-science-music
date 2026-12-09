@@ -90,6 +90,11 @@ def main():
         links.append(nbr+[-1]*(6-len(nbr)))
     if len(nodes)>30000: raise ValueError("road graph exceeds PSP node-index limit")
     road=cand["road_grid"]; building=cand["building_grid"]; water=cand["water_grid"]; rail=cand["rail_grid"]
+    # OSM flowlines are rasterized separately so they can be audited; render them as narrow water channels in the candidate.
+    streams=cand.get("stream_grid", [[0]*SIZE for _ in range(SIZE)])
+    for yy in range(SIZE):
+        for xx in range(SIZE):
+            if streams[yy][xx]: water[yy][xx]=1
     # Mark graph nodes on the raster so map validation can verify road access.
     for sx,sy in nodes:
         x=min(SIZE-1,sx//SUB); y=min(SIZE-1,sy//SUB); road[y][x]=1
@@ -176,7 +181,7 @@ extern const int16_t parked_pos[N_PARKED][4];
     dm=[[int(round(float(v)*10)) for v in row] for row in elev]
     th=["#ifndef LEWISTOWN_TERRAIN_CANDIDATE_H","#define LEWISTOWN_TERRAIN_CANDIDATE_H","#define TERRAIN_GRID_W 129","#define TERRAIN_GRID_H 129","#define TERRAIN_BASE_ELEVATION_M 0.0f","#define TERRAIN_MAP_METERS 5000.0f","static const short terrain_elev_dm[TERRAIN_GRID_H][TERRAIN_GRID_W] = "+grid_rows(dm,str)+";","#endif"]
     (out/"terrain_data_candidate.h").write_text("\n".join(th)+"\n")
-    manifest={"status":"isolated_candidate_not_runtime","extent_m":[5000,5000],"metres_per_tile":MPT,"projection":"EPSG:32618","origin":{"name":"Monument Square","longitude":-77.57488,"latitude":40.59761},"orientation":"north-up; +X east; row 0 north","road_graph_nodes":len(nodes),"road_graph_edges":sum(len(x) for x in links)//2,"discarded_disconnected_graph_components":len(comps)-1,"road_tiles":sum(map(sum,road)),"building_tiles":sum(map(sum,building)),"water_tiles":sum(map(sum,water)),"rail_tiles":sum(map(sum,rail)),"terrain_vertices":terrain["valid_vertex_count"],"terrain_vertical_datum":terrain["vertical_datum"],"landmarks":{k:[round(v[0],2),round(v[1],2)] for k,v in zip(["Monument Square","Middle Road Speedway","Mitchell Field","Embassy Theatre","Lewistown Station","Old Stone Arch Bridge"],spots)},"runtime_map_modified":False,"limitations":["PA Atlas water/rail geometry remains incomplete where source service omitted geometries","building cells use procedural facade styles until landmark-specific modeling","Middle Road Speedway remains a gameplay extension, not a real-world map feature"]}
+    manifest={"status":"isolated_candidate_not_runtime","extent_m":[5000,5000],"metres_per_tile":MPT,"projection":"EPSG:32618","origin":{"name":"Monument Square","longitude":-77.57488,"latitude":40.59761},"orientation":"north-up; +X east; row 0 north","road_graph_nodes":len(nodes),"road_graph_edges":sum(len(x) for x in links)//2,"discarded_disconnected_graph_components":len(comps)-1,"road_tiles":sum(map(sum,road)),"building_tiles":sum(map(sum,building)),"water_tiles":sum(map(sum,water)),"rail_tiles":sum(map(sum,rail)),"terrain_vertices":terrain["valid_vertex_count"],"terrain_vertical_datum":terrain["vertical_datum"],"landmarks":{k:[round(v[0],2),round(v[1],2)] for k,v in zip(["Monument Square","Middle Road Speedway","Mitchell Field","Embassy Theatre","Lewistown Station","Old Stone Arch Bridge"],spots)},"runtime_map_modified":False,"limitations":["OSM water/rail features are supplemental and require orthophoto review","building cells use procedural facade styles until landmark-specific modeling","Middle Road Speedway remains a gameplay extension, not a real-world map feature"]}
     (out/"lewistown_runtime_map_candidate_manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
     smoke=(f"traffic-audit\ntraffic-spawn 5\nrun 90 0 0 0\ntraffic-check\ntime 12\nshot artifacts/candidate-overview.ppm\ntp {spots[0][0]+0.5:.3f} {spots[0][1]+0.5:.3f} 0\nshot artifacts/candidate-monument-square.ppm\n")
     (out/"host-smoke-candidate.script").write_text(smoke)
