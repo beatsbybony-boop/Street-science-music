@@ -15,7 +15,7 @@ jobs:
       - name: Test OSM reference source merge and attribution
         run: python3 tests/test_osm_candidate_merge.py
       - name: Validate elevation pipeline scripts
-        run: python3 -m py_compile tools/fit_map_georef.py tools/bake_lidar_terrain.py tools/fetch_lewistown_dem.py tools/export_map_road_graph.py tools/fetch_mifflin_roads.py tests/test_georef.py tests/test_county_roads.py tests/test_legacy_dem_guard.py tools/audit_landmark_scale.py tests/test_landmark_scale.py tools/inspect_lidar_dem.py tests/test_lidar_source_audit.py tools/find_pasda_lidar_tiles.py tests/test_pasda_lidar_tiles.py tools/audit_pasda_dem_tiles.py tools/audit_candidate_dem_coverage.py tools/build_candidate_terrain.py tools/build_runtime_map_candidate_v2.py tools/fetch_osm_reference.py tools/merge_osm_candidate_sources.py tests/test_osm_candidate_merge.py tools/fetch_lewistown_reference_roads.py tests/test_reference_roads_extent.py tools/audit_landmark_road_proximity.py tests/test_landmark_road_proximity.py tools/audit_local_road_topology.py tests/test_local_road_topology.py tools/audit_landmark_splits.py tests/test_landmark_splits.py tools/audit_county_intersections.py tests/test_county_intersections.py tools/rank_junction_topology.py tests/test_junction_topology.py tools/build_reference_road_preview.py tests/test_reference_road_preview.py tools/build_new_map_candidate.py tests/test_new_map_candidate.py tools/fetch_county_buildings.py tests/test_fetch_county_buildings.py tools/fetch_county_orthophoto.py tests/test_fetch_county_orthophoto.py tools/fetch_hydro_rail_layers.py tests/test_hydro_rail_layers.py tools/render_new_map_overlay.py tests/test_speedway_layout.py tests/test_candidate_speedway_dynamic.py tests/test_candidate_frontage_walk.py
+        run: python3 -m py_compile tools/fit_map_georef.py tools/bake_lidar_terrain.py tools/fetch_lewistown_dem.py tools/export_map_road_graph.py tools/fetch_mifflin_roads.py tests/test_georef.py tests/test_county_roads.py tests/test_legacy_dem_guard.py tools/audit_landmark_scale.py tests/test_landmark_scale.py tools/inspect_lidar_dem.py tests/test_lidar_source_audit.py tools/find_pasda_lidar_tiles.py tests/test_pasda_lidar_tiles.py tools/audit_pasda_dem_tiles.py tools/audit_candidate_dem_coverage.py tools/build_candidate_terrain.py tools/build_runtime_map_candidate_v2.py tools/audit_fresh_candidate_controls.py tests/test_fresh_candidate_controls.py tools/fetch_osm_reference.py tools/merge_osm_candidate_sources.py tests/test_osm_candidate_merge.py tools/fetch_lewistown_reference_roads.py tests/test_reference_roads_extent.py tools/audit_landmark_road_proximity.py tests/test_landmark_road_proximity.py tools/audit_local_road_topology.py tests/test_local_road_topology.py tools/audit_landmark_splits.py tests/test_landmark_splits.py tools/audit_county_intersections.py tests/test_county_intersections.py tools/rank_junction_topology.py tests/test_junction_topology.py tools/build_reference_road_preview.py tests/test_reference_road_preview.py tools/build_new_map_candidate.py tests/test_new_map_candidate.py tools/fetch_county_buildings.py tests/test_fetch_county_buildings.py tools/fetch_county_orthophoto.py tests/test_fetch_county_orthophoto.py tools/fetch_hydro_rail_layers.py tests/test_hydro_rail_layers.py tools/render_new_map_overlay.py tests/test_speedway_layout.py tests/test_candidate_speedway_dynamic.py tests/test_candidate_frontage_walk.py
       - name: Test LiDAR source metadata audit
         run: python3 tests/test_lidar_source_audit.py
       - name: Test PASDA LiDAR tile-index query
@@ -98,6 +98,10 @@ jobs:
       - name: Compile isolated full-scale runtime map candidate
         run: |
           python3 tools/build_runtime_map_candidate_v2.py --roads build/lewistown_combined_roads.geojson --candidate build/lewistown_new_map_candidate.json --terrain build/lewistown_terrain_candidate.json --out-dir build
+      - name: Test fresh candidate landmark coordinate audit
+        run: python3 tests/test_fresh_candidate_controls.py
+      - name: Audit fresh candidate landmark coordinates (not independent alignment proof)
+        run: python3 tools/audit_fresh_candidate_controls.py --manifest build/lewistown_runtime_map_candidate_manifest.json --out build/fresh_candidate_control_audit.json
       - name: Build candidate-map host renderer
         run: gcc -O2 -DHOSTDBG -DFRESH_MAP_CANDIDATE -DTS=9.765625f -Isrc src/main_host.c src/game.c src/world.c src/model.c src/gfx_host.c build/map_data_candidate.c -lm -o game_host_candidate
       - name: Smoke-test full-scale candidate road graph and renderer
@@ -143,6 +147,7 @@ jobs:
             build/map_data_candidate.h
             build/terrain_data_candidate.h
             build/lewistown_runtime_map_candidate_manifest.json
+            build/fresh_candidate_control_audit.json
             build/host-smoke-candidate.script
             artifacts/candidate-overview.ppm
             artifacts/candidate-monument-square.ppm
