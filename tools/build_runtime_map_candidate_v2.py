@@ -107,16 +107,23 @@ def main():
     road_node_tiles = [(p[0]//SUB,p[1]//SUB,i) for i,p in enumerate(nodes)]
     if not road_node_tiles:
         raise ValueError("cannot place Speedway extension without mapped road-graph nodes")
+    # Index graph nodes by tile once. The previous implementation scanned
+    # every graph node for every tile in every search ring, multiplying the
+    # map-wide placement sweep by the full node count.
+    road_nodes_by_tile = {}
+    for nx,ny,ni in road_node_tiles:
+        road_nodes_by_tile.setdefault((nx,ny), []).append(ni)
     def nearest_road(start, limit=34):
         sx,sy=start
         for radius in range(limit+1):
             for ox in range(-radius,radius+1):
                 oy=radius-abs(ox)
-                for yy in ({sy+oy,sy-oy} if oy else {sy}):
-                    xx=sx+ox
-                    for nx,ny,ni in road_node_tiles:
-                        if (nx,ny)==(xx,yy):
-                            return (xx,yy),radius,ni
+                offsets=((ox,oy),) if oy==0 else ((ox,oy),(ox,-oy))
+                for dy_pair in offsets:
+                    xx,yy=sx+dy_pair[0],sy+dy_pair[1]
+                    candidates=road_nodes_by_tile.get((xx,yy))
+                    if candidates:
+                        return (xx,yy),radius,min(candidates)
         return None,None,None
     best = None
     for cy in range(40, SIZE-40, 8):
