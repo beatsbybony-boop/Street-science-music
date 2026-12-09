@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
 """Regression checks for landmark-to-building footprint associations."""
+import sys
+from pathlib import Path
+
+# Tests are invoked as scripts from the repository root in CI; add that root
+# explicitly so the tools namespace is importable regardless of sys.path[0].
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from tools.audit_landmark_buildings import audit
 
 
