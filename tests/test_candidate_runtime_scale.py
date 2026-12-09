@@ -18,6 +18,7 @@ def main():
     assert "ifeq ($(FRESH_MAP_CANDIDATE),1)" in makefile
     assert "build/map_data_candidate.o" in makefile
     assert "src/map_data.o" in makefile
+    assert makefile.index("CFLAGS =") < makefile.index("CFLAGS += -DFRESH_MAP_CANDIDATE")
     # Legacy map stays the default; the candidate must be requested explicitly.
     assert makefile.index("else\nOBJS = src/main_psp.o") > makefile.index("ifeq ($(FRESH_MAP_CANDIDATE),1)")
     workflow = (ROOT / ".github" / "workflows" / "host-preview.yml").read_text()
