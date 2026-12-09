@@ -73,8 +73,17 @@ static void step_car(Car*c,float dt,float thr,float brk,float steer_in,float hb)
   float vmax=kind_vmax(c->kind); float sp=fabsf(c->v);
   if(thr>0) c->v+=thr*(c->v<vmax?(9.5f-sp*0.14f):0)*dt; if(brk>0){ if(c->v>0.5f) c->v-=18*dt*brk; else c->v-=6*dt*brk; if(c->v<-9) c->v=-9; }
   c->v-=c->v*0.12f*dt+(c->v>0?1:-1)*0.5f*dt*(sp>0.3f); if(hb>0){ c->v-=c->v*2.2f*dt; } if(sp<0.2f&&thr<=0&&brk<=0) c->v=0;
-  float smax=0.62f/(1+sp*0.07f); float tgt=steer_in*smax; c->steer+=(tgt-c->steer)*fminf(1,dt*8);
-  float yr=c->v/3.0f*tanf(c->steer); if(hb>0) yr*=1.6f; c->yaw+=yr*dt;
+  /* Clamp noisy analog input and progressively reduce steering lock at
+   * speed. A little more steering response at road speed keeps the car
+   * controllable without the instant yaw snap of an arcade turn. */
+  if(steer_in>1.0f)steer_in=1.0f; if(steer_in< -1.0f)steer_in=-1.0f;
+  if(fabsf(steer_in)<0.08f)steer_in=0.0f;
+  float smax=0.62f/(1+sp*0.075f); float tgt=steer_in*smax;
+  c->steer+=(tgt-c->steer)*fminf(1,dt*(8.0f+sp*0.045f));
+  /* Handbrake permits a deliberate slide, while normal steering remains
+   * traction-limited as speed rises. Reverse steering naturally reverses
+   * because yaw is driven by signed vehicle velocity. */
+  float yr=c->v/3.15f*tanf(c->steer); if(hb>0) yr*=1.55f; c->yaw+=yr*dt;
   V3 old=c->p; c->p.x+=sinf(c->yaw)*c->v*dt; c->p.z+=cosf(c->yaw)*c->v*dt;
   if(car_hits_solid(c)){ c->p=old; if(fabsf(c->v)>6){ c->hp-=fabsf(c->v)*0.6f; shake=0.3f; if(c->ai==AI_PLAYER){ pl.hp-=fabsf(c->v)*0.35f; } } c->v*=-0.25f; }
   c->p.y=ground_y(c->p.x,c->p.z);
@@ -290,7 +299,12 @@ void game_frame(const Pad*p,float dt){
 #endif
   /* ---------- render ---------- */
   ppos=pl.car>=0?cars[pl.car].p:pl.p; uint32_t top,hor; sky_color(&top,&hor); gfx_begin(hor);
-  float P[16],V[16],I[16]; mat_persp(P,0.95f,(float)SCR_W/SCR_H,0.4f,420); float yawv=pl.car>=0?cam_yaw:cam_yaw; float cd=pl.car>=0?7.6f+fabsf(cars[pl.car].v)*0.08f:cam_dist, ch=pl.car>=0?3.2f:2.6f+0.0f;
+  float P[16],V[16],I[16]; mat_persp(P,0.95f,(float)SCR_W/SCR_H,0.4f,420); float yawv=cam_yaw;
+  /* Smooth the speed-based chase-camera pullback so acceleration and
+   * braking do not make the camera pop between discrete distances. */
+  float desired_cd=pl.car>=0?7.6f+fabsf(cars[pl.car].v)*0.08f:5.2f;
+  cam_dist+=(desired_cd-cam_dist)*fminf(1.0f,dt*2.4f);
+  float cd=cam_dist, ch=pl.car>=0?3.2f:2.6f;
   V3 tgt=v3(ppos.x,ppos.y+(pl.car>=0?1.1f:1.35f),ppos.z); V3 fw=v3(sinf(yawv),0,cosf(yawv)); V3 eye=v3sub(tgt,v3add(v3mul(fw,cd),v3(0,-ch,0))); if(shake>0){ eye.x+=(RF()-0.5f)*shake*0.6f; eye.y+=(RF()-0.5f)*shake*0.4f; }
   /* keep camera out of buildings */ for(float t=1;t>0.2f;t-=0.1f){ V3 q=v3add(tgt,v3mul(v3sub(eye,tgt),t)); if(!solid_at(q.x,q.z)&&q.y>ground_y(q.x,q.z)+0.8f){ eye=q; break; } }
   { float floor_y=ground_y(eye.x,eye.z)+0.8f; if(eye.y<floor_y) eye.y=floor_y; }
