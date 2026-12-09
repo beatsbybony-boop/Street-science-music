@@ -52,6 +52,29 @@ def test_county_feat_name_fallback_and_direction_fields():
     assert module.road_label({"name": "Main Street", "feat_name": "MAIN"}) == "Main Street"
     assert module.road_label({"feat_name": " "}) == ""
 
+def test_hydro_geometry_gaps_are_reported_not_hidden():
+    from pyproj import Transformer
+    project = Transformer.from_crs("EPSG:4326", "EPSG:3857", always_xy=True)
+    line = [project.transform(-77.575, 40.597), project.transform(-77.574, 40.597)]
+    source = {"features": [{
+        "type": "Feature", "properties": {"feat_name": "MAIN", "feat_type": "DR"},
+        "geometry": {"type": "LineString", "coordinates": line}
+    }]}
+    hydro = {"layers": {
+        "waterbody": [],
+        "active_rail": [{"geometry": None}, {"geometry": {"type": "LineString", "coordinates": line}}],
+        "inactive_rail": [],
+        "flowline": [{"geometry": None}]
+    }}
+    result = module.build(source, (-77.57488, 40.59761), hydro_rail=hydro)
+    meta = result["metadata"]
+    assert meta["hydro_source_feature_counts"]["active_rail"] == 2
+    assert meta["hydro_features_with_geometry"]["active_rail"] == 1
+    assert meta["hydro_features_missing_geometry"]["active_rail"] == 1
+    assert meta["hydro_features_missing_geometry"]["flowline"] == 1
+    assert any("active_rail: 1 of 2 source features lack geometry" in item for item in meta["limitations"])
+
+
 def test_county_named_roads_populate_runtime_street_grid():
     from pyproj import Transformer
     project = Transformer.from_crs("EPSG:4326", "EPSG:3857", always_xy=True)
@@ -74,5 +97,6 @@ if __name__ == "__main__":
     test_bounds_and_scale()
     test_candidate_world_scale_define()
     test_county_feat_name_fallback_and_direction_fields()
+    test_hydro_geometry_gaps_are_reported_not_hidden()
     test_county_named_roads_populate_runtime_street_grid()
     print("PASS: fresh-map candidate raster tests")
