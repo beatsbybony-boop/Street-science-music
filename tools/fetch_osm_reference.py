@@ -114,14 +114,14 @@ out body geom;"""
         waterway = tags.get("waterway")
         natural = tags.get("natural")
         water = tags.get("water")
-        if waterway:
-            layers["flowline"].append({"type": "Feature", "properties": tags, "geometry": line})
-            counts["waterways"] += 1
-        elif natural == "water" or water in {"lake", "pond", "reservoir", "river"}:
+        if waterway == "riverbank" or natural == "water" or water in {"lake", "pond", "reservoir", "river"}:
             polygon = polygon_geometry(el)
             if polygon:
                 layers["waterbody"].append({"type": "Feature", "properties": tags, "geometry": polygon})
                 counts["waterbodies"] += 1
+        elif waterway:
+            layers["flowline"].append({"type": "Feature", "properties": tags, "geometry": line})
+            counts["waterways"] += 1
 
     Path(args.roads_out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.roads_out).write_text(json.dumps({
