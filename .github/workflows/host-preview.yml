@@ -153,6 +153,9 @@ jobs:
       - name: Build isolated fresh Lewistown road-map candidate
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tools/build_new_map_candidate.py --roads build/lewistown_combined_roads.geojson --buildings build/lewistown_buildings.geojson --hydro-rail build/lewistown_combined_hydro_rail.json --out build/lewistown_new_map_candidate.json
+      # NGS inventory tests run even on a GIS cache hit; install their runtime dependency separately.
+      - name: Install NGS control-review dependency
+        run: python3 -m pip install --user pyproj
       - name: Test NGS geodetic-control inventory
         run: python3 tests/test_ngs_controls.py
       - name: Inventory independent NGS survey-control candidates (diagnostic only)
