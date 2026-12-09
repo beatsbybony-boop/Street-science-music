@@ -169,10 +169,16 @@ def build(source, anchor, buildings=None, hydro_rail=None):
             if touched:
                 building_count += 1
     hydro_counts = {}
+    hydro_source_counts = {}
+    hydro_geometry_counts = {}
+    hydro_missing_geometry_counts = {}
     if hydro_rail:
         for layer_name, target in (("waterbody", water_grid), ("active_rail", rail_grid),
                                    ("inactive_rail", rail_grid), ("flowline", stream_grid)):
             features = hydro_rail.get("layers", {}).get(layer_name, [])
+            hydro_source_counts[layer_name] = len(features)
+            hydro_geometry_counts[layer_name] = sum(1 for feature in features if feature.get("geometry"))
+            hydro_missing_geometry_counts[layer_name] = len(features) - hydro_geometry_counts[layer_name]
             layer_count = 0
             for feature in features:
                 geometry = feature.get("geometry") or {}
@@ -221,6 +227,9 @@ def build(source, anchor, buildings=None, hydro_rail=None):
         "building_features_rasterized": building_count,
         "occupied_building_pixels": occupied_buildings,
         "hydro_feature_counts": hydro_counts,
+        "hydro_source_feature_counts": hydro_source_counts,
+        "hydro_features_with_geometry": hydro_geometry_counts,
+        "hydro_features_missing_geometry": hydro_missing_geometry_counts,
         "occupied_water_pixels": occupied_water,
         "occupied_rail_pixels": occupied_rail,
         "occupied_stream_pixels": occupied_streams,
@@ -234,6 +243,12 @@ def build(source, anchor, buildings=None, hydro_rail=None):
             "must be visually checked against orthographic imagery before runtime integration"
         ]
     }
+    for layer_name, missing_count in hydro_missing_geometry_counts.items():
+        if missing_count:
+            metadata["limitations"].append(
+                f"{layer_name}: {missing_count} of {hydro_source_counts[layer_name]} source features lack geometry; "
+                "they were not rasterized and must be recovered before claiming complete hydro/rail coverage"
+            )
     return {"metadata": metadata, "road_grid": grid, "building_grid": building_grid, "water_grid": water_grid, "rail_grid": rail_grid, "stream_grid": stream_grid, "street_grid": street_grid, "street_names": [""] + street_names}
 
 
