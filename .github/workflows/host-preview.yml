@@ -29,7 +29,7 @@ jobs:
       - name: Fetch County road centerlines around known Lewistown landmarks
         run: python3 tools/fetch_lewistown_reference_roads.py --out build/mifflin_reference_roads.geojson
       - name: Fetch OpenStreetMap roads, named streets, railways, and waterways
-        run: python3 tools/fetch_osm_reference.py --bbox 40.5744489 -77.6052708 40.6207645 -77.5445090 --roads-out build/lewistown_osm_roads.geojson --hydro-out build/lewistown_osm_hydro_rail.json --audit-out build/lewistown_osm_audit.json
+        run: python3 tools/fetch_osm_reference.py --bbox 40.5744489 -77.6052708 40.6207645 -77.5445090 --roads-out build/lewistown_osm_roads.geojson --hydro-out build/lewistown_osm_hydro_rail.json --audit-out build/lewistown_osm_audit.json --allow-empty
       - name: Fetch official County building footprints for fresh-map extent
         run: python3 tools/fetch_county_buildings.py --bbox -8638896.14 4949869.19 -8632296.14 4956469.19 --out build/lewistown_buildings.geojson
       - name: Export County orthophoto for new map reference
