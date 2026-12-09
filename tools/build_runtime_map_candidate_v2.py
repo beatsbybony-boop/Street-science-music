@@ -98,12 +98,74 @@ def main():
     # Mark graph nodes on the raster so map validation can verify road access.
     for sx,sy in nodes:
         x=min(SIZE-1,sx//SUB); y=min(SIZE-1,sy//SUB); road[y][x]=1
+    # Find a genuine open-space gameplay extension for Middle Road Speedway.
+    # The real venue lies outside this 5 km window, so this oval is deliberately
+    # synthetic and is placed only where County building/water/rail masks show
+    # enough clear ground and a short, unobstructed connection to a mapped road.
+    rx, ry = 18, 11
+    road_cells = [(x, y) for y, row in enumerate(road) for x, v in enumerate(row) if v]
+    if not road_cells:
+        raise ValueError("cannot place Speedway extension without mapped roads")
+    best = None
+    for cy in range(40, SIZE-40, 8):
+        for cx in range(40, SIZE-40, 8):
+            blocked = 0
+            for yy in range(cy-ry-3, cy+ry+4):
+                for xx in range(cx-rx-3, cx+rx+4):
+                    if building[yy][xx] or water[yy][xx] or rail[yy][xx]:
+                        blocked += 1
+            if blocked > 2:
+                continue
+            start = (cx-rx-1, cy)
+            near = min(road_cells, key=lambda p: abs(p[0]-start[0])+abs(p[1]-start[1]))
+            dist = abs(near[0]-start[0])+abs(near[1]-start[1])
+            if dist > 34:
+                continue
+            # Bresenham-check the proposed access spur; never cut through a
+            # mapped building, waterbody, or railway to force a connection.
+            x0,y0=start; x1,y1=near
+            dx,dy=abs(x1-x0),abs(y1-y0); sx=1 if x0<x1 else -1; sy=1 if y0<y1 else -1
+            err=dx-dy; x,y=x0,y0; clear=True
+            while True:
+                if building[y][x] or water[y][x] or rail[y][x]:
+                    clear=False; break
+                if (x,y)==(x1,y1): break
+                e2=2*err
+                if e2>-dy: err-=dy; x+=sx
+                if e2<dx: err+=dx; y+=sy
+            if not clear:
+                continue
+            score=dist + blocked*100
+            if best is None or score < best[0]:
+                best=(score,cx,cy,near)
+    if best is None:
+        raise ValueError("no clear, road-accessible site found for Speedway extension")
+    _, spw_x, spw_y, access_target = best
+    speedway=(float(spw_x),float(spw_y))
+    speedway_track=[[0]*SIZE for _ in range(SIZE)]
+    for y in range(spw_y-ry-2,spw_y+ry+3):
+        for x in range(spw_x-rx-2,spw_x+rx+3):
+            q=((x-spw_x)/rx)**2+((y-spw_y)/ry)**2
+            if 0.82 <= q <= 1.22:
+                speedway_track[y][x]=1
+                road[y][x]=1
+    # Add the short access spur using the same verified raster line.
+    x0,y0=spw_x-rx-1,spw_y; x1,y1=access_target
+    dx,dy=abs(x1-x0),abs(y1-y0); sx=1 if x0<x1 else -1; sy=1 if y0<y1 else -1
+    err=dx-dy; x,y=x0,y0
+    while True:
+        road[y][x]=1
+        if (x,y)==(x1,y1): break
+        e2=2*err
+        if e2>-dy: err-=dy; x+=sx
+        if e2<dx: err+=dx; y+=sy
     ground=[["T_GRASS"]*SIZE for _ in range(SIZE)]
     style_grid=[[0]*SIZE for _ in range(SIZE)]
     for y in range(SIZE):
         for x in range(SIZE):
             if water[y][x]: ground[y][x]="T_WATER0"
             elif rail[y][x]: ground[y][x]="T_RAIL"
+            elif speedway_track[y][x]: ground[y][x]="T_DIRT_TRACK"
             elif road[y][x]: ground[y][x]="T_ROAD"
             elif building[y][x]: style_grid[y][x]=1+((x*37+y*71+(x*y)%97)%97)
     controls={}
@@ -181,7 +243,7 @@ extern const int16_t parked_pos[N_PARKED][4];
     dm=[[int(round(float(v)*10)) for v in row] for row in elev]
     th=["#ifndef LEWISTOWN_TERRAIN_CANDIDATE_H","#define LEWISTOWN_TERRAIN_CANDIDATE_H","#define TERRAIN_GRID_W 129","#define TERRAIN_GRID_H 129","#define TERRAIN_BASE_ELEVATION_M 0.0f","#define TERRAIN_MAP_METERS 5000.0f","static const short terrain_elev_dm[TERRAIN_GRID_H][TERRAIN_GRID_W] = "+grid_rows(dm,str)+";","#endif"]
     (out/"terrain_data_candidate.h").write_text("\n".join(th)+"\n")
-    manifest={"status":"isolated_candidate_not_runtime","extent_m":[5000,5000],"metres_per_tile":MPT,"projection":"EPSG:32618","origin":{"name":"Monument Square","longitude":-77.57488,"latitude":40.59761},"orientation":"north-up; +X east; row 0 north","road_graph_nodes":len(nodes),"road_graph_edges":sum(len(x) for x in links)//2,"discarded_disconnected_graph_components":len(comps)-1,"road_tiles":sum(map(sum,road)),"building_tiles":sum(map(sum,building)),"water_tiles":sum(map(sum,water)),"rail_tiles":sum(map(sum,rail)),"street_name_count":len(cand.get("street_names",[]))-1,"street_names":cand.get("street_names",[]),"terrain_vertices":terrain["valid_vertex_count"],"terrain_vertical_datum":terrain["vertical_datum"],"landmarks":{k:[round(v[0],2),round(v[1],2)] for k,v in zip(["Monument Square","Middle Road Speedway","Mitchell Field","Embassy Theatre","Lewistown Station","Old Stone Arch Bridge"],spots)},"runtime_map_modified":False,"limitations":["OSM water/rail features are supplemental and require orthophoto review","building cells use procedural facade styles until landmark-specific modeling","Middle Road Speedway remains a gameplay extension, not a real-world map feature"]}
+    manifest={"status":"isolated_candidate_not_runtime","extent_m":[5000,5000],"metres_per_tile":MPT,"projection":"EPSG:32618","origin":{"name":"Monument Square","longitude":-77.57488,"latitude":40.59761},"orientation":"north-up; +X east; row 0 north","road_graph_nodes":len(nodes),"road_graph_edges":sum(len(x) for x in links)//2,"discarded_disconnected_graph_components":len(comps)-1,"road_tiles":sum(map(sum,road)),"building_tiles":sum(map(sum,building)),"water_tiles":sum(map(sum,water)),"rail_tiles":sum(map(sum,rail)),"street_name_count":len(cand.get("street_names",[]))-1,"street_names":cand.get("street_names",[]),"terrain_vertices":terrain["valid_vertex_count"],"terrain_vertical_datum":terrain["vertical_datum"],"landmarks":{k:[round(v[0],2),round(v[1],2)] for k,v in zip(["Monument Square","Middle Road Speedway","Mitchell Field","Embassy Theatre","Lewistown Station","Old Stone Arch Bridge"],spots)},"runtime_map_modified":False,"limitations":["OSM water/rail features are supplemental and require orthophoto review","building cells use procedural facade styles until landmark-specific modeling","Middle Road Speedway is a synthetic oval placed in a County-mask-verified open area and connected to the nearest mapped road; it is not a real-world map feature"],"speedway_extension":{"center_tile":[spw_x,spw_y],"oval_radii_tiles":[rx,ry],"access_road_endpoint_tile":list(access_target),"track_tiles":sum(map(sum,speedway_track))}}
     (out/"lewistown_runtime_map_candidate_manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
     smoke=(f"traffic-audit\ntraffic-spawn 5\nrun 90 0 0 0\ntraffic-check\ntime 12\nshot artifacts/candidate-overview.ppm\ntp {spots[0][0]+0.5:.3f} {spots[0][1]+0.5:.3f} 0\nshot artifacts/candidate-monument-square.ppm\n")
     (out/"host-smoke-candidate.script").write_text(smoke)
