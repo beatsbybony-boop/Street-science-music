@@ -37,7 +37,7 @@ The orthophoto overlay has been visually inspected. County road geometry and bui
 - The historical artifact's four-tile landmark DEM audit is not a substitute for independent horizontal control.
 - No current-branch PSP build or PSP/PPSSPP gameplay test has verified this candidate.
 - Water/rail layers are supplemental and require separate orthophoto review; do not claim they are complete.
-- The latest current-branch GIS workflow still fails while downloading PASDA DEM archives because the GitHub runner reports `Network is unreachable`. That happens before its road/orthophoto candidate steps, so the latest workflow cannot refresh the overlay.
+- The current workflow has been reordered so County/OSM roads, buildings, orthophoto, candidate overlay, and a dedicated alignment-evidence artifact are produced before the external PASDA DEM archive download. The current run is still in progress; if the runner again reports `Network is unreachable`, terrain work may stop, but the road/orthophoto evidence will already have been preserved.
 
 ## Acceptance gates
 
