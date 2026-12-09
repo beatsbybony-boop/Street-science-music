@@ -26,13 +26,13 @@ Current candidate specification is maintained on branch `chatgpt-psp-dev`. The m
 
 - This validates the **new County-derived candidate's coordinate placement against County orthophoto**, not the old runtime map. The old map remains untouched and its prior landmark-fit audit still fails its scale/residual gates.
 - PA Atlas queries return rail/flowline attributes but no usable geometries in the current response. The candidate therefore records zero water, rail, and stream pixels; these layers are not considered complete.
-- The candidate is not yet wired into runtime `map_data.c`; no terrain has been baked into the runtime. Do not mark the map playable or aligned as a final accepted product until independent landmark residuals, spawn/collision behavior, and terrain integration are checked.
+- The generated candidate is compiled into the default PSP CI EBOOT using `FRESH_MAP_CANDIDATE=1`; the legacy `src/map_data.c` remains intact as a rollback. Host smoke checks now cover road-graph traversal, traffic movement, player-car displacement, and landmark teleports. This is a provisional playable build, not proof of PSP hardware behavior or survey-grade alignment.
 - Full candidate-area LiDAR coverage passed: 16 intersecting bare-earth tiles; 25,000,000 scanned pixels, all valid; 2,601/2,601 independent coverage samples valid.
 - Isolated terrain sampling passed: 513 x 513 vertices (263,169 total), zero missing vertices, using 16 validated tiles. Elevations are NAVD88 (GEOID12B), metres; sampled range 135.347–302.920 m (167.573 m relief).
-- The terrain candidate is sampled at approximately 9.77 m spacing, matching the map-tile grid. It preserves substantially more road-grade and hillside detail than the earlier 39.06 m prototype; local road-surface grading still requires validation.
+- The terrain candidate is sampled at approximately 9.77 m spacing, matching the map-tile grid. A road-grade diagnostic reports the downtown and outer-hill slope distribution; high-grade rural outliers are retained rather than flattening real relief.
 - Host-preview terrain generation and spawn/driving smoke scenes passed; PSP build passed. Terrain output remains candidate-only and `runtime_map_modified` is false.
 - All 16 bare-earth DEM tiles intersecting the complete 5 km candidate extent have been identified and coverage-audited. The current remaining terrain check is road-grade quality using the tile-resolution surface.
 
 ## Next step
 
-Next: establish independent landmark checkpoints not used to create the candidate, report horizontal residuals in metres, and inspect the 39.06 m terrain mesh against the orthophoto and landmark elevations. Then test a runtime integration branch with a reversible map switch, verifying spawn position, collision, road graph traversal, traffic, and camera scale before replacing any existing runtime data. Preserve the old runtime map until every gate passes. Preserve the old runtime map until the candidate is accepted. Add finer local terrain detail around roads, buildings, and landmark areas after the broad base is verified.
+Next: test the packaged EBOOT on PSP/PPSSPP hardware, refine landmark-specific buildings and storefront signage, and obtain independent landmark checkpoints for stronger georeference confidence. Keep the legacy map as rollback until the new build has been exercised on device.
