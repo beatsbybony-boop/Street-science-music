@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 import json
 import unittest
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from urllib.parse import parse_qs, urlparse
 import tools.fetch_ngs_controls as ngs
 
