@@ -314,6 +314,7 @@ void game_frame(const Pad*p,float dt){
     snprintf(b,64,"DAY %d/30",G.day); draw_text(SCR_W-text_w(b,1)-8,60,b,RGBA(200,220,255,255),1);
     int stars=heat>=5?5:(int)heat; for(int i=0;i<5;i++){ uint32_t c=i<stars?RGBA(255,230,60,255):RGBA(60,62,80,255); { Vtx st[30]; int k=0; for(int q=0;q<10;q++){ float a0=-1.5708f+q*0.62832f,a1=a0+0.62832f; float r0=(q&1)?3.2f:7.5f,r1=(q&1)?7.5f:3.2f; float cx=SCR_W-18-i*17,cy=86; st[k++]=(Vtx){0,0,c,cx,cy,0}; st[k++]=(Vtx){0,0,c,cx+cosf(a0)*r0,cy+sinf(a0)*r0,0}; st[k++]=(Vtx){0,0,c,cx+cosf(a1)*r1,cy+sinf(a1)*r1,0}; } gfx_tex(-1); gfx_tris(st,k); } } }
   draw_radar(52,SCR_H-52,40,cam_yaw);
+  { const char *street=street_name_at(ppos.x,ppos.z); if(street[0]) draw_text(10,24,street,RGBA(235,235,220,255),1); }
   draw_rect(104,SCR_H-26,86,8,RGBA(0,0,0,170)); draw_rect(105,SCR_H-25,84*(pl.hp>0?pl.hp/100:0),6,RGBA(220,50,50,255)); draw_text(104,SCR_H-40,"HEALTH",RGBA(255,255,255,255),1);
   if(pl.car>=0){ char b[32]; snprintf(b,32,"%d MPH",(int)(fabsf(cars[pl.car].v)*2.237f)); draw_text(SCR_W-text_w(b,2)-10,SCR_H-30,b,RGBA(255,255,255,255),2); draw_rect(SCR_W-100,SCR_H-12,90*(cars[pl.car].hp>0?cars[pl.car].hp/100:0),4,RGBA(90,200,255,255)); }
   if(spot_near>=0&&state==0){ char b[64]; snprintf(b,64,"%s - TRIANGLE TO DEAL",spot_name[spot_near]); draw_text(SCR_W/2-text_w(b,1)/2,SCR_H-52,b,RGBA(255,230,100,255),1); }
