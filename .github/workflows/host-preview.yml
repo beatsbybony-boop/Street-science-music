@@ -52,9 +52,9 @@ jobs:
           python3 - <<'PY'
           import json
           from pathlib import Path
-          Path("build/lewistown_osm_roads.geojson").write_text(json.dumps({"type":"FeatureCollection","features":[]})+"\\n")
-          Path("build/lewistown_osm_hydro_rail.json").write_text(json.dumps({"source":"OpenStreetMap unavailable; County-only fallback","source_crs":"EPSG:4326","layers":{"waterbody":[],"active_rail":[],"inactive_rail":[],"flowline":[]}})+"\\n")
-          Path("build/lewistown_osm_audit.json").write_text(json.dumps({"source":"OpenStreetMap","license":"Open Database License (ODbL)","attribution":"© OpenStreetMap contributors","fetch_status":"unavailable_fallback_to_county_only","runtime_map_modified":False},indent=2)+"\\n")
+          Path("build/lewistown_osm_roads.geojson").write_text(json.dumps({"type":"FeatureCollection","features":[]})+"\n")
+          Path("build/lewistown_osm_hydro_rail.json").write_text(json.dumps({"source":"OpenStreetMap unavailable; County-only fallback","source_crs":"EPSG:4326","layers":{"waterbody":[],"active_rail":[],"inactive_rail":[],"flowline":[]}})+"\n")
+          Path("build/lewistown_osm_audit.json").write_text(json.dumps({"source":"OpenStreetMap","license":"Open Database License (ODbL)","attribution":"© OpenStreetMap contributors","fetch_status":"unavailable_fallback_to_county_only","runtime_map_modified":False},indent=2)+"\n")
           PY
       - name: Fetch official County building footprints for fresh-map extent
         if: steps.gis-cache.outputs.cache-hit != 'true'
