@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""Fetch NGS geodetic-control candidates intersecting the Lewistown map window.
+"""Inventory NOAA NGS and PASDA survey-control candidates for the Lewistown map.
 
-This creates an independent control-source inventory, not an alignment pass.
-Review each mark's position-quality and provenance fields before use.
+The inventory is diagnostic only. It preserves provenance and quality metadata;
+it never marks the map aligned or authorizes runtime integration.
 """
 import argparse
 import json
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
 from pyproj import Transformer
 
-SERVICE = ("https://mapservices.pasda.psu.edu/server/rest/services/"
-           "pasda/NGS_PA_Monumentation/MapServer/0/query")
+NOAA_SERVICE = "https://geodesy.noaa.gov/api/nde/bounds"
+PASDA_SERVICE = ("https://mapservices.pasda.psu.edu/server/rest/services/"
+                 "pasda/NGS_PA_Monumentation/MapServer/0/query")
 OUT_FIELDS = ("OBJECTID,PID,NAME,STATE,COUNTY,DATA_DATE,DATA_SRCE,DEC_LONG,DEC_LAT,"
               "LATITUDE,LONGITUDE,POS_DATUM,DATUM_TAG,POS_SRCE,POS_ORDER,POS_CHECK,"
               "ELEVATION,ELEV_DATUM,ELEV_SRCE,ELEV_ORDER,ELEV_CHECK,STABILITY,LAST_COND")
@@ -31,6 +33,35 @@ def candidate_bbox(candidate):
     return [min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)]
 
 
+def _request_json(url, opener=urllib.request.urlopen, timeout=20):
+    req = urllib.request.Request(url, headers={"User-Agent": "StreetScience-Lewistown-Control-Audit/1.1"})
+    try:
+        with opener(req, timeout=timeout) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (OSError, TimeoutError, urllib.error.URLError, ValueError) as exc:
+        raise RuntimeError(f"request failed: {exc}") from exc
+    if isinstance(payload, dict) and "error" in payload:
+        raise RuntimeError(f"service error: {payload['error']}")
+    return payload
+
+
+def fetch_noaa_controls(bbox, opener=urllib.request.urlopen):
+    west, south, east, north = bbox
+    params = {"minlat": south, "maxlat": north, "minlon": west, "maxlon": east}
+    url = NOAA_SERVICE + "?" + urllib.parse.urlencode(params)
+    payload = _request_json(url, opener=opener)
+    if isinstance(payload, dict):
+        for key in ("results", "items", "features", "data"):
+            if isinstance(payload.get(key), list):
+                payload = payload[key]
+                break
+        else:
+            payload = [payload] if payload.get("pid") else []
+    if not isinstance(payload, list):
+        raise RuntimeError("unexpected NOAA NGS response shape")
+    return payload
+
+
 def build_query_params(bbox, offset=0, page_size=1000):
     w, s, e, n = bbox
     return {"where": "STATE='PA'",
@@ -41,18 +72,11 @@ def build_query_params(bbox, offset=0, page_size=1000):
             "resultOffset": str(offset), "resultRecordCount": str(page_size), "f": "json"}
 
 
-def fetch_controls(bbox, opener=urllib.request.urlopen, page_size=1000):
+def fetch_pasda_controls(bbox, opener=urllib.request.urlopen, page_size=1000):
     result, offset = [], 0
     while True:
         query = urllib.parse.urlencode(build_query_params(bbox, offset, page_size))
-        req = urllib.request.Request(f"{SERVICE}?{query}", headers={"User-Agent": "StreetScience-Lewistown-Control-Audit/1.0"})
-        try:
-            with opener(req, timeout=12) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-        except (OSError, TimeoutError, urllib.error.URLError) as exc:
-            raise RuntimeError(f"NGS control service unavailable: {exc}") from exc
-        if "error" in payload:
-            raise RuntimeError(f"NGS control service error: {payload['error']}")
+        payload = _request_json(f"{PASDA_SERVICE}?{query}", opener=opener, timeout=12)
         page = payload.get("features", [])
         result.extend(page)
         if len(page) < page_size or not page:
@@ -61,53 +85,97 @@ def fetch_controls(bbox, opener=urllib.request.urlopen, page_size=1000):
     return result
 
 
-def normalize_features(features):
+def _first(row, *keys):
+    for key in keys:
+        value = row.get(key)
+        if value not in (None, ""):
+            return value
+    return None
+
+
+def normalize_features(features, source="NOAA NGS Data Explorer"):
     controls = []
-    for f in features:
-        a, g = f.get("attributes") or {}, f.get("geometry") or {}
-        lon, lat = g.get("x"), g.get("y")
-        if lon is None or lat is None:
-            try:
-                lon, lat = float(a.get("DEC_LONG")), float(a.get("DEC_LAT"))
-            except (TypeError, ValueError):
-                continue
+    for feature in features:
+        a = feature.get("attributes") or feature
+        g = feature.get("geometry") or {}
+        lon = _first(a, "lon", "longitude", "DEC_LONG") or g.get("x")
+        lat = _first(a, "lat", "latitude", "DEC_LAT") or g.get("y")
         try:
             lon, lat = float(lon), float(lat)
         except (TypeError, ValueError):
             continue
+        pos_source = _first(a, "posSource", "POS_SRCE", "position_source")
+        pos_order = _first(a, "posOrder", "POS_ORDER", "position_order")
+        pos_datum = _first(a, "posDatum", "POS_DATUM", "position_datum")
+        scaled = str(pos_source or "").strip().upper() in {"SCALED", "MAP SCALED", "MAP-SCALED"}
         controls.append({
-            "object_id": a.get("OBJECTID"), "pid": a.get("PID"), "name": a.get("NAME"),
-            "county": a.get("COUNTY"), "state": a.get("STATE"), "longitude": lon, "latitude": lat,
-            "data_date": a.get("DATA_DATE"), "data_source": a.get("DATA_SRCE"),
-            "position_datum": a.get("POS_DATUM"), "datum_tag": a.get("DATUM_TAG"),
-            "position_source": a.get("POS_SRCE"), "position_order": a.get("POS_ORDER"),
-            "position_check": a.get("POS_CHECK"), "elevation": a.get("ELEVATION"),
-            "elevation_datum": a.get("ELEV_DATUM"), "elevation_source": a.get("ELEV_SRCE"),
-            "elevation_order": a.get("ELEV_ORDER"), "elevation_check": a.get("ELEV_CHECK"),
-            "stability": a.get("STABILITY"), "last_condition": a.get("LAST_COND")})
+            "source": source,
+            "pid": _first(a, "pid", "PID"),
+            "name": _first(a, "name", "NAME", "designation"),
+            "county": _first(a, "county", "COUNTY", "stCounty"),
+            "state": _first(a, "state", "STATE"),
+            "longitude": lon, "latitude": lat,
+            "position_datum": pos_datum,
+            "position_source": pos_source,
+            "position_order": pos_order,
+            "position_check": _first(a, "posCheck", "POS_CHECK", "position_check"),
+            "elevation": _first(a, "orthoHt", "ELEVATION", "elevation"),
+            "elevation_datum": _first(a, "vertDatum", "ELEV_DATUM", "elevation_datum"),
+            "elevation_source": _first(a, "vertSource", "ELEV_SRCE", "elevation_source"),
+            "elevation_order": _first(a, "vertOrder", "ELEV_ORDER", "elevation_order"),
+            "stability": _first(a, "stability", "STABILITY"),
+            "last_condition": _first(a, "lastCondition", "LAST_COND"),
+            "scaled_position": scaled,
+            "quality_review_required": True,
+            "eligible_for_alignment_check": bool(pos_source and pos_datum and not scaled),
+        })
     return controls
+
+
+def collect_controls(bbox, noaa_fetcher=fetch_noaa_controls, pasda_fetcher=fetch_pasda_controls):
+    attempts, all_controls = [], []
+    for label, fetcher in (("NOAA NGS Data Explorer", noaa_fetcher),
+                           ("PASDA NGS monumentation layer", pasda_fetcher)):
+        try:
+            raw = fetcher(bbox)
+            rows = normalize_features(raw, source=label)
+            attempts.append({"source": label, "status": "success", "raw_count": len(raw),
+                             "usable_coordinate_count": len(rows)})
+            all_controls.extend(rows)
+            if rows:
+                break
+        except Exception as exc:
+            attempts.append({"source": label, "status": "unavailable", "error": str(exc)})
+    # Deduplicate repeated marks while retaining the best first-seen provenance.
+    deduped, seen = [], set()
+    for row in all_controls:
+        key = row["pid"] or (round(row["longitude"], 8), round(row["latitude"], 8))
+        if key not in seen:
+            seen.add(key)
+            deduped.append(row)
+    return deduped, attempts
 
 
 def audit(candidate_path, output_path, opener=urllib.request.urlopen):
     candidate = json.loads(Path(candidate_path).read_text(encoding="utf-8"))
     bbox = candidate_bbox(candidate)
-    query_error = None
-    try:
-        raw = fetch_controls(bbox, opener=opener)
-        controls = normalize_features(raw)
-    except Exception as exc:
-        raw, controls = [], []
-        query_error = str(exc)
-    report = {"source": "PASDA NGS Pennsylvania Geodetic Control Monumentation Feature Layer",
-              "service_url": SERVICE, "candidate": str(candidate_path), "candidate_bbox_wgs84": bbox,
-              "raw_feature_count": len(raw), "usable_coordinate_count": len(controls), "controls": controls,
-              "query_error": query_error,
+    # Inject the opener into both providers so tests can simulate service responses.
+    def noaa(b): return fetch_noaa_controls(b, opener=opener)
+    def pasda(b): return fetch_pasda_controls(b, opener=opener)
+    controls, attempts = collect_controls(bbox, noaa_fetcher=noaa, pasda_fetcher=pasda)
+    report = {"source": "NOAA NGS Data Explorer with PASDA NGS monumentation fallback",
+              "service_urls": [NOAA_SERVICE, PASDA_SERVICE],
+              "candidate": str(candidate_path), "candidate_bbox_wgs84": bbox,
+              "source_attempts": attempts,
+              "raw_feature_count": sum(x.get("raw_count", 0) for x in attempts),
+              "usable_coordinate_count": len(controls), "controls": controls,
               "alignment_verified": False, "runtime_integration_authorized": False,
-              "scope_note": "Independent NGS control-source inventory only. Review each mark's position datum, source, order, check status, and recovery description before using it as a horizontal checkpoint. Inventory alone does not prove County road or orthophoto alignment. A service outage is recorded as unavailable evidence and does not stop unrelated terrain and renderer diagnostics."}
+              "scope_note": "This is an authoritative control-mark inventory, not a surveyed alignment solution. NOAA NGS is queried directly first; the PASDA NGS layer is a fallback. Review each mark's position datum, source, order, check status, and recovery information. SCALED/map-scaled positions are explicitly ineligible for alignment checks. A mark inventory alone does not prove County road or orthophoto alignment; independent checkpoints and residual analysis are still required."}
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({k: report[k] for k in ("raw_feature_count", "usable_coordinate_count", "alignment_verified", "runtime_integration_authorized")}, indent=2))
+    out.write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
+    print(json.dumps({k: report[k] for k in ("source_attempts", "raw_feature_count", "usable_coordinate_count",
+                                             "alignment_verified", "runtime_integration_authorized")}, indent=2))
     return report
 
 
