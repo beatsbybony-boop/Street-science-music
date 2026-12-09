@@ -29,6 +29,41 @@ def style_decl(src,name):
 def grid_rows(grid, fn):
     return "{\n"+",\n".join("{"+",".join(fn(v) for v in row)+"}" for row in grid)+"\n}"
 
+def build_frontage_walk_grid(road, building, water, rail, speedway_track):
+    """Add restrained sidewalk aprons beside mapped buildings near streets.
+
+    At this map scale a single tile is about 9.77 m, so only footprint-edge
+    cells are paved; open yards and parks remain grass rather than filling
+    every empty parcel with concrete.
+    """
+    walk = [[0] * SIZE for _ in range(SIZE)]
+    for y in range(SIZE):
+        for x in range(SIZE):
+            if not building[y][x]:
+                continue
+            near_road = False
+            for oy in range(-2, 3):
+                for ox in range(-2, 3):
+                    if abs(ox) + abs(oy) > 2:
+                        continue
+                    xx, yy = x + ox, y + oy
+                    if 0 <= xx < SIZE and 0 <= yy < SIZE and road[yy][xx]:
+                        near_road = True
+                        break
+                if near_road:
+                    break
+            if not near_road:
+                continue
+            for oy in (-1, 0, 1):
+                for ox in (-1, 0, 1):
+                    xx, yy = x + ox, y + oy
+                    if not (0 <= xx < SIZE and 0 <= yy < SIZE):
+                        continue
+                    if building[yy][xx] or road[yy][xx] or water[yy][xx] or rail[yy][xx] or speedway_track[yy][xx]:
+                        continue
+                    walk[yy][xx] = 1
+    return walk
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--roads",required=True)
@@ -232,6 +267,7 @@ def main():
                 reachable.add(v); stack.append(v)
     if any(i not in reachable for i in [entry_idx]+loop_indices):
         raise ValueError("one or more Speedway gameplay nodes are disconnected")
+    frontage_walk=build_frontage_walk_grid(road,building,water,rail,speedway_track)
     ground=[["T_GRASS"]*SIZE for _ in range(SIZE)]
     style_grid=[[0]*SIZE for _ in range(SIZE)]
     for y in range(SIZE):
@@ -241,6 +277,7 @@ def main():
             elif speedway_track[y][x]: ground[y][x]="T_DIRT_TRACK"
             elif road[y][x]: ground[y][x]="T_ROAD"
             elif building[y][x]: style_grid[y][x]=1+((x*37+y*71+(x*y)%97)%97)
+            elif frontage_walk[y][x]: ground[y][x]="T_WALK"
     controls={}
     with Path(a.controls).open(newline="",encoding="utf-8") as f:
         for row in csv.DictReader(f):
