@@ -95,3 +95,27 @@ The workflow now inventories nearby NGS geodetic-control candidates from the PAS
 - The NGS query timed out and returned zero survey-control marks. This is unavailable evidence, not a zero-control finding.
 - Fresh PASDA DEM archive retrieval failed with Network is unreachable. The workflow now has an explicit historical-terrain fallback that downloads the pinned successful artifact from run 48333875242 and verifies exact EPSG:32618 bounds, 513x513 grid dimensions, zero missing vertices, and the historical full-resolution coverage report before allowing diagnostic grade calculations. It labels the terrain as historical reuse and explicitly keeps alignment_verified=false and terrain_baking_authorized=false.
 - The prior exact-bounds terrain remains diagnostic only. It must not be described as a fresh DEM download or independent horizontal alignment pass.
+
+## Current branch checkpoint — 2026-12-09 (commit 078950a)
+
+The latest host-preview run (48402215163) and host-code smoke run (48402215066) both completed successfully on `chatgpt-psp-map-integration`. The latest map candidate and alignment-evidence artifacts were produced. This confirms the QA pipeline and host smoke tests run; it does not change the alignment acceptance status.
+
+### Current decision
+
+- **Map alignment: NOT VERIFIED.** The overlay remains a visual County-GIS/orthophoto correspondence check. No independent fit/holdout checkpoint set exists.
+- **Runtime integration: BLOCKED.** Keep the legacy runtime map active; do not copy the isolated candidate into `src/map_data.c`.
+- **Terrain bake: BLOCKED.** The 2017 PASDA LiDAR coverage and prior terrain grid are useful source/coverage evidence, but they do not validate the candidate's horizontal transform.
+- **PSP package: BUILDABLE, NOT YET DEVICE-TESTED.** A valid EBOOT package was generated, but it has not been demonstrated running in PPSSPP or on PSP hardware.
+
+### Five-step completion sequence
+
+1. **Independent horizontal alignment (current step).** Obtain at least three well-distributed fit points and two separate holdout points, each identifying the same physical feature in the independent reference and candidate map. Do not use the Monument Square origin or candidate-generated pin coordinates as independent proof. Compute residuals in EPSG:32618 and inspect scale/rotation drift.
+2. **Terrain and road-grade acceptance.** After step 1 passes, verify the LiDAR grid transform and datum, inspect steep road-grade clusters against the orthophoto, and authorize terrain baking only after those checks.
+3. **Runtime map integration.** Convert the accepted 5 km candidate to runtime data behind a reversible fallback; verify roads, buildings, waterways, rail, street labels, landmark placement, and the synthetic Speedway access spur.
+4. **Playable-map validation.** Drive the connected road network, test collision/navigation and map boundaries, and verify landmark-to-landmark routes in host builds.
+5. **PSP visual/performance pass.** Replace placeholder scene assets progressively, then test the EBOOT in PPSSPP and on hardware where available.
+
+### What the latest green checks mean
+
+The current success signal is pipeline integrity: the candidate can be generated, audited, previewed, and packaged without breaking the host smoke tests. It is not a geographic certification or a claim that the full new map is playable. The immediate blocker is still independent checkpoint provenance, not another renderer or texture pass.
+
