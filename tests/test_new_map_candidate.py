@@ -37,6 +37,9 @@ def test_polygon_holes_are_preserved():
     assert grid[256][256] == 1
     assert grid[246][266] == 0
 
+def test_candidate_world_scale_define():
+    assert module.world_scale_define() == "#define MAP_METRES_PER_TILE 9.765625000f"
+
 def test_bounds_and_scale():
     assert module.SIZE == 512
     assert abs(module.METRES_PER_TILE - 9.765625) < 1e-9
@@ -48,4 +51,5 @@ if __name__ == "__main__":
     test_polygon_raster()
     test_polygon_holes_are_preserved()
     test_bounds_and_scale()
+    test_candidate_world_scale_define()
     print("PASS: fresh-map candidate raster tests")
