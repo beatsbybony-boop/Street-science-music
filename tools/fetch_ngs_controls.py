@@ -8,7 +8,6 @@ import argparse
 import json
 import urllib.parse
 import urllib.request
-import time
 from pathlib import Path
 from pyproj import Transformer
 
@@ -47,19 +46,11 @@ def fetch_controls(bbox, opener=urllib.request.urlopen, page_size=1000):
     while True:
         query = urllib.parse.urlencode(build_query_params(bbox, offset, page_size))
         req = urllib.request.Request(f"{SERVICE}?{query}", headers={"User-Agent": "StreetScience-Lewistown-Control-Audit/1.0"})
-        payload = None
-        last_error = None
-        for attempt in range(3):
-            try:
-                with opener(req, timeout=25) as response:
-                    payload = json.loads(response.read().decode("utf-8"))
-                break
-            except (OSError, TimeoutError, urllib.error.URLError) as exc:
-                last_error = exc
-                if attempt < 2:
-                    time.sleep(2 ** attempt)
-        if payload is None:
-            raise RuntimeError(f"NGS control service unavailable after 3 attempts: {last_error}")
+        try:
+            with opener(req, timeout=12) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+        except (OSError, TimeoutError, urllib.error.URLError) as exc:
+            raise RuntimeError(f"NGS control service unavailable: {exc}") from exc
         if "error" in payload:
             raise RuntimeError(f"NGS control service error: {payload['error']}")
         page = payload.get("features", [])
