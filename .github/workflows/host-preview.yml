@@ -28,7 +28,7 @@ jobs:
         run: python3 tests/test_osm_candidate_merge.py
       - name: Validate elevation pipeline scripts
         if: steps.gis-cache.outputs.cache-hit != 'true'
-        run: python3 -m py_compile tools/fit_map_georef.py tools/bake_lidar_terrain.py tools/fetch_lewistown_dem.py tools/export_map_road_graph.py tools/fetch_mifflin_roads.py tests/test_georef.py tests/test_county_roads.py tests/test_legacy_dem_guard.py tools/audit_landmark_scale.py tests/test_landmark_scale.py tools/inspect_lidar_dem.py tests/test_lidar_source_audit.py tools/find_pasda_lidar_tiles.py tests/test_pasda_lidar_tiles.py tools/audit_pasda_dem_tiles.py tools/audit_candidate_dem_coverage.py tools/build_candidate_terrain.py tools/audit_candidate_road_grades.py tests/test_candidate_road_grades.py tests/test_candidate_terrain_grid.py tools/build_runtime_map_candidate_v2.py tests/test_candidate_runtime_scale.py tools/audit_fresh_candidate_controls.py tools/audit_landmark_buildings.py tests/test_landmark_buildings.py tests/test_candidate_courthouse_guard.py tests/test_fresh_candidate_controls.py tools/fetch_osm_reference.py tools/merge_osm_candidate_sources.py tests/test_osm_candidate_merge.py tools/fetch_lewistown_reference_roads.py tests/test_reference_roads_extent.py tools/audit_landmark_road_proximity.py tests/test_landmark_road_proximity.py tools/audit_local_road_topology.py tests/test_local_road_topology.py tools/audit_landmark_splits.py tests/test_landmark_splits.py tools/audit_county_intersections.py tests/test_county_intersections.py tools/rank_junction_topology.py tests/test_junction_topology.py tools/build_reference_road_preview.py tests/test_reference_road_preview.py tools/build_new_map_candidate.py tests/test_new_map_candidate.py tools/fetch_county_buildings.py tests/test_fetch_county_buildings.py tools/fetch_county_orthophoto.py tests/test_fetch_county_orthophoto.py tools/fetch_hydro_rail_layers.py tests/test_hydro_rail_layers.py tools/render_new_map_overlay.py tests/test_speedway_layout.py tests/test_candidate_speedway_dynamic.py tests/test_candidate_frontage_walk.py tests/test_candidate_landmark_camera.py
+        run: python3 -m py_compile tools/fit_map_georef.py tools/bake_lidar_terrain.py tools/fetch_lewistown_dem.py tools/fetch_ngs_controls.py tests/test_ngs_controls.py tools/export_map_road_graph.py tools/fetch_mifflin_roads.py tests/test_georef.py tests/test_county_roads.py tests/test_legacy_dem_guard.py tools/audit_landmark_scale.py tests/test_landmark_scale.py tools/inspect_lidar_dem.py tests/test_lidar_source_audit.py tools/find_pasda_lidar_tiles.py tests/test_pasda_lidar_tiles.py tools/audit_pasda_dem_tiles.py tools/audit_candidate_dem_coverage.py tools/build_candidate_terrain.py tools/audit_candidate_road_grades.py tests/test_candidate_road_grades.py tests/test_candidate_terrain_grid.py tools/build_runtime_map_candidate_v2.py tests/test_candidate_runtime_scale.py tools/audit_fresh_candidate_controls.py tools/audit_landmark_buildings.py tests/test_landmark_buildings.py tests/test_candidate_courthouse_guard.py tests/test_fresh_candidate_controls.py tools/fetch_osm_reference.py tools/merge_osm_candidate_sources.py tests/test_osm_candidate_merge.py tools/fetch_lewistown_reference_roads.py tests/test_reference_roads_extent.py tools/audit_landmark_road_proximity.py tests/test_landmark_road_proximity.py tools/audit_local_road_topology.py tests/test_local_road_topology.py tools/audit_landmark_splits.py tests/test_landmark_splits.py tools/audit_county_intersections.py tests/test_county_intersections.py tools/rank_junction_topology.py tests/test_junction_topology.py tools/build_reference_road_preview.py tests/test_reference_road_preview.py tools/build_new_map_candidate.py tests/test_new_map_candidate.py tools/fetch_county_buildings.py tests/test_fetch_county_buildings.py tools/fetch_county_orthophoto.py tests/test_fetch_county_orthophoto.py tools/fetch_hydro_rail_layers.py tests/test_hydro_rail_layers.py tools/render_new_map_overlay.py tests/test_speedway_layout.py tests/test_candidate_speedway_dynamic.py tests/test_candidate_frontage_walk.py tests/test_candidate_landmark_camera.py
       - name: Test LiDAR source metadata audit
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tests/test_lidar_source_audit.py
@@ -102,10 +102,10 @@ jobs:
       - name: Audit known landmarks against County road centerlines
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tools/audit_landmark_road_proximity.py data/lewistown_landmark_controls.csv build/mifflin_reference_roads.geojson --out build/landmark_road_proximity.json
-      - name: Test exhaustive independent landmark splits
+      - name: Test legacy-map landmark split diagnostic (2.4 m tiles; not fresh-map acceptance)
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tests/test_landmark_splits.py
-      - name: Generate exhaustive landmark split audit
+      - name: Generate legacy-map landmark split diagnostic (not fresh-map acceptance)
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tools/audit_landmark_splits.py data/lewistown_landmark_controls.csv --out build/landmark_split_audit.json
       - name: Test georeference safety gates
@@ -153,6 +153,12 @@ jobs:
       - name: Build isolated fresh Lewistown road-map candidate
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tools/build_new_map_candidate.py --roads build/lewistown_combined_roads.geojson --buildings build/lewistown_buildings.geojson --hydro-rail build/lewistown_combined_hydro_rail.json --out build/lewistown_new_map_candidate.json
+      - name: Test NGS geodetic-control inventory
+        if: steps.gis-cache.outputs.cache-hit != 'true'
+        run: python3 tests/test_ngs_controls.py
+      - name: Inventory independent NGS survey-control candidates (diagnostic only)
+        if: steps.gis-cache.outputs.cache-hit != 'true'
+        run: python3 tools/fetch_ngs_controls.py --candidate build/lewistown_new_map_candidate.json --out build/ngs_control_candidates.json
       - name: Validate full map and vehicle road graph
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tools/validate_map.py
@@ -180,10 +186,12 @@ jobs:
             build/lewistown_new_map_candidate.json
             build/landmark_road_proximity.json
             build/landmark_split_audit.json
+            build/ngs_control_candidates.json
             build/local_road_topology.json
             build/junction_topology_matches.json
             build/named_road_intersection_matches.json
             build/pasda_lidar_tile_candidates.json
+            build/ngs_control_candidates.json
           if-no-files-found: warn
       - name: Download and audit landmark-covering PASDA DEM tiles
         if: steps.gis-cache.outputs.cache-hit != 'true'
