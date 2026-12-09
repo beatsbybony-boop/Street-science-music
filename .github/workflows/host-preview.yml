@@ -168,7 +168,7 @@ jobs:
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tools/audit_fresh_candidate_controls.py --manifest build/lewistown_runtime_map_candidate_manifest.json --out build/fresh_candidate_control_audit.json
       - name: Build candidate-map host renderer
-        run: gcc -O2 -DHOSTDBG -DFRESH_MAP_CANDIDATE -DTS=9.765625f -Isrc src/main_host.c src/game.c src/world.c src/model.c src/gfx_host.c build/map_data_candidate.c -lm -o game_host_candidate
+        run: gcc -O2 -DHOSTDBG -DFRESH_MAP_CANDIDATE -Isrc -Ibuild src/main_host.c src/game.c src/world.c src/model.c src/gfx_host.c build/map_data_candidate.c -lm -o game_host_candidate
       - name: Smoke-test full-scale candidate road graph and renderer
         run: |
           mkdir -p artifacts
