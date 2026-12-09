@@ -90,6 +90,12 @@ def build(source, anchor, buildings=None, hydro_rail=None):
     water_grid = [[0] * SIZE for _ in range(SIZE)]
     rail_grid = [[0] * SIZE for _ in range(SIZE)]
     stream_grid = [[0] * SIZE for _ in range(SIZE)]
+    street_names = sorted({(feature.get("properties") or {}).get("name", "").strip()
+                           for feature in source.get("features", [])
+                           if (feature.get("properties") or {}).get("name", "").strip()})
+    street_names = street_names[:221]
+    street_ids = {name: index + 1 for index, name in enumerate(street_names)}
+    street_grid = [[0] * (SIZE // 2) for _ in range(SIZE // 2)]
     kept, points = 0, 0
     for feature in source.get("features", []):
         for line in iter_lines(feature.get("geometry") or {}):
@@ -109,6 +115,18 @@ def build(source, anchor, buildings=None, hydro_rail=None):
                 rasterize_segment(grid, a, b)
                 touched = True
                 points += 1
+            props = feature.get("properties") or {}
+            street_id = street_ids.get(props.get("name", "").strip(), 0)
+            if street_id and props.get("highway"):
+                for a, b in zip(projected, projected[1:]):
+                    ax, ay = a[0] / 2.0, a[1] / 2.0
+                    bx, by = b[0] / 2.0, b[1] / 2.0
+                    steps = max(1, int(math.ceil(max(abs(bx-ax), abs(by-ay)) * 2)))
+                    for step in range(steps + 1):
+                        t = step / steps
+                        xx, yy = int(round(ax + (bx-ax)*t)), int(round(ay + (by-ay)*t))
+                        if 0 <= xx < SIZE//2 and 0 <= yy < SIZE//2:
+                            street_grid[yy][xx] = street_id
             if touched:
                 kept += 1
     building_count = 0
@@ -179,6 +197,7 @@ def build(source, anchor, buildings=None, hydro_rail=None):
         "occupied_water_pixels": occupied_water,
         "occupied_rail_pixels": occupied_rail,
         "occupied_stream_pixels": occupied_streams,
+        "street_name_count": len(street_names),
         "segments_rasterized": points,
         "occupied_road_pixels": occupied,
         "runtime_map_modified": False,
@@ -188,7 +207,7 @@ def build(source, anchor, buildings=None, hydro_rail=None):
             "must be visually checked against orthographic imagery before runtime integration"
         ]
     }
-    return {"metadata": metadata, "road_grid": grid, "building_grid": building_grid, "water_grid": water_grid, "rail_grid": rail_grid, "stream_grid": stream_grid}
+    return {"metadata": metadata, "road_grid": grid, "building_grid": building_grid, "water_grid": water_grid, "rail_grid": rail_grid, "stream_grid": stream_grid, "street_grid": street_grid, "street_names": [""] + street_names}
 
 
 def main():
