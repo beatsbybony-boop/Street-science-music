@@ -421,7 +421,13 @@ extern const int16_t parked_pos[N_PARKED][4];
         camera_x,camera_y,on_sidewalk=choose_landmark_camera_tile(
             lx,ly,building,water,rail,speedway_track,road,frontage_walk)
         yaw=3.14159265
-        smoke_lines.extend([f"tp {camera_x:.3f} {camera_y:.3f} {yaw:.5f}",f"shot artifacts/landmark-{name}.ppm"])
+        expected_x=camera_x*MPT
+        expected_z=camera_y*MPT
+        smoke_lines.extend([
+            f"tp {camera_x:.3f} {camera_y:.3f} {yaw:.5f}",
+            f"expect {expected_x-0.05:.3f} {expected_x+0.05:.3f} {expected_z-0.05:.3f} {expected_z+0.05:.3f}",
+            f"shot artifacts/landmark-{name}.ppm"
+        ])
         landmark_scene_checks.append({"name":name,"landmark_tile":[round(lx,3),round(ly,3)],"camera_tile":[round(camera_x,3),round(camera_y,3)],"camera_yaw_rad":yaw,"camera_on_frontage_sidewalk":on_sidewalk,"image":f"landmark-{name}.ppm"})
     smoke="\n".join(smoke_lines)+"\n"
     (out/"host-smoke-candidate.script").write_text(smoke)
