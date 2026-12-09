@@ -1,43 +1,39 @@
 # Lewistown real-world map scale contract
 
-Status: **provisional 5 km map is now the default PSP CI build on `chatgpt-psp-dev`; legacy map source remains available as rollback**
+Status: **5 km candidate specification and historical generated data exist; current runtime remains on the legacy map until independent alignment validation passes**
 
-## User requirement
+## Target world
 
-The playable world must cover the same geographic footprint as the real-world reference map: a 5,000 m x 5,000 m square centered on Monument Square in Lewistown. Do not retain the old 1,228.8 m runtime footprint as the final playable area.
+The intended Street Science world covers a 5,000 m x 5,000 m square centered on Monument Square in Lewistown.
 
-## Fixed map grid, expanded geographic footprint
-
-Keep the existing PSP-friendly 512 x 512 tile arrays. Their geographic meaning changes:
-
-- Geographic extent: 5,000 m x 5,000 m.
-- Tile grid: 512 x 512.
-- Geographic spacing: 5,000 / 512 = 9.765625 m per tile.
-- Projection: EPSG:32618, north-up, +X east, row 0 north.
+- Projection: EPSG:32618 (UTM zone 18N).
 - Anchor: Monument Square, WGS84 (-77.57488, 40.59761).
-- The legacy source map still uses 2.4 units/tile and remains available as a rollback. The default PSP CI artifact now compiles the generated 5 km candidate with `FRESH_MAP_CANDIDATE=1`.
+- Grid: 512 x 512.
+- Geographic spacing: 5,000 / 512 = 9.765625 m per cell.
+- Orientation: north-up, +X east, row 0 north.
 
-The runtime world coordinate system should use metres. Set the map tile spacing to 9.765625 world units and the terrain map span to 5,000 world units when the new map data is integrated. Keep the 512 x 512 arrays to avoid increasing the PSP map-grid memory footprint.
+The legacy map uses a smaller 2.4-unit-per-cell footprint. Keep it available as the rollback until the new map is independently aligned and tested.
 
-## Gameplay scale
+## Historical candidate evidence
 
-Because world coordinates are metres, do not multiply car, pedestrian, building-height, tree, or camera dimensions by the 4.069 conversion ratio. Their existing metre-like dimensions and speeds should remain real-world sized unless in-game tests reveal a specific gameplay tuning issue. Recheck vehicle steering, collision radii, traffic spacing, camera follow distance, pedestrian spawn distances, and landmark interaction radii after changing tile spacing.
+A successful historical workflow artifact (commit `43b552d`, run `48333875242`) contains the isolated 5 km road/building candidate, a County orthophoto overlay, a 513 x 513 LiDAR terrain candidate, and renderer preview images. It is useful for continued QA but is not a fresh build of the current branch head.
 
-## Data-resolution caveat
-
-A 512 x 512 grid over 5 km means each cell represents about 9.77 m. This is a deliberate PSP memory/performance trade-off, not survey-grade detail. Road centerlines and building footprints must be rasterized consistently to this grid; thin roads may need a carefully controlled road-class width, and detailed landmark/building geometry can be added as local overlays without changing the overall geographic footprint.
+The candidate uses County road centerlines/building footprints as primary references and OSM as a supplemental source. The Speedway is a synthetic venue in an open area with a connecting access road; it is not a mapped real-world venue within the 5 km extent.
 
 ## Integration safety gates
 
-1. Preserve the current runtime map and terrain as a fallback until the new candidate is complete.
-2. Generate the new 512 x 512 map layers and a connected vehicle route graph from the aligned County GIS sources. Do not invent missing rail, stream, or water geometry.
-3. Set runtime tile spacing and terrain span from the same documented 5 km extent; never mix the old 2.4-unit spacing with the new geographic map.
-4. Verify Monument Square and the other surveyed landmarks against the orthophoto, check map edges and road connectivity, and inspect the full terrain in host preview.
-5. Build the PSP ELF and test driving, collisions, camera, traffic, pedestrian scale, and landmark access before accepting the new runtime map.
+1. Preserve the legacy runtime map as rollback.
+2. Obtain independent horizontal checkpoints and compare them to the candidate's County roads and orthophoto. Internal coordinate-pin consistency is not independent alignment proof.
+3. Verify the full 5 km extent for rotation, scale, and positional drift; record residuals in metres.
+4. Only after horizontal alignment passes, authorize LiDAR terrain baking. Full DEM pixel coverage does not itself prove that the map transform is correct.
+5. Verify road grades, terrain continuity, water/rail layers, and landmark placement.
+6. Integrate the new map only behind a tested rollback path, then compile and test the PSP build in PPSSPP or on hardware.
 
 ## Current status
 
-- The isolated County road/building candidate is aligned against the County orthophoto.
-- The isolated LiDAR terrain candidate covers the full 5 km extent and has 129 x 129 valid samples.
-- The legacy `src/map_data.c` source remains unchanged as a rollback; the default PSP CI EBOOT is built from the 5 km candidate dataset.
-- Runtime map data, tile spacing, terrain span, and gameplay behavior have not been changed by this scale decision.
+- Historical overlay visually reviewed; it broadly follows County aerial imagery.
+- Historical candidate manifest still records `alignment_verified: false` and blocks runtime integration.
+- Historical DEM coverage identified 16 intersecting PASDA tiles and scanned 25 million pixels with no nodata/non-finite values; the isolated terrain grid has 263,169 vertices and no missing values.
+- Terrain remains candidate-only because horizontal alignment has not passed independent validation.
+- The latest current-branch full GIS workflow is blocked at PASDA archive download by a GitHub runner network error, before it can regenerate the road/orthophoto candidate.
+- The current runtime map has not been replaced by the 5 km candidate. Do not claim a playable, fully verified 5 km Lewistown map until the acceptance gates above pass.
