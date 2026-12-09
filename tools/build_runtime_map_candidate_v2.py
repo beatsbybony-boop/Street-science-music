@@ -354,7 +354,19 @@ extern const int16_t parked_pos[N_PARKED][4];
     (out/"terrain_data_candidate.h").write_text("\n".join(th)+"\n")
     manifest={"status":"isolated_candidate_not_runtime","extent_m":[5000,5000],"metres_per_tile":MPT,"projection":"EPSG:32618","origin":{"name":"Monument Square","longitude":-77.57488,"latitude":40.59761},"orientation":"north-up; +X east; row 0 north","alignment_reference":"County GIS road centerlines and County orthophoto, anchored at Monument Square","alignment_verified":False,"runtime_integration_gate":"blocked_pending_independent_landmark_and_terrain_validation","road_graph_nodes":len(nodes),"road_graph_edges":sum(len(x) for x in links)//2,"discarded_disconnected_graph_components":len(comps)-1,"road_tiles":sum(map(sum,road)),"building_tiles":sum(map(sum,building)),"frontage_sidewalk_tiles":sum(map(sum,frontage_walk)),"water_tiles":sum(map(sum,water)),"rail_tiles":sum(map(sum,rail)),"street_name_count":len(cand.get("street_names",[]))-1,"street_names":cand.get("street_names",[]),"terrain_vertices":terrain["valid_vertex_count"],"terrain_vertical_datum":terrain["vertical_datum"],"landmarks":{k:[round(v[0],2),round(v[1],2)] for k,v in zip(["Monument Square","Middle Road Speedway","Mitchell Field","Embassy Theatre","Lewistown Station","Old Stone Arch Bridge"],spots)},"runtime_map_modified":False,"limitations":["OSM water/rail features are supplemental and require orthophoto review","building cells use procedural facade styles until landmark-specific modeling","Middle Road Speedway is a synthetic oval placed in a County-mask-verified open area and connected to the nearest mapped road; it is not a real-world map feature"],"speedway_extension":{"center_tile":[spw_x,spw_y],"oval_radii_tiles":[rx,ry],"access_road_endpoint_tile":list(access_target),"track_tiles":sum(map(sum,speedway_track))}}
     (out/"lewistown_runtime_map_candidate_manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
-    smoke=(f"traffic-audit\ntraffic-spawn 5\nrun 90 0 0 0\ntraffic-check\ntime 12\nshot artifacts/candidate-overview.ppm\ntp {spots[0][0]+0.5:.3f} {spots[0][1]+0.5:.3f} 0\nshot artifacts/candidate-monument-square.ppm\n")
+    # Generate a repeatable close-range camera pass for every named landmark.
+    # These are visual scene checks only; they do not claim independent
+    # georeferencing accuracy or authorize runtime-map promotion.
+    landmark_scene_names=["monument-square","middle-road-speedway","mitchell-field","embassy-theatre","lewistown-station","old-stone-arch-bridge"]
+    landmark_scene_checks=[]
+    smoke_lines=["traffic-audit","traffic-spawn 5","run 90 0 0 0","traffic-check","time 12","shot artifacts/candidate-overview.ppm"]
+    for name,(lx,ly) in zip(landmark_scene_names,spots):
+        yaw=0.0
+        smoke_lines.extend([f"tp {lx+0.5:.3f} {ly+0.5:.3f} {yaw:.5f}",f"shot artifacts/landmark-{name}.ppm"])
+        landmark_scene_checks.append({"name":name,"tile":[round(lx,3),round(ly,3)],"camera_yaw_rad":yaw,"image":f"landmark-{name}.ppm"})
+    smoke="\n".join(smoke_lines)+"\n"
     (out/"host-smoke-candidate.script").write_text(smoke)
+    manifest["landmark_scene_checks"]=landmark_scene_checks
+    (out/"lewistown_runtime_map_candidate_manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
     print(json.dumps(manifest,indent=2))
 if __name__=="__main__": main()
