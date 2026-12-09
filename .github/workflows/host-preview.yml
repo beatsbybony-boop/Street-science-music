@@ -13,7 +13,6 @@ jobs:
       # GIS products are expensive and change much less often than game code.
       # Reuse the last candidate unless its source inputs or build scripts change.
       - name: Restore cached Lewistown GIS candidate
-        if: steps.gis-cache.outputs.cache-hit != 'true'
         id: gis-cache
         uses: actions/cache@v4
         with:
