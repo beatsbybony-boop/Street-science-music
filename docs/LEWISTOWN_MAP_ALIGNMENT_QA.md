@@ -31,7 +31,7 @@ Current candidate specification is maintained on branch `chatgpt-psp-dev`. The m
 - Isolated terrain sampling passed: 513 x 513 vertices (263,169 total), zero missing vertices, using 16 validated tiles. Elevations are NAVD88 (GEOID12B), metres; sampled range 135.347–302.920 m (167.573 m relief).
 - The terrain candidate is sampled at approximately 9.77 m spacing, matching the map-tile grid. It preserves substantially more road-grade and hillside detail than the earlier 39.06 m prototype; local road-surface grading still requires validation.
 - Host-preview terrain generation and spawn/driving smoke scenes passed; PSP build passed. Terrain output remains candidate-only and `runtime_map_modified` is false.
-- Four audited LiDAR tiles cover named landmarks, not the complete 5 km candidate extent. The next terrain step must identify and audit every bare-earth tile intersecting the candidate bounds before any bake.
+- All 16 bare-earth DEM tiles intersecting the complete 5 km candidate extent have been identified and coverage-audited. The current remaining terrain check is road-grade quality using the tile-resolution surface.
 
 ## Next step
 
