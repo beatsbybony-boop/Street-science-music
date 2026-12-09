@@ -197,7 +197,7 @@ jobs:
         id: fresh-dem
         if: steps.gis-cache.outputs.cache-hit != 'true'
         continue-on-error: true
-        run: python3 tools/audit_pasda_dem_tiles.py --out build/pasda_selected_dem_audit.json
+        run: timeout 90s python3 tools/audit_pasda_dem_tiles.py --out build/pasda_selected_dem_audit.json
       - name: Audit LiDAR coverage across the complete fresh-map candidate
         id: full-dem-coverage
         if: steps.gis-cache.outputs.cache-hit != 'true' && steps.fresh-dem.outcome == 'success'
