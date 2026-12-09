@@ -91,6 +91,20 @@ def iter_polygons(geometry):
         yield from coords
 
 
+def road_label(properties):
+    """Resolve a usable street label from OSM or Mifflin County GIS fields."""
+    props = properties or {}
+    direct = (props.get("name") or "").strip()
+    if direct:
+        return direct
+    base = (props.get("feat_name") or "").strip()
+    if not base:
+        return ""
+    prefix = (props.get("prefix") or "").strip()
+    suffix = (props.get("dir_suffix") or props.get("postdir") or "").strip()
+    return " ".join(part for part in (prefix, base, suffix) if part).strip()
+
+
 def build(source, anchor, buildings=None, hydro_rail=None):
     to_utm = Transformer.from_crs("EPSG:3857", "EPSG:32618", always_xy=True)
     anchor_to_utm = Transformer.from_crs("EPSG:4326", "EPSG:32618", always_xy=True)
@@ -100,9 +114,9 @@ def build(source, anchor, buildings=None, hydro_rail=None):
     water_grid = [[0] * SIZE for _ in range(SIZE)]
     rail_grid = [[0] * SIZE for _ in range(SIZE)]
     stream_grid = [[0] * SIZE for _ in range(SIZE)]
-    street_names = sorted({(feature.get("properties") or {}).get("name", "").strip()
+    street_names = sorted({road_label(feature.get("properties"))
                            for feature in source.get("features", [])
-                           if (feature.get("properties") or {}).get("name", "").strip()})
+                           if road_label(feature.get("properties"))})
     street_names = street_names[:221]
     street_ids = {name: index + 1 for index, name in enumerate(street_names)}
     street_grid = [[0] * (SIZE // 2) for _ in range(SIZE // 2)]
@@ -126,8 +140,11 @@ def build(source, anchor, buildings=None, hydro_rail=None):
                 touched = True
                 points += 1
             props = feature.get("properties") or {}
-            street_id = street_ids.get(props.get("name", "").strip(), 0)
-            if street_id and props.get("highway"):
+            street_id = street_ids.get(road_label(props), 0)
+            # County GIS uses feat_type=DR rather than OSM's highway tag.
+            # Rasterize labels for both sources using the same half-resolution
+            # label grid consumed by the runtime.
+            if street_id and (props.get("highway") or props.get("feat_type") == "DR"):
                 for a, b in zip(projected, projected[1:]):
                     ax, ay = a[0] / 2.0, a[1] / 2.0
                     bx, by = b[0] / 2.0, b[1] / 2.0
