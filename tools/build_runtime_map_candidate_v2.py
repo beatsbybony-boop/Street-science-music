@@ -75,12 +75,12 @@ def choose_landmark_camera_tile(lx, ly, building, water, rail, speedway_track, r
         for cx in range(max(1, int(math.floor(lx))-7), min(SIZE-1, int(math.ceil(lx))+8)):
             dx = (cx+0.5)-lx
             dy = (cy+0.5)-ly
-            if dy < 2.5 or abs(dx) > 6.0 or dy > 9.0:
+            if dy < 1.5 or abs(dx) > 6.0 or dy > 7.0:
                 continue
             if building[cy][cx] or water[cy][cx] or rail[cy][cx] or speedway_track[cy][cx] or road[cy][cx]:
                 continue
             sidewalk = bool(frontage_walk[cy][cx])
-            score = abs(math.hypot(dx, dy)-4.8) + (0 if sidewalk else 3.0) + abs(dx)*0.08
+            score = abs(math.hypot(dx, dy)-2.6) + (0 if sidewalk else 3.0) + abs(dx)*0.08
             candidates.append((score, cx, cy, sidewalk))
     if not candidates:
         raise ValueError("no unobstructed south-side landmark camera tile")
