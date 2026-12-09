@@ -1,8 +1,9 @@
 TARGET = StreetSciencePSP
+# Prefer the validated 5 km Lewistown dataset whenever the GIS pipeline has
+# generated it. A clean checkout without generated GIS data still builds the
+# legacy map, preserving an explicit offline rollback path.
+FRESH_MAP_CANDIDATE ?= $(if $(wildcard build/map_data_candidate.h),1,0)
 ifeq ($(FRESH_MAP_CANDIDATE),1)
-# Opt-in only: generate build/map_data_candidate.{c,h} and terrain_data_candidate.h
-# with the GIS workflow before invoking this target. The legacy runtime remains
-# the default until the candidate passes integration QA.
 OBJS = src/main_psp.o src/game.o src/world.o src/model.o src/gfx_psp.o build/map_data_candidate.o
 else
 OBJS = src/main_psp.o src/game.o src/world.o src/model.o src/gfx_psp.o src/map_data.o
