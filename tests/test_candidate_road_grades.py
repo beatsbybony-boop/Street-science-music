@@ -24,6 +24,10 @@ def main():
     assert report["adjacent_road_pairs"] == 1
     assert report["grade_percentiles"]["100"] == 100.0
     assert report["pairs_over_grade_pct"]["30"] == 1
+    assert report["hotspot_cluster_count"] == 1
+    assert report["hotspot_clusters"][0]["cell_count"] == 2
+    assert report["hotspot_clusters"][0]["bounds_tiles"] == [0, 0, 1, 0]
+    assert report["hotspot_clusters"][0]["max_touching_grade_pct"] == 100.0
     assert report["runtime_map_modified"] is False
     print("candidate road-grade audit tests passed")
 
