@@ -86,12 +86,12 @@ def choose_landmark_camera_tile(lx, ly, building, water, rail, speedway_track, r
     if track_cells:
         south_edge = max(y for _, y in track_cells)
         outside = []
-        for cy in range(south_edge+2, min(SIZE-1, south_edge+13)):
+        for cy in range(south_edge+1, min(SIZE-1, south_edge+9)):
             for cx in range(max(1, int(round(lx))-8), min(SIZE-1, int(round(lx))+9)):
                 if building[cy][cx] or water[cy][cx] or rail[cy][cx] or speedway_track[cy][cx] or road[cy][cx]:
                     continue
                 sidewalk = bool(frontage_walk[cy][cx])
-                score = abs((cx+0.5)-lx) + abs(cy-(south_edge+4))*0.35 + (0 if sidewalk else 0.1)
+                score = abs((cx+0.5)-lx) + abs(cy-(south_edge+1))*0.35 + (0 if sidewalk else 0.1)
                 outside.append((score, cx, cy, sidewalk))
         if outside:
             _, cx, cy, sidewalk = min(outside)
