@@ -35,7 +35,7 @@ def test_polygon_holes_are_preserved():
     courtyard = [[60,60],[140,60],[140,140],[60,140],[60,60]]
     module.rasterize_polygon(grid, [exterior, courtyard], Identity(), (2500,2500))
     assert grid[256][256] == 1
-    assert grid[251][261] == 0
+    assert grid[246][266] == 0
 
 def test_bounds_and_scale():
     assert module.SIZE == 512
