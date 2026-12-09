@@ -38,7 +38,7 @@ def test_camera_falls_back_to_clear_ground_without_sidewalk():
 
 def test_camera_fails_when_south_side_is_fully_blocked():
     building, water, rail, track, road, walk = (grids() for _ in range(6))
-    for yy in range(102, 110):
+    for yy in range(101, 110):
         for xx in range(250, 263):
             building[yy][xx] = 1
     try:
