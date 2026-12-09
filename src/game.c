@@ -29,11 +29,26 @@ static void say_lines(const char*a,const char*b,const char*c){ strncpy(msg[0],a?
 static V3 tilev(float tx,float ty){ float x=tx*TS,z=ty*TS; return v3(x,ground_y(x,z),z); }
 /* ---------- static props ---------- */
 typedef struct { float x,z; } P2; static P2 *trees; static int ntree; static P2 *lamps; static int nlamp;
+/* Static props are bucketed into 16x16-tile cells. Rendering only visits
+ * cells around the camera instead of scanning every tree and lamp in town. */
+#define PROP_BIN_TILES 16
+static int prop_bw,prop_bh;
+static int *tree_heads,*lamp_heads,*tree_next,*lamp_next;
+static void prop_bin_add(int *heads,int *next,int index,const P2 *p){
+  int tx=(int)(p->x/TS),ty=(int)(p->z/TS),bx=tx/PROP_BIN_TILES,by=ty/PROP_BIN_TILES;
+  if(bx<0||by<0||bx>=prop_bw||by>=prop_bh)return;
+  int bin=by*prop_bw+bx; next[index]=heads[bin]; heads[bin]=index;
+}
 static void build_props(void){
   trees=malloc(sizeof(P2)*9000); lamps=malloc(sizeof(P2)*3000);
+  prop_bw=(MAP_W+PROP_BIN_TILES-1)/PROP_BIN_TILES; prop_bh=(MAP_H+PROP_BIN_TILES-1)/PROP_BIN_TILES;
+  int bins=prop_bw*prop_bh;
+  tree_heads=malloc(sizeof(int)*bins); lamp_heads=malloc(sizeof(int)*bins);
+  tree_next=malloc(sizeof(int)*9000); lamp_next=malloc(sizeof(int)*3000);
+  if(tree_heads&&lamp_heads){for(int i=0;i<bins;i++){tree_heads[i]=-1;lamp_heads[i]=-1;}}
   for(int y=1;y<MAP_H-1;y++)for(int x=1;x<MAP_W-1;x++){ int g=MAP_GROUND(x,y); unsigned h=(x*73856093u)^(y*19349663u); h=(h^(h>>11))*2654435761u; h^=h>>15;
-    if((g==T_GRASS||g==T_PARK)&&!MAP_HT(x,y)&&(h%23)==0&&ntree<9000){ trees[ntree++]=(P2){(x+0.5f)*TS+((int)((h>>8)%100)-50)*0.01f,(y+0.5f)*TS+((int)((h>>16)%100)-50)*0.01f}; }
-    if(g==T_WALK&&(h%11)==0&&nlamp<3000&&(tile_road(x-1,y)||tile_road(x+1,y)||tile_road(x,y-1)||tile_road(x,y+1))&&((x+y)%5)==0){ lamps[nlamp++]=(P2){(x+0.5f)*TS,(y+0.5f)*TS}; } }
+    if((g==T_GRASS||g==T_PARK)&&!MAP_HT(x,y)&&(h%23)==0&&ntree<9000){ trees[ntree]=(P2){(x+0.5f)*TS+((int)((h>>8)%100)-50)*0.01f,(y+0.5f)*TS+((int)((h>>16)%100)-50)*0.01f}; if(tree_heads&&tree_next)prop_bin_add(tree_heads,tree_next,ntree,&trees[ntree]); ntree++; }
+    if(g==T_WALK&&(h%11)==0&&nlamp<3000&&(tile_road(x-1,y)||tile_road(x+1,y)||tile_road(x,y-1)||tile_road(x,y+1))&&((x+y)%5)==0){ lamps[nlamp]=(P2){(x+0.5f)*TS,(y+0.5f)*TS}; if(lamp_heads&&lamp_next)prop_bin_add(lamp_heads,lamp_next,nlamp,&lamps[nlamp]); nlamp++; } }
   /* tree mesh: trunk + canopy blobs */
   m_tube(&tree_m,v3(0,0,0),v3(0,2.6f,0),0.18f,0.12f,RGBA(86,60,40,255),6,1);
   m_blob(&tree_m,v3(0,3.8f,0),v3(1.7f,1.6f,1.7f),RGBA(56,110,46,255),5,8); m_blob(&tree_m,v3(0.6f,4.6f,0.3f),v3(1.2f,1.1f,1.2f),RGBA(70,128,56,255),4,8); m_blob(&tree_m,v3(-0.7f,4.3f,-0.4f),v3(1.1f,1.0f,1.1f),RGBA(48,98,42,255),4,8);
@@ -313,8 +328,15 @@ void game_frame(const Pad*p,float dt){
     /* sun glow near horizon at golden hour */ } gfx_mode2d(0);
   gfx_set_cam(P,V); mat_id(I); gfx_model(I); gfx_fog(70,260,hor); static float tm; tm+=dt; world_draw(eye,fw,tm);
   float tr=0.62f+0.5f*daylight,tg=0.58f+0.46f*daylight,tb=0.72f+0.28f*daylight; if(tr>1.05f)tr=1.05f; if(tg>1.02f)tg=1.02f; if(tb>1.0f)tb=1.0f; float amb=0.5f+0.4f*daylight;
-  /* props */ for(int i=0;i<ntree;i++){ float dx=trees[i].x-eye.x,dz=trees[i].z-eye.z; if(dx*dx+dz*dz>70*70) continue; if(dx*fw.x+dz*fw.z<-5) continue; float M[16]; mat_trans(M,trees[i].x,ground_y(trees[i].x,trees[i].z),trees[i].z); mesh_draw(&tree_m,M,amb,tr,tg,tb); }
-  for(int i=0;i<nlamp;i++){ float dx=lamps[i].x-eye.x,dz=lamps[i].z-eye.z; if(dx*dx+dz*dz>90*90) continue; if(dx*fw.x+dz*fw.z<-5) continue; float M[16],Rr[16],T[16]; int ty=(int)(lamps[i].z/TS),tx=(int)(lamps[i].x/TS); float ang=tile_road(tx+1,ty)?-1.5708f:tile_road(tx-1,ty)?1.5708f:tile_road(tx,ty+1)?3.14159f*0:0; mat_trans(T,lamps[i].x,ground_y(lamps[i].x,lamps[i].z),lamps[i].z); mat_roty(Rr,ang+1.5708f); mat_mul(M,T,Rr); mesh_draw(&lamp_m,M,amb,1,1,1);
+  /* Visit only nearby prop buckets; exact radius and forward tests remain
+   * unchanged, so this is a CPU culling optimization with no visual pop. */
+  int ptx=(int)(eye.x/TS),pty=(int)(eye.z/TS);
+  if(tree_heads&&tree_next){int bx0=(ptx-70/(int)TS)/PROP_BIN_TILES,by0=(pty-70/(int)TS)/PROP_BIN_TILES,bx1=(ptx+70/(int)TS)/PROP_BIN_TILES,by1=(pty+70/(int)TS)/PROP_BIN_TILES;
+    if(bx0<0)bx0=0;if(by0<0)by0=0;if(bx1>=prop_bw)bx1=prop_bw-1;if(by1>=prop_bh)by1=prop_bh-1;
+    for(int by=by0;by<=by1;by++)for(int bx=bx0;bx<=bx1;bx++)for(int i=tree_heads[by*prop_bw+bx];i>=0;i=tree_next[i]){float dx=trees[i].x-eye.x,dz=trees[i].z-eye.z;if(dx*dx+dz*dz>70*70||dx*fw.x+dz*fw.z<-5)continue;float M[16];mat_trans(M,trees[i].x,ground_y(trees[i].x,trees[i].z),trees[i].z);mesh_draw(&tree_m,M,amb,tr,tg,tb);}}
+  if(lamp_heads&&lamp_next){int rad=(int)(90/TS)+1,bx0=(ptx-rad)/PROP_BIN_TILES,by0=(pty-rad)/PROP_BIN_TILES,bx1=(ptx+rad)/PROP_BIN_TILES,by1=(pty+rad)/PROP_BIN_TILES;
+    if(bx0<0)bx0=0;if(by0<0)by0=0;if(bx1>=prop_bw)bx1=prop_bw-1;if(by1>=prop_bh)by1=prop_bh-1;
+    for(int by=by0;by<=by1;by++)for(int bx=bx0;bx<=bx1;bx++)for(int i=lamp_heads[by*prop_bw+bx];i>=0;i=lamp_next[i]){float dx=lamps[i].x-eye.x,dz=lamps[i].z-eye.z;if(dx*dx+dz*dz>90*90||dx*fw.x+dz*fw.z<-5)continue;float M[16],Rr[16],T[16];int ty=(int)(lamps[i].z/TS),tx=(int)(lamps[i].x/TS);float ang=tile_road(tx+1,ty)?-1.5708f:tile_road(tx-1,ty)?1.5708f:tile_road(tx,ty+1)?3.14159f*0:0;mat_trans(T,lamps[i].x,ground_y(lamps[i].x,lamps[i].z),lamps[i].z);mat_roty(Rr,ang+1.5708f);mat_mul(M,T,Rr);mesh_draw(&lamp_m,M,amb,1,1,1);
     if(daylight<0.5f){ float k=(0.5f-daylight)*2; gfx_blend(1); glow_quad(v3(lamps[i].x+sinf(ang+1.5708f)*0.95f,ground_y(lamps[i].x,lamps[i].z)+5.7f,lamps[i].z+cosf(ang+1.5708f)*0.95f),1.4f,RGBA(255,230,160,(int)(200*k))); Vtx*v=gfx_alloc(6); uint32_t gc=RGBA(255,220,140,(int)(90*k)); float y=ground_y(lamps[i].x,lamps[i].z)+0.05f; V3 c=v3(lamps[i].x+sinf(ang+1.5708f)*2,y,lamps[i].z+cosf(ang+1.5708f)*2); float r=5; v[0]=(Vtx){0,0,gc,c.x-r,y,c.z-r};v[1]=(Vtx){1,0,gc,c.x+r,y,c.z-r};v[2]=(Vtx){1,1,gc,c.x+r,y,c.z+r};v[3]=v[0];v[4]=v[2];v[5]=(Vtx){0,1,gc,c.x-r,y,c.z+r}; gfx_tex(tex_glow); gfx_tris(v,6); gfx_blend(0); } }
   /* markers */ for(int s=0;s<6;s++){ float mx=(spot_pos[s][0]+0.5f)*TS,mz=(spot_pos[s][1]+0.5f)*TS; V3 mp=v3(mx,ground_y(mx,mz)+0.1f,mz); if(v3len(v3sub(mp,eye))<200) draw_marker(mp,tm,RGBA(255,210,40,255)); }
   float hx=(svc_pos[3][0]+0.5f)*TS,hz=(svc_pos[3][1]+0.5f)*TS; V3 hp_=v3(hx,ground_y(hx,hz)+0.1f,hz); draw_marker(hp_,tm,RGBA(60,230,120,255));
