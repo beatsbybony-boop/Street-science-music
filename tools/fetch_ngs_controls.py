@@ -173,7 +173,7 @@ def audit(candidate_path, output_path, opener=urllib.request.urlopen):
               "scope_note": "This is an authoritative control-mark inventory, not a surveyed alignment solution. NOAA NGS is queried directly first; the PASDA NGS layer is a fallback. Review each mark's position datum, source, order, check status, and recovery information. SCALED/map-scaled positions are explicitly ineligible for alignment checks. A mark inventory alone does not prove County road or orthophoto alignment; independent checkpoints and residual analysis are still required."}
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
+    out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: report[k] for k in ("source_attempts", "raw_feature_count", "usable_coordinate_count",
                                              "alignment_verified", "runtime_integration_authorized")}, indent=2))
     return report
