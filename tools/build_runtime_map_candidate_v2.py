@@ -74,6 +74,29 @@ def choose_landmark_camera_tile(lx, ly, building, water, rail, speedway_track, r
     Coordinates are candidate-grid tile coordinates. The selected camera cell
     is centered on an unobstructed tile, with sidewalk frontage preferred.
     """
+    # Speedway is an oval, not a point landmark. The generic south-side
+    # camera search would place the camera inside the oval's grassy infield,
+    # hiding the track itself. Detect a nearby track ring and move the camera
+    # beyond its southern edge, facing north across the racing surface.
+    track_cells = []
+    for ty in range(max(0, int(math.floor(ly))-40), min(SIZE, int(math.ceil(ly))+41)):
+        for tx in range(max(0, int(math.floor(lx))-40), min(SIZE, int(math.ceil(lx))+41)):
+            if speedway_track[ty][tx]:
+                track_cells.append((tx, ty))
+    if track_cells:
+        south_edge = max(y for _, y in track_cells)
+        outside = []
+        for cy in range(south_edge+2, min(SIZE-1, south_edge+13)):
+            for cx in range(max(1, int(round(lx))-8), min(SIZE-1, int(round(lx))+9)):
+                if building[cy][cx] or water[cy][cx] or rail[cy][cx] or speedway_track[cy][cx] or road[cy][cx]:
+                    continue
+                sidewalk = bool(frontage_walk[cy][cx])
+                score = abs((cx+0.5)-lx) + abs(cy-(south_edge+4))*0.35 + (0 if sidewalk else 0.1)
+                outside.append((score, cx, cy, sidewalk))
+        if outside:
+            _, cx, cy, sidewalk = min(outside)
+            return cx+0.5, cy+0.5, sidewalk
+
     candidates = []
     for cy in range(max(1, int(math.floor(ly))-9), min(SIZE-1, int(math.ceil(ly))+10)):
         for cx in range(max(1, int(math.floor(lx))-7), min(SIZE-1, int(math.ceil(lx))+8)):
