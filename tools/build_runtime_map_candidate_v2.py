@@ -184,9 +184,8 @@ def main():
             controls[row["name"]]=(max(0,min(511,(e-anchor[0]+RADIUS)/MPT)),max(0,min(511,(anchor[1]+RADIUS-n)/MPT)))
     required=["Monument Square","Embassy Theatre","Lewistown Station","Mitchell Field","Old Stone Arch Bridge"]
     if any(k not in controls for k in required): raise ValueError("one or more named landmark controls are missing")
-    # Speedway remains a clearly identified gameplay extension; the prior
-    # approved venue location is retained as an extension, not a real landmark.
-    speedway=(40.0,376.0)
+    # Use the County-mask-validated synthetic oval position selected above.
+    # Never overwrite it with coordinates from the old 1.2 km runtime map.
     spots=[controls["Monument Square"],speedway,controls["Mitchell Field"],controls["Embassy Theatre"],controls["Lewistown Station"],controls["Old Stone Arch Bridge"]]
     out=Path(a.out_dir); out.mkdir(parents=True,exist_ok=True)
     header=f'''#ifndef LEWISTOWN_MAP_DATA_CANDIDATE_H
