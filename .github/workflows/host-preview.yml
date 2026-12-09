@@ -221,6 +221,7 @@ jobs:
             build/pasda_selected_dem_audit.json
             build/pasda_candidate_dem_coverage.json
             build/lewistown_terrain_candidate.json
+            build/candidate_road_grade_audit.json
             build/map_data_candidate.c
             build/map_data_candidate.h
             build/terrain_data_candidate.h
@@ -233,7 +234,7 @@ jobs:
             game_host_candidate
           if-no-files-found: error
 
-  build-psp-candidate:
+  build-psp:
     needs: render-smoke-test
     runs-on: ubuntu-latest
     container: ghcr.io/pspdev/pspdev:latest
@@ -253,9 +254,15 @@ jobs:
       - name: Build opt-in 5 km PSP EBOOT
         run: |
           make -j2 FRESH_MAP_CANDIDATE=1
-          mkdir -p dist/PSP/GAME/StreetSciencePSP-Candidate
-          cp EBOOT.PBP dist/PSP/GAME/StreetSciencePSP-Candidate/
+          mkdir -p dist/PSP/GAME/StreetSciencePSP
+          cp EBOOT.PBP dist/PSP/GAME/StreetSciencePSP/
+          cat > dist/PSP/GAME/StreetSciencePSP/OSM-ATTRIBUTION.txt <<'EOF'
+Street Science map data includes OpenStreetMap contributors data.
+© OpenStreetMap contributors — https://www.openstreetmap.org/copyright
+OpenStreetMap data is available under the Open Database License (ODbL) 1.0.
+Additional road, building, and orthophoto reference data: Mifflin County GIS.
+EOF
       - uses: actions/upload-artifact@v4
         with:
-          name: StreetSciencePSP-5km-candidate
+          name: StreetSciencePSP
           path: dist
