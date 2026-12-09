@@ -135,6 +135,19 @@ def main():
                         blocked += 1
             if blocked > 2:
                 continue
+            # The oval itself must be completely free of building, water,
+            # and rail cells; a mostly-clear bounding box is not sufficient.
+            track_blocked = False
+            for yy in range(cy-ry-2, cy+ry+3):
+                for xx in range(cx-rx-2, cx+rx+3):
+                    q=((xx-cx)/rx)**2+((yy-cy)/ry)**2
+                    if 0.82 <= q <= 1.22 and (building[yy][xx] or water[yy][xx] or rail[yy][xx]):
+                        track_blocked = True
+                        break
+                if track_blocked:
+                    break
+            if track_blocked:
+                continue
             start = (cx-rx-1, cy)
             near,dist,near_node = nearest_road(start)
             if near is None:
