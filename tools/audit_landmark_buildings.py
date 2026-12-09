@@ -59,7 +59,7 @@ def main():
         "purpose": "nearest County building-footprint association only",
         "alignment_verified": False,
         "landmarks": report,
-    }, indent=2) + "\\n", encoding="utf-8")
+    }, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2))
 
 
