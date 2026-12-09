@@ -223,8 +223,16 @@ static void draw_radar(float cx,float cy,float rad,float yaw){
   /* player arrow (always pointing up, rotated by relative heading) */ float rel=(pl.car>=0?cars[pl.car].yaw:pl.yaw)-yaw; Vtx a[3]; float s2=sinf(rel),c2=cosf(rel); uint32_t w=RGBA(255,255,255,255);
   a[0]=(Vtx){0,0,w,cx+s2*6,cy-c2*6,0}; a[1]=(Vtx){0,0,w,cx+(-c2*4.5f)-s2*4,cy+(-s2*4.5f)+c2*4,0}; a[2]=(Vtx){0,0,w,cx+(c2*4.5f)-s2*4,cy+(s2*4.5f)+c2*4,0}; gfx_tex(-1); gfx_tris(a,3); }
 /* ---------- main frame ---------- */
-void game_debug_teleport(float tx,float ty,float yaw){ pl.p=tilev(tx,ty); pl.yaw=yaw; cam_yaw=yaw; }
-void game_debug_get_position(float *x,float *z){ if(x)*x=pl.p.x; if(z)*z=pl.p.z; }
+void game_debug_teleport(float tx,float ty,float yaw){
+  /* Host scene teleports must also detach from a player-controlled vehicle;
+   * otherwise screenshots keep following the old car instead of the landmark. */
+  if(pl.car>=0&&pl.car<N_CARS&&cars[pl.car].used){ cars[pl.car].ai=AI_PARKED; cars[pl.car].v=0; }
+  pl.car=-1; pl.p=tilev(tx,ty); pl.yaw=yaw; cam_yaw=yaw;
+}
+void game_debug_get_position(float *x,float *z){
+  V3 p=(pl.car>=0&&pl.car<N_CARS&&cars[pl.car].used)?cars[pl.car].p:pl.p;
+  if(x)*x=p.x; if(z)*z=p.z;
+}
 void game_debug_set_time(float h){ gtime=h*60; }
 void game_debug_enter_car(void){ int c=near_car(pl.p,12); if(c>=0){ pl.car=c; cars[c].ai=AI_PLAYER; } }
 void game_debug_host_car_at(float tx,float ty,float yaw){ if(pl.car>=0&&pl.car<N_CARS&&cars[pl.car].used)cars[pl.car].ai=AI_PARKED; pl.p=tilev(tx,ty); pl.yaw=yaw; cam_yaw=yaw; Car*c=car_new(CK_LOWRIDER,AI_PLAYER,pl.p,yaw,RGBA(122,52,170,255)); if(c){c->mdl=9;pl.car=(int)(c-cars);} }
