@@ -26,6 +26,17 @@ def test_polygon_raster():
     module.rasterize_ring(grid, [[0,0],[100,0],[100,100],[0,100],[0,0]], Identity(), (2500,2500))
     assert sum(sum(row) for row in grid) > 0
 
+def test_polygon_holes_are_preserved():
+    grid = [[0] * module.SIZE for _ in range(module.SIZE)]
+    class Identity:
+        def transform(self, x, y):
+            return x, y
+    exterior = [[0,0],[200,0],[200,200],[0,200],[0,0]]
+    courtyard = [[60,60],[140,60],[140,140],[60,140],[60,60]]
+    module.rasterize_polygon(grid, [exterior, courtyard], Identity(), (2500,2500))
+    assert grid[256][256] == 1
+    assert grid[251][261] == 0
+
 def test_bounds_and_scale():
     assert module.SIZE == 512
     assert abs(module.METRES_PER_TILE - 9.765625) < 1e-9
@@ -35,5 +46,6 @@ if __name__ == "__main__":
     test_raster_line()
     test_road_centerline_default_is_single_cell_wide()
     test_polygon_raster()
+    test_polygon_holes_are_preserved()
     test_bounds_and_scale()
     print("PASS: fresh-map candidate raster tests")
