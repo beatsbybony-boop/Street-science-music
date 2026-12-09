@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Fetch a bounded OpenStreetMap reference layer for the Lewistown candidate.
+
+County GIS remains the alignment authority for roads/buildings. OSM supplements
+road connectivity/names and supplies missing railway/waterway geometry.
+All output geometries are reprojected to EPSG:3857 to match the candidate builder.
+"""
+import argparse
+import json
+import time
+from pathlib import Path
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+from pyproj import Transformer
+
+ENDPOINTS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+]
+TO_3857 = Transformer.from_crs("EPSG:4326", "EPSG:3857", always_xy=True)
+ROAD_CLASSES = {
+    "motorway", "motorway_link", "trunk", "trunk_link", "primary",
+    "primary_link", "secondary", "secondary_link", "tertiary",
+    "tertiary_link", "unclassified", "residential", "living_street",
+    "service", "road"
+}
+
+
+def mercator(point):
+    x, y = TO_3857.transform(float(point["lon"]), float(point["lat"]))
+    return [x, y]
+
+
+def line_geometry(element):
+    pts = [mercator(p) for p in element.get("geometry", [])]
+    return {"type": "LineString", "coordinates": pts} if len(pts) >= 2 else None
+
+
+def polygon_geometry(element):
+    pts = [mercator(p) for p in element.get("geometry", [])]
+    if len(pts) < 4:
+        return None
+    if pts[0] != pts[-1]:
+        pts.append(pts[0])
+    return {"type": "Polygon", "coordinates": [pts]}
+
+
+def fetch(query):
+    body = urlencode({"data": query}).encode()
+    last = None
+    for endpoint in ENDPOINTS:
+        for attempt in range(3):
+            try:
+                req = Request(endpoint, data=body, headers={
+                    "User-Agent": "StreetScience-LewistownMap/1.0 (OpenStreetMap reference import)",
+                    "Content-Type": "application/x-www-form-urlencoded"
+                })
+                with urlopen(req, timeout=180) as response:
+                    return json.loads(response.read().decode("utf-8"))
+            except Exception as exc:
+                last = exc
+                time.sleep(2 + attempt * 3)
+    raise RuntimeError(f"all Overpass endpoints failed: {last}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--bbox", nargs=4, type=float, required=True,
+                    metavar=("SOUTH", "WEST", "NORTH", "EAST"))
+    ap.add_argument("--roads-out", default="build/lewistown_osm_roads.geojson")
+    ap.add_argument("--hydro-out", default="build/lewistown_osm_hydro_rail.json")
+    ap.add_argument("--audit-out", default="build/lewistown_osm_audit.json")
+    args = ap.parse_args()
+    south, west, north, east = args.bbox
+    bbox = f"{south},{west},{north},{east}"
+    query = f"""[out:json][timeout:150];
+(
+ way["highway"]({bbox});
+ way["railway"~"^(rail|light_rail|tram|narrow_gauge|disused|abandoned)$"]({bbox});
+ way["waterway"]({bbox});
+ way["natural"="water"]({bbox});
+ way["water"~"^(lake|pond|reservoir|river|stream)$"]({bbox});
+);
+out body geom;"""
+    data = fetch(query)
+    road_features = []
+    layers = {"waterbody": [], "active_rail": [], "inactive_rail": [], "flowline": []}
+    names = {}
+    counts = {"elements": len(data.get("elements", [])), "roads": 0,
+              "named_roads": 0, "railways": 0, "waterways": 0, "waterbodies": 0}
+    for el in data.get("elements", []):
+        if el.get("type") != "way":
+            continue
+        tags = el.get("tags", {})
+        line = line_geometry(el)
+        if not line:
+            continue
+        highway = tags.get("highway")
+        if highway in ROAD_CLASSES:
+            props = dict(tags)
+            props.update({"osm_id": el.get("id"), "source": "OpenStreetMap"})
+            road_features.append({"type": "Feature", "properties": props, "geometry": line})
+            counts["roads"] += 1
+            if tags.get("name"):
+                counts["named_roads"] += 1
+                names[str(el.get("id"))] = tags["name"]
+        railway = tags.get("railway")
+        if railway in {"rail", "light_rail", "tram", "narrow_gauge"}:
+            layers["active_rail"].append({"type": "Feature", "properties": tags, "geometry": line})
+            counts["railways"] += 1
+        elif railway in {"disused", "abandoned"}:
+            layers["inactive_rail"].append({"type": "Feature", "properties": tags, "geometry": line})
+            counts["railways"] += 1
+        waterway = tags.get("waterway")
+        natural = tags.get("natural")
+        water = tags.get("water")
+        if waterway:
+            layers["flowline"].append({"type": "Feature", "properties": tags, "geometry": line})
+            counts["waterways"] += 1
+        elif natural == "water" or water in {"lake", "pond", "reservoir", "river"}:
+            polygon = polygon_geometry(el)
+            if polygon:
+                layers["waterbody"].append({"type": "Feature", "properties": tags, "geometry": polygon})
+                counts["waterbodies"] += 1
+
+    Path(args.roads_out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.roads_out).write_text(json.dumps({
+        "type": "FeatureCollection", "features": road_features
+    }, separators=(",", ":")) + "\n", encoding="utf-8")
+    Path(args.hydro_out).write_text(json.dumps({
+        "source": "OpenStreetMap", "source_crs": "EPSG:3857", "layers": layers
+    }, separators=(",", ":")) + "\n", encoding="utf-8")
+    audit = {
+        "source": "OpenStreetMap via Overpass API",
+        "license": "Open Database License (ODbL); attribution required",
+        "attribution": "© OpenStreetMap contributors",
+        "overpass_timestamp": data.get("osm3s", {}).get("timestamp_osm_base"),
+        "bbox_s_w_n_e": [south, west, north, east],
+        "counts": counts,
+        "outputs": [args.roads_out, args.hydro_out],
+        "limitations": [
+            "OSM is a community-maintained reference and may be incomplete or positionally different from County GIS",
+            "County roads and orthophoto remain the map-alignment authority",
+            "Only ways with directly returned geometry are imported; relation-only multipolygons are not reconstructed"
+        ]
+    }
+    Path(args.audit_out).write_text(json.dumps(audit, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(audit, indent=2))
+
+
+if __name__ == "__main__":
+    main()
