@@ -55,10 +55,12 @@ def assess_control(inventory, detail, coordinate_tolerance_deg=0.00002):
         reasons.append("horizontal datum is missing")
     if condition != "GOOD":
         reasons.append("latest recorded mark condition is not GOOD")
-    if not recovered or not recovered.isdigit() or len(recovered) != 8:
-        reasons.append("no complete last-recovered date is recorded")
+    if not recovered or not recovered.isdigit() or len(recovered) not in {4, 8}:
+        reasons.append("no usable last-recovered year/date is recorded")
     elif int(recovered[:4]) < 2020:
         reasons.append("last recorded recovery is older than 2020; field recovery needed")
+    elif len(recovered) != 8:
+        reasons.append("last-recovered year is present but no complete date is recorded")
     if stability not in {"A", "B", "C"}:
         reasons.append("stability class is missing or unsuitable")
     return {
