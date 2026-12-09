@@ -1,38 +1,52 @@
 # Lewistown fresh-map alignment QA
 
-Status: **County-source alignment visually reviewed; candidate remains isolated from runtime map; independent landmark/terrain acceptance is still pending**
+Status: **provisional County-GIS candidate and orthophoto overlay recovered; independent alignment acceptance and runtime integration remain blocked**
 
-Current candidate specification is maintained on branch `chatgpt-psp-dev`. The manifest explicitly records `alignment_verified: false` and blocks runtime integration pending independent landmark and terrain validation.
+## Current evidence
 
-## Coordinate model
+The latest available successful GIS artifact is from commit `43b552d` on `chatgpt-psp-map-integration` (GitHub Actions run `48333875242`). It contains a 5 km candidate, County orthophoto, road/building overlays, candidate terrain, and renderer previews. This is historical build output, not a fresh build of the current branch head.
+
+The orthophoto overlay has been visually inspected. County road geometry and building footprints broadly follow the aerial imagery across the mapped Lewistown area. This is useful evidence of source consistency, but it is not a survey-grade or independent georeference acceptance test.
+
+## Candidate coordinate contract
 
 - Anchor: Monument Square, WGS84 `(-77.57488, 40.59761)`.
 - Projection: EPSG:32618 (UTM zone 18N).
-- Extent: 5,000 m x 5,000 m, centered on Monument Square.
-- Raster: 512 x 512, north-up, +X east, row 0 north.
-- Scale: 9.765625 metres per map cell.
+- Extent: 5,000 m x 5,000 m.
+- Grid: 512 x 512, north-up, +X east, row 0 north.
+- Cell spacing: 9.765625 m.
+- Historical candidate road graph: 3,387 nodes / 10,161 edges.
+- Historical candidate layers: 24,854 road tiles, 13,137 building tiles, 16,591 frontage/sidewalk tiles, 2,030 water tiles, and 5,945 rail tiles.
+- Historical candidate contains 221 street-name entries; OSM was supplemental to County GIS, not the alignment authority.
+- Middle Road Speedway is a synthetic oval at candidate tile (80, 408), in an open area, connected to a mapped road. It is not represented as a real-world venue inside this mapped area.
 
-## Source and checks
+## What passed in the historical artifact
 
-- County road centerlines: 764 fetched features; 756 contain in-extent road segments.
-- County building footprints: 8,068 fetched and rasterized features.
-- Orthophoto: 2,048 x 2,048 County image export for the same documented EPSG:3857 envelope.
-- Alignment overlay: reprojected orthophoto into the candidate EPSG:32618 grid, then overlaid roads and building footprints. This is a visual source-consistency check, not an independent survey-grade alignment proof.
-- Road centerlines use a one-cell raster width (rather than the earlier three-cell stroke).
-- Latest host-preview workflow completed successfully, including candidate generation, map validation, orthophoto overlay render, and host spawn/driving smoke scenes.
-- Latest PSP build workflow completed successfully.
+- County orthophoto overlay rendered at 2,048 x 2,048.
+- County road and building data were combined with OSM supplements.
+- The candidate road graph was connected after seven disconnected components were discarded.
+- Five control pins (Monument Square, Embassy Theatre, Lewistown Station, Mitchell Field, Old Stone Arch Bridge) are internally consistent with the declared UTM grid. Residuals are 0.027–0.048 m because the audit compares rounded candidate pins with their own declared expected coordinates.
+- DEM coverage audit identified 16 intersecting PASDA bare-earth tiles; 25,000,000 pixels in the candidate bounding rectangle were scanned with zero nodata/non-finite pixels. The 51 x 51 sample grid had 2,601/2,601 valid samples.
+- The isolated terrain candidate contains 513 x 513 vertices, zero missing vertices, and NAVD88 (GEOID12B) elevations in metres, approximately 135.35–303.12 m.
 
-## Explicit limitations
+## What has NOT passed
 
-- This validates the **new County-derived candidate's coordinate placement against County orthophoto**, not the old runtime map. The old map remains untouched and its prior landmark-fit audit still fails its scale/residual gates.
-- PA Atlas queries return rail/flowline attributes but no usable geometries in the current response. The candidate therefore records zero water, rail, and stream pixels; these layers are not considered complete.
-- The generated candidate is compiled into the default PSP CI EBOOT using `FRESH_MAP_CANDIDATE=1`; the legacy `src/map_data.c` remains intact as a rollback. Host smoke checks now cover road-graph traversal, traffic movement, player-car displacement, and landmark teleports. This is a provisional playable build, not proof of PSP hardware behavior or survey-grade alignment.
-- Full candidate-area LiDAR coverage passed: 16 intersecting bare-earth tiles; 25,000,000 scanned pixels, all valid; 2,601/2,601 independent coverage samples valid.
-- Isolated terrain sampling passed: 513 x 513 vertices (263,169 total), zero missing vertices, using 16 validated tiles. Elevations are NAVD88 (GEOID12B), metres; sampled range 135.347–302.920 m (167.573 m relief).
-- The terrain candidate is sampled at approximately 9.77 m spacing, matching the map-tile grid. A road-grade diagnostic reports the downtown and outer-hill slope distribution; high-grade rural outliers are retained rather than flattening real relief.
-- Host-preview terrain generation and spawn/driving smoke scenes passed; PSP build passed. Terrain output remains candidate-only and `runtime_map_modified` is false.
-- All 16 bare-earth DEM tiles intersecting the complete 5 km candidate extent have been identified and coverage-audited. The current remaining terrain check is road-grade quality using the tile-resolution surface.
+- The manifest explicitly says `alignment_verified: false`; its runtime integration gate is blocked.
+- The control audit explicitly says it checks declared grid, scale, axis convention, origin, and pin consistency only. It does not independently verify source-road or orthophoto alignment.
+- The terrain audit explicitly says DEM coverage does not authorize terrain baking while the candidate map transform remains a separate alignment decision.
+- The historical artifact's four-tile landmark DEM audit is not a substitute for independent horizontal control.
+- No current-branch PSP build or PSP/PPSSPP gameplay test has verified this candidate.
+- Water/rail layers are supplemental and require separate orthophoto review; do not claim they are complete.
+- The latest current-branch GIS workflow still fails while downloading PASDA DEM archives because the GitHub runner reports `Network is unreachable`. That happens before its road/orthophoto candidate steps, so the latest workflow cannot refresh the overlay.
 
-## Next step
+## Acceptance gates
 
-Next: test the packaged EBOOT on PSP/PPSSPP hardware, refine landmark-specific buildings and storefront signage, and obtain independent landmark checkpoints for stronger georeference confidence. Keep the legacy map as rollback until the new build has been exercised on device.
+1. Obtain at least two independent horizontal checkpoints not used to set the map origin or candidate pins (preferably official surveyed/control points or independently geocoded landmark corners).
+2. Compare those checkpoints against County road centerlines and orthophoto pixels; report residuals in metres and check for rotation/scale drift across the full 5 km extent.
+3. Keep the candidate isolated until the independent residuals meet a documented tolerance.
+4. Only after horizontal alignment passes, authorize LiDAR terrain baking and inspect road grades, slopes, map edges, and landmark elevations.
+5. Integrate the candidate into runtime behind a tested rollback path, then build and test the PSP package.
+
+## Current branch hygiene
+
+The legacy runtime map remains the safe fallback. Do not force `FRESH_MAP_CANDIDATE=1`, remove the alignment gate, or mark the manifest verified merely to get a green build. The immediate workflow improvement is to preserve road/orthophoto alignment evidence before the independent DEM download step, so a PASDA network outage does not erase the useful map QA output.
