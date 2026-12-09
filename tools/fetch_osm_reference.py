@@ -47,11 +47,10 @@ def polygon_geometry(element):
     return {"type": "Polygon", "coordinates": [pts]}
 
 
-def fetch(query):
-    """Fetch Overpass JSON with endpoint rotation and bounded retry/backoff."""
+def fetch(query, timeout_seconds=180, attempts_per_endpoint=4):
+    """Fetch Overpass JSON with endpoint rotation and configurable bounded retry/backoff."""
     body = urlencode({"data": query}).encode()
     failures = []
-    attempts_per_endpoint = 4
     for endpoint in ENDPOINTS:
         for attempt in range(attempts_per_endpoint):
             try:
@@ -60,7 +59,7 @@ def fetch(query):
                     "Content-Type": "application/x-www-form-urlencoded",
                     "Accept": "application/json"
                 })
-                with urlopen(req, timeout=180) as response:
+                with urlopen(req, timeout=timeout_seconds) as response:
                     raw = response.read()
                     content_type = response.headers.get("Content-Type", "")
                 try:
@@ -88,7 +87,13 @@ def main():
     ap.add_argument("--hydro-out", default="build/lewistown_osm_hydro_rail.json")
     ap.add_argument("--audit-out", default="build/lewistown_osm_audit.json")
     ap.add_argument("--allow-empty", action="store_true", help="write empty supplemental layers if Overpass is unavailable; County GIS remains authoritative")
+    ap.add_argument("--request-timeout-seconds", type=float, default=180,
+                    help="per-request timeout for each Overpass endpoint")
+    ap.add_argument("--attempts-per-endpoint", type=int, default=4,
+                    help="bounded retry count for each Overpass endpoint")
     args = ap.parse_args()
+    if args.request_timeout_seconds <= 0 or args.attempts_per_endpoint < 1:
+        ap.error("request timeout must be positive and attempts per endpoint must be at least one")
     south, west, north, east = args.bbox
     bbox = f"{south},{west},{north},{east}"
     query = f"""[out:json][timeout:150];
@@ -102,7 +107,7 @@ def main():
 out body geom;"""
     fetch_error = None
     try:
-        data = fetch(query)
+        data = fetch(query, args.request_timeout_seconds, args.attempts_per_endpoint)
     except RuntimeError as exc:
         if not args.allow_empty:
             raise
