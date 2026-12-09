@@ -87,6 +87,7 @@ def main():
     ap.add_argument("--roads-out", default="build/lewistown_osm_roads.geojson")
     ap.add_argument("--hydro-out", default="build/lewistown_osm_hydro_rail.json")
     ap.add_argument("--audit-out", default="build/lewistown_osm_audit.json")
+    ap.add_argument("--allow-empty", action="store_true", help="write empty supplemental layers if Overpass is unavailable; County GIS remains authoritative")
     args = ap.parse_args()
     south, west, north, east = args.bbox
     bbox = f"{south},{west},{north},{east}"
@@ -99,7 +100,14 @@ def main():
  way["water"~"^(lake|pond|reservoir|river|stream)$"]({bbox});
 );
 out body geom;"""
-    data = fetch(query)
+    fetch_error = None
+    try:
+        data = fetch(query)
+    except RuntimeError as exc:
+        if not args.allow_empty:
+            raise
+        fetch_error = str(exc)
+        data = {"elements": [], "osm3s": {}}
     road_features = []
     layers = {"waterbody": [], "active_rail": [], "inactive_rail": [], "flowline": []}
     names = {}
@@ -152,6 +160,8 @@ out body geom;"""
         "license": "Open Database License (ODbL); attribution required",
         "attribution": "© OpenStreetMap contributors",
         "overpass_timestamp": data.get("osm3s", {}).get("timestamp_osm_base"),
+        "fetch_status": "unavailable_empty_supplemental_layers" if fetch_error else "success",
+        "fetch_error": fetch_error,
         "bbox_s_w_n_e": [south, west, north, east],
         "counts": counts,
         "outputs": [args.roads_out, args.hydro_out],
