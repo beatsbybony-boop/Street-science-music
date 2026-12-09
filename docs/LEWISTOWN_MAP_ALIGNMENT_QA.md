@@ -85,3 +85,13 @@ These are diagnostics, not a pass/fail threshold. The steepest raster pairs need
 ### Independent control-source work added
 
 The workflow now inventories nearby NGS geodetic-control candidates from the PASDA Pennsylvania NGS Monumentation layer, preserving each mark's PID, position datum/source/order/check status, and elevation metadata. This inventory is deliberately diagnostic: marks must be screened for horizontal-position quality and recovery/provenance before any are used as independent checkpoints. The inventory itself never sets `alignment_verified=true` or authorizes runtime integration.
+
+
+## Latest current-branch evidence (2026-12-09, run 48376477589)
+
+- County orthophoto, County roads, building footprints, and the 5 km candidate overlay were generated successfully. The road graph validation passed with 971 nodes, 1,095 reciprocal edges, one connected component, and every node on a road-class tile.
+- The current candidate is County-only for this run: OSM roads = 0, named street count = 0, and the current water/rail raster layers are empty. Do not treat it as the fully populated historical candidate.
+- Visual overlay review shows broad correspondence between the County road centerlines/building footprints and the aerial image. This remains a visual/source-consistency check, not independent georeference proof.
+- The NGS query timed out and returned zero survey-control marks. This is unavailable evidence, not a zero-control finding.
+- Fresh PASDA DEM archive retrieval failed with Network is unreachable. The workflow now has an explicit historical-terrain fallback that downloads the pinned successful artifact from run 48333875242 and verifies exact EPSG:32618 bounds, 513x513 grid dimensions, zero missing vertices, and the historical full-resolution coverage report before allowing diagnostic grade calculations. It labels the terrain as historical reuse and explicitly keeps alignment_verified=false and terrain_baking_authorized=false.
+- The prior exact-bounds terrain remains diagnostic only. It must not be described as a fresh DEM download or independent horizontal alignment pass.
