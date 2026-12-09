@@ -28,14 +28,14 @@ jobs:
         run: python3 tools/fetch_lewistown_reference_roads.py --out build/mifflin_reference_roads.geojson
       - name: Fetch OpenStreetMap roads, named streets, railways, and waterways
         run: python3 tools/fetch_osm_reference.py --bbox 40.5744489 -77.6052708 40.6207645 -77.5445090 --roads-out build/lewistown_osm_roads.geojson --hydro-out build/lewistown_osm_hydro_rail.json --audit-out build/lewistown_osm_audit.json
-      - name: Merge OSM reference geometry with County GIS
-        run: python3 tools/merge_osm_candidate_sources.py --county-roads build/mifflin_reference_roads.geojson --osm-roads build/lewistown_osm_roads.geojson --county-hydro build/lewistown_hydro_rail.json --osm-hydro build/lewistown_osm_hydro_rail.json --roads-out build/lewistown_combined_roads.geojson --hydro-out build/lewistown_combined_hydro_rail.json --audit-out build/lewistown_osm_merge_audit.json
       - name: Fetch official County building footprints for fresh-map extent
         run: python3 tools/fetch_county_buildings.py --bbox -8638896.14 4949869.19 -8632296.14 4956469.19 --out build/lewistown_buildings.geojson
       - name: Export County orthophoto for new map reference
         run: python3 tools/fetch_county_orthophoto.py --bbox -8638896.14 4949869.19 -8632296.14 4956469.19 --size 2048 --out build/lewistown_county_orthophoto.jpg
       - name: Fetch PA Atlas water and railroad vectors
         run: python3 tools/fetch_hydro_rail_layers.py --bbox -77.605 40.575 -77.545 40.620 --out build/lewistown_hydro_rail.json
+      - name: Merge OSM reference geometry with County GIS
+        run: python3 tools/merge_osm_candidate_sources.py --county-roads build/mifflin_reference_roads.geojson --osm-roads build/lewistown_osm_roads.geojson --county-hydro build/lewistown_hydro_rail.json --osm-hydro build/lewistown_osm_hydro_rail.json --roads-out build/lewistown_combined_roads.geojson --hydro-out build/lewistown_combined_hydro_rail.json --audit-out build/lewistown_osm_merge_audit.json
       - name: Test landmark-to-road proximity audit
         run: python3 tests/test_landmark_road_proximity.py
       - name: Test County road intersection inventory
