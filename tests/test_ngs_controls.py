@@ -28,7 +28,7 @@ class NgsControlTests(unittest.TestCase):
         self.assertEqual(len(bbox), 4)
         self.assertLess(bbox[0], bbox[2])
         params = ngs.build_query_params(bbox)
-        self.assertIn("COUNTY='Mifflin'", params["where"])
+        self.assertIn("STATE='PA'", params["where"])
         self.assertEqual(params["outSR"], "4326")
 
     def test_normalize_preserves_quality_fields(self):
