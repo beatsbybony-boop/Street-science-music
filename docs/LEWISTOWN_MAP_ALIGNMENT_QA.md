@@ -132,3 +132,17 @@ The candidate builder now records, per hydro/rail layer, source feature counts, 
 
 **Step 1 remains open.** The orthophoto overlay is encouraging, but independent horizontal checkpoints are still required before the new map transform can be certified. The runtime map and terrain-bake gates remain closed.
 
+
+
+## Provisional runtime decision — user approved (2026-12-09)
+
+The user explicitly approved using the current County GIS road/building geometry and County orthophoto correspondence as a provisional game-grade alignment so runtime integration can proceed while independent survey checkpoints remain outstanding.
+
+- Runtime selection: when the GIS pipeline has generated `build/map_data_candidate.h`, normal PSP builds select the 5 km Lewistown candidate by default.
+- Rollback: `make LEGACY_MAP=1` selects the original legacy map without deleting or overwriting either dataset.
+- Alignment status remains `alignment_verified: false`; this is not survey-grade certification.
+- Candidate manifest reports `alignment_mode: provisional_county_orthophoto`, `runtime_integration_authorized: true`, and `runtime_integration_gate: provisional_enabled_with_legacy_rollback`.
+- Terrain remains a provisional visual/gameplay surface pending road-grade review. Do not represent missing water/rail source geometry as complete.
+- Next validation: compile the provisional candidate for host and PSP, run map/traffic/gameplay smoke checks, inspect the six landmark camera scenes and road connectivity, then compare the resulting artifact against the legacy rollback build.
+
+This approval changes runtime selection policy only. It does not change the geographic source coordinates, falsely promote the alignment audit, or claim PSP/emulator playability.
