@@ -137,6 +137,8 @@ int tile_building(int x,int y){ return inb(x,y)&&MAP_HT(x,y)>0; }
 int tile_water(int x,int y){ if(!inb(x,y)) return 1; int g=MAP_GROUND(x,y); return g==T_WATER0||g==T_WATER1; }
 int tile_road(int x,int y){ if(!inb(x,y)) return 0; int g=MAP_GROUND(x,y); return g<=T_XWALK_V||g==T_TRK_N||g==T_TRK_S||g==T_DIRT_TRACK; }
 int tile_walk(int x,int y){ if(!inb(x,y)) return 0; int g=MAP_GROUND(x,y); return g==T_WALK||g==T_PLAZA||g==T_STONE||g==T_DRAIN||g==T_CHALK; }
+/* Resolve the named street beneath a world-space position. The name raster is half-resolution (one cell per 2x2 map tiles). */
+const char *street_name_at(float x,float z){ int tx=(int)floorf(x/TS),ty=(int)floorf(z/TS); if(!inb(tx,ty)) return ""; int id=map_street[ty/2][tx/2]; if(id<=0||id>=222||!street_name[id]) return ""; return street_name[id]; }
 static int gclass(int g){ if(g<=T_XWALK_V||g==T_TRK_N||g==T_TRK_S) return 0; if(g==T_WALK||g==T_STONE||g==T_DRAIN||g==T_CHALK) return 1; if(g==T_GRASS||g==T_PARK) return 2; if(g==T_WATER0||g==T_WATER1) return 3; if(g==T_DIRT||g==T_DIRT_TRACK) return 4; if(g==T_RAIL) return 5; if(g==T_PLAZA) return 6; return 7; }
 static float tile_gy(int x,int y){ if(!inb(x,y)) return -0.4f; int g=MAP_GROUND(x,y); int c=gclass(g); return c==1||c==6?0.15f:c==3?-0.45f:0.0f; }
 float building_h(int x,int y){ int h=MAP_HT(x,y); if(!h) return 0; return ground_y((x+0.5f)*TS,(y+0.5f)*TS)+2.6f+h*3.3f+(hash2(x/3,y/3)%100)*0.012f; }
