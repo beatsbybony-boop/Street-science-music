@@ -35,12 +35,6 @@ jobs:
       - name: Test PASDA LiDAR tile-index query
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tests/test_pasda_lidar_tiles.py
-      - name: Inventory PASDA DEM tiles around Lewistown
-        if: steps.gis-cache.outputs.cache-hit != 'true'
-        run: python3 tools/find_pasda_lidar_tiles.py --bbox -77.62 40.57 -77.54 40.62 --out build/pasda_lidar_tile_candidates.json
-      - name: Download and audit landmark-covering PASDA DEM tiles
-        if: steps.gis-cache.outputs.cache-hit != 'true'
-        run: python3 tools/audit_pasda_dem_tiles.py --out build/pasda_selected_dem_audit.json
       - name: Test landmark-bounded County road search extent
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tests/test_reference_roads_extent.py
@@ -153,6 +147,35 @@ jobs:
       - name: Render fresh-map alignment overlay against County orthophoto
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tools/render_new_map_overlay.py --candidate build/lewistown_new_map_candidate.json --orthophoto build/lewistown_county_orthophoto.jpg --bbox -8638896.14 4949869.19 -8632296.14 4956469.19 --out build/lewistown_alignment_overlay.png
+      - name: Inventory PASDA DEM tiles around Lewistown
+        if: steps.gis-cache.outputs.cache-hit != 'true'
+        run: python3 tools/find_pasda_lidar_tiles.py --bbox -77.62 40.57 -77.54 40.62 --out build/pasda_lidar_tile_candidates.json
+      # Preserve road/orthophoto alignment evidence before the external DEM archive download.
+      # PASDA outages must not prevent review of the map geometry and aerial overlay.
+      - name: Upload Lewistown map-alignment evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: StreetScience-map-alignment-evidence
+          path: |
+            build/mifflin_reference_roads.geojson
+            build/lewistown_osm_roads.geojson
+            build/lewistown_combined_roads.geojson
+            build/lewistown_combined_hydro_rail.json
+            build/lewistown_buildings.geojson
+            build/lewistown_county_orthophoto.jpg
+            build/lewistown_alignment_overlay.png
+            build/lewistown_new_map_candidate.json
+            build/landmark_road_proximity.json
+            build/landmark_split_audit.json
+            build/local_road_topology.json
+            build/junction_topology_matches.json
+            build/named_road_intersection_matches.json
+            build/pasda_lidar_tile_candidates.json
+          if-no-files-found: warn
+      - name: Download and audit landmark-covering PASDA DEM tiles
+        if: steps.gis-cache.outputs.cache-hit != 'true'
+        run: python3 tools/audit_pasda_dem_tiles.py --out build/pasda_selected_dem_audit.json
       - name: Audit LiDAR coverage across the complete fresh-map candidate
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tools/audit_candidate_dem_coverage.py --candidate build/lewistown_new_map_candidate.json --out build/pasda_candidate_dem_coverage.json
