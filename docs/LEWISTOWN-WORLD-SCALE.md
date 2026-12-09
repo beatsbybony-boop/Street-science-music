@@ -1,6 +1,6 @@
 # Lewistown real-world map scale contract
 
-Status: **approved target scale; runtime integration not yet applied**
+Status: **provisional 5 km map is now the default PSP CI build on `chatgpt-psp-dev`; legacy map source remains available as rollback**
 
 ## User requirement
 
@@ -15,7 +15,7 @@ Keep the existing PSP-friendly 512 x 512 tile arrays. Their geographic meaning c
 - Geographic spacing: 5,000 / 512 = 9.765625 m per tile.
 - Projection: EPSG:32618, north-up, +X east, row 0 north.
 - Anchor: Monument Square, WGS84 (-77.57488, 40.59761).
-- The existing runtime tile spacing of 2.4 world units is obsolete for the new map; it currently yields only 1,228.8 world units across the map.
+- The legacy source map still uses 2.4 units/tile and remains available as a rollback. The default PSP CI artifact now compiles the generated 5 km candidate with `FRESH_MAP_CANDIDATE=1`.
 
 The runtime world coordinate system should use metres. Set the map tile spacing to 9.765625 world units and the terrain map span to 5,000 world units when the new map data is integrated. Keep the 512 x 512 arrays to avoid increasing the PSP map-grid memory footprint.
 
@@ -39,5 +39,5 @@ A 512 x 512 grid over 5 km means each cell represents about 9.77 m. This is a de
 
 - The isolated County road/building candidate is aligned against the County orthophoto.
 - The isolated LiDAR terrain candidate covers the full 5 km extent and has 129 x 129 valid samples.
-- The existing runtime map is still the old map and is not yet aligned/accepted.
+- The legacy `src/map_data.c` source remains unchanged as a rollback; the default PSP CI EBOOT is built from the 5 km candidate dataset.
 - Runtime map data, tile spacing, terrain span, and gameplay behavior have not been changed by this scale decision.
