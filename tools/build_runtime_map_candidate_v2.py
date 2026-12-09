@@ -361,9 +361,14 @@ extern const int16_t parked_pos[N_PARKED][4];
     landmark_scene_checks=[]
     smoke_lines=["traffic-audit","traffic-spawn 5","run 90 0 0 0","traffic-check","time 12","shot artifacts/candidate-overview.ppm"]
     for name,(lx,ly) in zip(landmark_scene_names,spots):
-        yaw=0.0
-        smoke_lines.extend([f"tp {lx+0.5:.3f} {ly+0.5:.3f} {yaw:.5f}",f"shot artifacts/landmark-{name}.ppm"])
-        landmark_scene_checks.append({"name":name,"tile":[round(lx,3),round(ly,3)],"camera_yaw_rad":yaw,"image":f"landmark-{name}.ppm"})
+        # Landmark pins may fall inside the mapped footprint. Stand four tiles
+        # south and face north so the player/camera are outside the structure
+        # and the landmark is in front of the camera, not filling the lens.
+        camera_x=lx+0.5
+        camera_y=ly+4.5
+        yaw=3.14159265
+        smoke_lines.extend([f"tp {camera_x:.3f} {camera_y:.3f} {yaw:.5f}",f"shot artifacts/landmark-{name}.ppm"])
+        landmark_scene_checks.append({"name":name,"landmark_tile":[round(lx,3),round(ly,3)],"camera_tile":[round(camera_x,3),round(camera_y,3)],"camera_yaw_rad":yaw,"image":f"landmark-{name}.ppm"})
     smoke="\n".join(smoke_lines)+"\n"
     (out/"host-smoke-candidate.script").write_text(smoke)
     manifest["landmark_scene_checks"]=landmark_scene_checks
