@@ -16,6 +16,8 @@ def main():
     assert "road_nodes_by_tile.get((xx,yy))" in SOURCE
     assert "track_blocked = False" in SOURCE
     assert "if track_blocked:" in SOURCE
+    assert "Speedway oval contains a missing or one-way graph segment" in SOURCE
+    assert "one or more Speedway gameplay nodes are disconnected" in SOURCE
     assert "for nx,ny,ni in road_node_tiles" in SOURCE
     assert "connect_graph(entry_idx,access_graph_node)" in SOURCE
     assert "connect_graph(loop_indices[k],loop_indices[(k+1)%8])" in SOURCE
