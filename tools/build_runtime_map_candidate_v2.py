@@ -361,14 +361,28 @@ extern const int16_t parked_pos[N_PARKED][4];
     landmark_scene_checks=[]
     smoke_lines=["traffic-audit","traffic-spawn 5","run 90 0 0 0","traffic-check","time 12","shot artifacts/candidate-overview.ppm"]
     for name,(lx,ly) in zip(landmark_scene_names,spots):
-        # Landmark pins may fall inside the mapped footprint. Stand four tiles
-        # south and face north so the player/camera are outside the structure
-        # and the landmark is in front of the camera, not filling the lens.
-        camera_x=lx+0.5
-        camera_y=ly+4.5
+        # Find a clear south-side observation tile. A fixed offset can still
+        # land inside a neighboring building, water channel, or rail corridor.
+        # Prefer the mapped frontage sidewalk; otherwise use clear open ground.
+        candidates=[]
+        for cy in range(max(1,int(math.floor(ly))-9),min(SIZE-1,int(math.ceil(ly))+10)):
+            for cx in range(max(1,int(math.floor(lx))-7),min(SIZE-1,int(math.ceil(lx))+8)):
+                dx=(cx+0.5)-lx; dy=(cy+0.5)-ly
+                if dy < 2.5 or abs(dx)>6.0 or dy>9.0:
+                    continue
+                if building[cy][cx] or water[cy][cx] or rail[cy][cx] or speedway_track[cy][cx] or road[cy][cx]:
+                    continue
+                sidewalk=bool(frontage_walk[cy][cx])
+                score=abs(math.hypot(dx,dy)-4.8)+(0 if sidewalk else 3.0)+abs(dx)*0.08
+                candidates.append((score,cx,cy,sidewalk))
+        if not candidates:
+            raise ValueError(f"no unobstructed south-side landmark camera tile for {name}")
+        _,camera_ix,camera_iy,on_sidewalk=min(candidates)
+        camera_x=camera_ix+0.5
+        camera_y=camera_iy+0.5
         yaw=3.14159265
         smoke_lines.extend([f"tp {camera_x:.3f} {camera_y:.3f} {yaw:.5f}",f"shot artifacts/landmark-{name}.ppm"])
-        landmark_scene_checks.append({"name":name,"landmark_tile":[round(lx,3),round(ly,3)],"camera_tile":[round(camera_x,3),round(camera_y,3)],"camera_yaw_rad":yaw,"image":f"landmark-{name}.ppm"})
+        landmark_scene_checks.append({"name":name,"landmark_tile":[round(lx,3),round(ly,3)],"camera_tile":[round(camera_x,3),round(camera_y,3)],"camera_yaw_rad":yaw,"camera_on_frontage_sidewalk":on_sidewalk,"image":f"landmark-{name}.ppm"})
     smoke="\n".join(smoke_lines)+"\n"
     (out/"host-smoke-candidate.script").write_text(smoke)
     manifest["landmark_scene_checks"]=landmark_scene_checks
