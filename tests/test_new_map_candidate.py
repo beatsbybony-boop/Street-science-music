@@ -45,6 +45,26 @@ def test_bounds_and_scale():
     assert abs(module.METRES_PER_TILE - 9.765625) < 1e-9
     assert module.RADIUS_M == 2500.0
 
+
+def test_county_feat_name_fallback_and_direction_fields():
+    assert module.road_label({"feat_name": "MAIN", "prefix": "N", "dir_suffix": "W"}) == "N MAIN W"
+    assert module.road_label({"feat_name": "WATER", "postdir": "E"}) == "WATER E"
+    assert module.road_label({"name": "Main Street", "feat_name": "MAIN"}) == "Main Street"
+    assert module.road_label({"feat_name": " "}) == ""
+
+def test_county_named_roads_populate_runtime_street_grid():
+    source = {"features": [{
+        "type": "Feature",
+        "properties": {"feat_name": "MAIN", "feat_type": "DR"},
+        "geometry": {"type": "LineString", "coordinates": [
+            [-77.575, 40.597], [-77.574, 40.597]
+        ]}
+    }]}
+    result = module.build(source, (-77.57488, 40.59761))
+    assert result["street_names"] == ["", "MAIN"]
+    assert sum(sum(row) for row in result["street_grid"]) > 0
+
+
 if __name__ == "__main__":
     test_raster_line()
     test_road_centerline_default_is_single_cell_wide()
@@ -52,4 +72,6 @@ if __name__ == "__main__":
     test_polygon_holes_are_preserved()
     test_bounds_and_scale()
     test_candidate_world_scale_define()
+    test_county_feat_name_fallback_and_direction_fields()
+    test_county_named_roads_populate_runtime_street_grid()
     print("PASS: fresh-map candidate raster tests")
