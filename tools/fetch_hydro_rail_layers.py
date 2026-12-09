@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Fetch Pennsylvania Atlas water and railroad vectors around Lewistown."""
-import argparse, json, urllib.parse, urllib.request
+import argparse, json, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
 ROOT="https://maps.pasda.psu.edu/ArcGIS/rest/services/PA_Atlas2011/MapServer"
@@ -61,7 +61,22 @@ def query(layer_id, bbox):
             "outFields":"*","returnGeometry":"true","returnTrueCurves":"false","outSR":3857,"f":"geojson"}
     url=f"{ROOT}/{layer_id}/query?"+urllib.parse.urlencode(params)
     req=urllib.request.Request(url,headers={"User-Agent":"StreetSciencePSP-map-builder/1.0"})
-    with urllib.request.urlopen(req,timeout=90) as response: data=json.loads(response.read().decode("utf-8"))
+    # PASDA's public ArcGIS service occasionally returns transient HTTP 5xx
+    # responses. Retry those failures with bounded backoff; fail loudly on
+    # persistent errors rather than silently emitting incomplete map layers.
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(req,timeout=90) as response:
+                data=json.loads(response.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (429, 500, 502, 503, 504) or attempt == 4:
+                raise
+            time.sleep(2 ** attempt)
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == 4:
+                raise
+            time.sleep(2 ** attempt)
     if "error" in data: raise RuntimeError(data["error"])
     features=[]
     for item in data.get("features",[]):
