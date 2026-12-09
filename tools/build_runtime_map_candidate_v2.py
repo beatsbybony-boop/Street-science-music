@@ -340,8 +340,9 @@ extern const uint16_t spot_pos[6][2],svc_pos[5][2],pickup_pos[N_PICKUPS][3],plac
 extern const int16_t parked_pos[N_PARKED][4];
 #define MON_X {int(spots[0][0])}
 #define MON_Y {int(spots[0][1])}
-#define COURT_X {int(spots[3][0])}
-#define COURT_Y {int(spots[3][1])}
+/* Candidate courthouse location is unverified. Do not reuse the Embassy Theatre pin for the legacy courthouse belfry. */
+#define COURT_X -1
+#define COURT_Y -1
 #define START_X {int(spots[0][0])}
 #define START_Y {int(spots[0][1])}
 #define SPW_X {int(speedway[0])}
