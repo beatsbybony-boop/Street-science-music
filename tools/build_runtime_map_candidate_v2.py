@@ -103,9 +103,9 @@ def main():
     # synthetic and is placed only where County building/water/rail masks show
     # enough clear ground and a short, unobstructed connection to a mapped road.
     rx, ry = 18, 11
-    road_cells = {(x, y) for y, row in enumerate(road) for x, v in enumerate(row) if v}
-    if not road_cells:
-        raise ValueError("cannot place Speedway extension without mapped roads")
+    road_node_tiles = [(p[0]//SUB,p[1]//SUB,i) for i,p in enumerate(nodes)]
+    if not road_node_tiles:
+        raise ValueError("cannot place Speedway extension without mapped road-graph nodes")
     def nearest_road(start, limit=34):
         sx,sy=start
         for radius in range(limit+1):
@@ -113,9 +113,10 @@ def main():
                 oy=radius-abs(ox)
                 for yy in ({sy+oy,sy-oy} if oy else {sy}):
                     xx=sx+ox
-                    if 0 <= xx < SIZE and 0 <= yy < SIZE and (xx,yy) in road_cells:
-                        return (xx,yy),radius
-        return None,None
+                    for nx,ny,ni in road_node_tiles:
+                        if (nx,ny)==(xx,yy):
+                            return (xx,yy),radius,ni
+        return None,None,None
     best = None
     for cy in range(40, SIZE-40, 8):
         for cx in range(40, SIZE-40, 8):
@@ -127,7 +128,7 @@ def main():
             if blocked > 2:
                 continue
             start = (cx-rx-1, cy)
-            near,dist = nearest_road(start)
+            near,dist,near_node = nearest_road(start)
             if near is None:
                 continue
             # Bresenham-check the proposed access spur; never cut through a
@@ -146,10 +147,10 @@ def main():
                 continue
             score=dist + blocked*100
             if best is None or score < best[0]:
-                best=(score,cx,cy,near)
+                best=(score,cx,cy,near,near_node)
     if best is None:
         raise ValueError("no clear, road-accessible site found for Speedway extension")
-    _, spw_x, spw_y, access_target = best
+    _, spw_x, spw_y, access_target, access_graph_node = best
     speedway=(float(spw_x),float(spw_y))
     speedway_track=[[0]*SIZE for _ in range(SIZE)]
     for y in range(spw_y-ry-2,spw_y+ry+3):
@@ -168,6 +169,32 @@ def main():
         e2=2*err
         if e2>-dy: err-=dy; x+=sx
         if e2<dx: err+=dx; y+=sy
+    # Add the oval and its access spur to the actual AI road graph.  The
+    # connection endpoint is an existing County road-graph node, not merely
+    # a visually nearby raster road cell.
+    entry_idx=len(nodes)
+    nodes.append([int((spw_x-rx-1)*SUB+SUB//2),int(spw_y*SUB+SUB//2)])
+    loop_indices=[]
+    for k in range(8):
+        angle=2.0*math.pi*k/8.0
+        px=int((spw_x+rx*math.cos(angle))*SUB+SUB//2)
+        py=int((spw_y+ry*math.sin(angle))*SUB+SUB//2)
+        loop_indices.append(len(nodes))
+        nodes.append([px,py])
+    links.extend([[-1]*6 for _ in range(9)])
+    def connect_graph(a_idx,b_idx):
+        if b_idx not in links[a_idx]:
+            try: slot=links[a_idx].index(-1)
+            except ValueError: raise ValueError(f"Speedway graph node {a_idx} exceeds six connections")
+            links[a_idx][slot]=b_idx
+        if a_idx not in links[b_idx]:
+            try: slot=links[b_idx].index(-1)
+            except ValueError: raise ValueError(f"Speedway graph node {b_idx} exceeds six connections")
+            links[b_idx][slot]=a_idx
+    connect_graph(entry_idx,access_graph_node)
+    connect_graph(entry_idx,loop_indices[0])
+    for k in range(8):
+        connect_graph(loop_indices[k],loop_indices[(k+1)%8])
     ground=[["T_GRASS"]*SIZE for _ in range(SIZE)]
     style_grid=[[0]*SIZE for _ in range(SIZE)]
     for y in range(SIZE):
