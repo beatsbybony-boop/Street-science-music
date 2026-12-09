@@ -8,6 +8,7 @@ import argparse
 import json
 import urllib.parse
 import urllib.request
+import time
 from pathlib import Path
 from pyproj import Transformer
 
@@ -33,7 +34,7 @@ def candidate_bbox(candidate):
 
 def build_query_params(bbox, offset=0, page_size=1000):
     w, s, e, n = bbox
-    return {"where": "STATE='PA' AND COUNTY='Mifflin'",
+    return {"where": "STATE='PA'",
             "geometry": json.dumps({"xmin": w, "ymin": s, "xmax": e, "ymax": n}),
             "geometryType": "esriGeometryEnvelope", "inSR": "4326",
             "spatialRel": "esriSpatialRelIntersects", "outFields": OUT_FIELDS,
@@ -46,8 +47,19 @@ def fetch_controls(bbox, opener=urllib.request.urlopen, page_size=1000):
     while True:
         query = urllib.parse.urlencode(build_query_params(bbox, offset, page_size))
         req = urllib.request.Request(f"{SERVICE}?{query}", headers={"User-Agent": "StreetScience-Lewistown-Control-Audit/1.0"})
-        with opener(req, timeout=45) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+        payload = None
+        last_error = None
+        for attempt in range(3):
+            try:
+                with opener(req, timeout=25) as response:
+                    payload = json.loads(response.read().decode("utf-8"))
+                break
+            except (OSError, TimeoutError, urllib.error.URLError) as exc:
+                last_error = exc
+                if attempt < 2:
+                    time.sleep(2 ** attempt)
+        if payload is None:
+            raise RuntimeError(f"NGS control service unavailable after 3 attempts: {last_error}")
         if "error" in payload:
             raise RuntimeError(f"NGS control service error: {payload['error']}")
         page = payload.get("features", [])
@@ -88,19 +100,23 @@ def normalize_features(features):
 def audit(candidate_path, output_path, opener=urllib.request.urlopen):
     candidate = json.loads(Path(candidate_path).read_text(encoding="utf-8"))
     bbox = candidate_bbox(candidate)
-    raw = fetch_controls(bbox, opener=opener)
-    controls = normalize_features(raw)
+    query_error = None
+    try:
+        raw = fetch_controls(bbox, opener=opener)
+        controls = normalize_features(raw)
+    except Exception as exc:
+        raw, controls = [], []
+        query_error = str(exc)
     report = {"source": "PASDA NGS Pennsylvania Geodetic Control Monumentation Feature Layer",
               "service_url": SERVICE, "candidate": str(candidate_path), "candidate_bbox_wgs84": bbox,
               "raw_feature_count": len(raw), "usable_coordinate_count": len(controls), "controls": controls,
+              "query_error": query_error,
               "alignment_verified": False, "runtime_integration_authorized": False,
-              "scope_note": "Independent NGS control-source inventory only. Review each mark's position datum, source, order, check status, and recovery description before using it as a horizontal checkpoint. Inventory alone does not prove County road or orthophoto alignment."}
+              "scope_note": "Independent NGS control-source inventory only. Review each mark's position datum, source, order, check status, and recovery description before using it as a horizontal checkpoint. Inventory alone does not prove County road or orthophoto alignment. A service outage is recorded as unavailable evidence and does not stop unrelated terrain and renderer diagnostics."}
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: report[k] for k in ("raw_feature_count", "usable_coordinate_count", "alignment_verified", "runtime_integration_authorized")}, indent=2))
-    if not controls:
-        raise RuntimeError("NGS service returned no usable geodetic control coordinates in the candidate extent")
     return report
 
 
