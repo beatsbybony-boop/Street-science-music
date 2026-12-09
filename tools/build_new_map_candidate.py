@@ -161,7 +161,10 @@ def build(source, anchor, buildings=None, hydro_rail=None):
         raise ValueError(f"candidate road coverage suspiciously small: {kept} lines, {occupied} pixels")
     metadata = {
         "name": "Lewistown fresh-map road candidate",
-        "source": "Mifflin County GIS roads_101326 FeatureServer",
+        "source": "Mifflin County GIS roads_101326 FeatureServer + OpenStreetMap contributors",
+        "osm_road_features": sum(1 for feature in source.get("features", []) if (feature.get("properties") or {}).get("source") == "OpenStreetMap"),
+        "osm_named_road_features": sum(1 for feature in source.get("features", []) if (feature.get("properties") or {}).get("source") == "OpenStreetMap" and (feature.get("properties") or {}).get("name")),
+        "osm_attribution": "© OpenStreetMap contributors",
         "source_crs": "EPSG:3857",
         "projected_crs": "EPSG:32618",
         "origin": {"name": "Monument Square", "longitude": anchor[0], "latitude": anchor[1]},
