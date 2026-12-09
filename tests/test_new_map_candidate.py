@@ -53,12 +53,13 @@ def test_county_feat_name_fallback_and_direction_fields():
     assert module.road_label({"feat_name": " "}) == ""
 
 def test_county_named_roads_populate_runtime_street_grid():
+    from pyproj import Transformer
+    project = Transformer.from_crs("EPSG:4326", "EPSG:3857", always_xy=True)
+    line = [project.transform(-77.575, 40.597), project.transform(-77.574, 40.597)]
     source = {"features": [{
         "type": "Feature",
         "properties": {"feat_name": "MAIN", "feat_type": "DR"},
-        "geometry": {"type": "LineString", "coordinates": [
-            [-77.575, 40.597], [-77.574, 40.597]
-        ]}
+        "geometry": {"type": "LineString", "coordinates": line}
     }]}
     result = module.build(source, (-77.57488, 40.59761))
     assert result["street_names"] == ["", "MAIN"]
