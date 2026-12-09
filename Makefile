@@ -4,12 +4,14 @@ ifeq ($(FRESH_MAP_CANDIDATE),1)
 # with the GIS workflow before invoking this target. The legacy runtime remains
 # the default until the candidate passes integration QA.
 OBJS = src/main_psp.o src/game.o src/world.o src/model.o src/gfx_psp.o build/map_data_candidate.o
-CFLAGS += -DFRESH_MAP_CANDIDATE -Ibuild -Isrc
 else
 OBJS = src/main_psp.o src/game.o src/world.o src/model.o src/gfx_psp.o src/map_data.o
 endif
 INCDIR =
 CFLAGS = -O2 -G0 -Wall -fno-strict-aliasing -Wno-unused-function -Wno-unused-variable -Wno-misleading-indentation
+ifeq ($(FRESH_MAP_CANDIDATE),1)
+CFLAGS += -DFRESH_MAP_CANDIDATE -Ibuild -Isrc
+endif
 CXXFLAGS = $(CFLAGS) -fno-exceptions -fno-rtti
 ASFLAGS = $(CFLAGS)
 LIBDIR =
