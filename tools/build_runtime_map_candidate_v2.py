@@ -26,6 +26,25 @@ def style_decl(src,name):
     if not m: raise ValueError("legacy style table missing: "+name)
     return m.group(1)
 
+def runtime_street_labels(candidate):
+    """Return the bounded street-name table and its half-resolution tile grid."""
+    source_names = candidate.get("street_names", [""])
+    if not source_names:
+        source_names = [""]
+    names = [str(name)[:48] for name in source_names[:222]]
+    names += [""] * (222 - len(names))
+    grid = candidate.get("street_grid")
+    if grid is None:
+        grid = [[0] * (SIZE // 2) for _ in range(SIZE // 2)]
+    if len(grid) != SIZE // 2 or any(len(row) != SIZE // 2 for row in grid):
+        raise ValueError("street label grid must be 256x256")
+    max_id = len(source_names) - 1
+    for row in grid:
+        if any(int(value) < 0 or int(value) > max_id for value in row):
+            raise ValueError("street label grid references an unknown street name")
+    return names, grid
+
+
 def world_scale_define():
     """Emit the physical tile scale consumed by the runtime world layer."""
     return f"#define MAP_METRES_PER_TILE {MPT:.9f}f"
@@ -194,6 +213,7 @@ def main():
     if len(nodes)>30000: raise ValueError("road graph exceeds PSP node-index limit")
     gis_core_nodes=len(nodes)
     road=cand["road_grid"]; building=cand["building_grid"]; water=cand["water_grid"]; rail=cand["rail_grid"]
+    street_names, street_grid = runtime_street_labels(cand)
     # OSM flowlines are rasterized separately so they can be audited; render them as narrow water channels in the candidate.
     streams=cand.get("stream_grid", [[0]*SIZE for _ in range(SIZE)])
     for yy in range(SIZE):
@@ -409,11 +429,11 @@ extern const int16_t parked_pos[N_PARKED][4];
     c=['#include <stdint.h>','#include "tiles.h"','#include "map_data_candidate.h"',style_decls]
     c.append("const uint8_t map_a[MAP_H][MAP_W] = "+grid_rows(ground,str)+";")
     c.append("const uint8_t map_b[MAP_H][MAP_W] = "+grid_rows(style_grid, str)+";")
-    c.append("const uint8_t map_street[MAP_H/2][MAP_W/2] = "+grid_rows(cand.get("street_grid", [[0]*256 for _ in range(256)]), str)+";")
+    c.append("const uint8_t map_street[MAP_H/2][MAP_W/2] = "+grid_rows(street_grid, str)+";")
     c.append("const uint16_t train_x[TRAIN_N]={0},train_y[TRAIN_N]={0},rail_x[RAIL_N]={0},rail_y[RAIL_N]={0};")
     c.append("const uint16_t node_pos[N_NODES][2]={"+",".join("{%d,%d}"%tuple(p) for p in nodes)+"};")
     c.append("const int16_t node_link[N_NODES][6]={"+",".join("{"+",".join(map(str,row))+"}" for row in links)+"};")
-    c.append("const char *const street_name[222]={"+",".join(json.dumps(n, ensure_ascii=True) for n in (cand.get("street_names", [""]) + [""]*222)[:222])+"};")
+    c.append("const char *const street_name[222]={"+",".join(json.dumps(n, ensure_ascii=True) for n in street_names)+"};")
     c.append('const char *const spot_name[6]={"MONUMENT SQUARE","MIDDLE ROAD SPEEDWAY","MITCHELL FIELD","EMBASSY THEATRE","TRAIN STATION","STONE ARCH BRIDGE"};')
     c.append('const char *const svc_name[5]={"SURPLUS GUNS","BONY BODY SHOP","HOSPITAL","BONY HOUSE","BONY GARAGE"};')
     c.append('const char *const place_name[N_PLACES]={"MONUMENT SQUARE","EMBASSY THEATRE","LEWISTOWN STATION","MITCHELL FIELD","OLD STONE ARCH BRIDGE","MIDDLE ROAD SPEEDWAY"};')
@@ -428,7 +448,7 @@ extern const int16_t parked_pos[N_PARKED][4];
     dm=[[int(round(float(v)*10)) for v in row] for row in elev]
     th=["#ifndef LEWISTOWN_TERRAIN_CANDIDATE_H","#define LEWISTOWN_TERRAIN_CANDIDATE_H",f"#define TERRAIN_GRID_W {terrain['grid_width']}",f"#define TERRAIN_GRID_H {terrain['grid_height']}","#define TERRAIN_BASE_ELEVATION_M 0.0f","#define TERRAIN_MAP_METERS 5000.0f","static const short terrain_elev_dm[TERRAIN_GRID_H][TERRAIN_GRID_W] = "+grid_rows(dm,str)+";","#endif"]
     (out/"terrain_data_candidate.h").write_text("\n".join(th)+"\n")
-    manifest={"status":"isolated_candidate_not_runtime","extent_m":[5000,5000],"metres_per_tile":MPT,"projection":"EPSG:32618","origin":{"name":"Monument Square","longitude":-77.57488,"latitude":40.59761},"orientation":"north-up; +X east; row 0 north","alignment_reference":"County GIS road centerlines and County orthophoto, anchored at Monument Square","alignment_verified":False,"runtime_integration_gate":"blocked_pending_independent_landmark_and_terrain_validation","road_graph_nodes":len(nodes),"road_graph_edges":sum(len(x) for x in links)//2,"discarded_disconnected_graph_components":len(comps)-1,"road_tiles":sum(map(sum,road)),"building_tiles":sum(map(sum,building)),"frontage_sidewalk_tiles":sum(map(sum,frontage_walk)),"water_tiles":sum(map(sum,water)),"rail_tiles":sum(map(sum,rail)),"street_name_count":len(cand.get("street_names",[]))-1,"street_names":cand.get("street_names",[]),"terrain_vertices":terrain["valid_vertex_count"],"terrain_vertical_datum":terrain["vertical_datum"],"landmarks":{k:[round(v[0],2),round(v[1],2)] for k,v in zip(["Monument Square","Middle Road Speedway","Mitchell Field","Embassy Theatre","Lewistown Station","Old Stone Arch Bridge"],spots)},"runtime_map_modified":False,"limitations":["OSM water/rail features are supplemental and require orthophoto review","building cells use procedural facade styles until landmark-specific modeling","Middle Road Speedway is a synthetic oval placed in a County-mask-verified open area and connected to the nearest mapped road; it is not a real-world map feature"],"speedway_extension":{"center_tile":[spw_x,spw_y],"oval_radii_tiles":[rx,ry],"access_road_endpoint_tile":list(access_target),"track_tiles":sum(map(sum,speedway_track)),"terrain_relief_m":round(speedway_relief_m,3),"mean_elevation_m":round(speedway_mean_elevation_m,3)}}
+    manifest={"status":"isolated_candidate_not_runtime","extent_m":[5000,5000],"metres_per_tile":MPT,"projection":"EPSG:32618","origin":{"name":"Monument Square","longitude":-77.57488,"latitude":40.59761},"orientation":"north-up; +X east; row 0 north","alignment_reference":"County GIS road centerlines and County orthophoto, anchored at Monument Square","alignment_verified":False,"runtime_integration_gate":"blocked_pending_independent_landmark_and_terrain_validation","road_graph_nodes":len(nodes),"road_graph_edges":sum(len(x) for x in links)//2,"discarded_disconnected_graph_components":len(comps)-1,"road_tiles":sum(map(sum,road)),"building_tiles":sum(map(sum,building)),"frontage_sidewalk_tiles":sum(map(sum,frontage_walk)),"water_tiles":sum(map(sum,water)),"rail_tiles":sum(map(sum,rail)),"street_name_count":sum(1 for name in street_names if name),"street_names":street_names,"terrain_vertices":terrain["valid_vertex_count"],"terrain_vertical_datum":terrain["vertical_datum"],"landmarks":{k:[round(v[0],2),round(v[1],2)] for k,v in zip(["Monument Square","Middle Road Speedway","Mitchell Field","Embassy Theatre","Lewistown Station","Old Stone Arch Bridge"],spots)},"runtime_map_modified":False,"limitations":["OSM water/rail features are supplemental and require orthophoto review","building cells use procedural facade styles until landmark-specific modeling","Middle Road Speedway is a synthetic oval placed in a County-mask-verified open area and connected to the nearest mapped road; it is not a real-world map feature"],"speedway_extension":{"center_tile":[spw_x,spw_y],"oval_radii_tiles":[rx,ry],"access_road_endpoint_tile":list(access_target),"track_tiles":sum(map(sum,speedway_track)),"terrain_relief_m":round(speedway_relief_m,3),"mean_elevation_m":round(speedway_mean_elevation_m,3)}}
     (out/"lewistown_runtime_map_candidate_manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
     # Generate a repeatable close-range camera pass for every named landmark.
     # These are visual scene checks only; they do not claim independent
