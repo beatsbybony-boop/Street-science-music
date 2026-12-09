@@ -80,9 +80,17 @@ def query(layer_id, bbox):
     if "error" in data: raise RuntimeError(data["error"])
     features=[]
     for item in data.get("features",[]):
-        features.append({"type":"Feature","id":item.get("attributes",{}).get("OBJECTID"),
+        # `f=geojson` returns GeoJSON Feature objects (`properties`), while
+        # ArcGIS JSON uses `attributes`. Accept both response shapes.
+        properties=item.get("properties")
+        if properties is None:
+            properties=item.get("attributes",{})
+        object_id=item.get("id")
+        if object_id is None and isinstance(properties,dict):
+            object_id=properties.get("OBJECTID")
+        features.append({"type":"Feature","id":object_id,
                          "geometry":esri_geometry_to_geojson(item.get("geometry")),
-                         "properties":item.get("attributes",{})})
+                         "properties":properties or {}})
     # Preserve attributes even if this service replica omits geometries.
     # The candidate builder ignores null geometry safely; metadata records the
     # gap so the map is never presented as having complete hydro/rail coverage.
