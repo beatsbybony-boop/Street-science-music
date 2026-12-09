@@ -16,6 +16,8 @@ from pyproj import Transformer
 ENDPOINTS = [
     "https://overpass-api.de/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.nchc.org.tw/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
 ]
 TO_3857 = Transformer.from_crs("EPSG:4326", "EPSG:3857", always_xy=True)
 ROAD_CLASSES = {
@@ -46,22 +48,37 @@ def polygon_geometry(element):
 
 
 def fetch(query):
+    """Fetch Overpass JSON with endpoint rotation and bounded retry/backoff."""
     body = urlencode({"data": query}).encode()
-    last = None
+    failures = []
+    attempts_per_endpoint = 4
     for endpoint in ENDPOINTS:
-        for attempt in range(3):
+        for attempt in range(attempts_per_endpoint):
             try:
                 req = Request(endpoint, data=body, headers={
-                    "User-Agent": "StreetScience-LewistownMap/1.0 (OpenStreetMap reference import)",
-                    "Content-Type": "application/x-www-form-urlencoded"
+                    "User-Agent": "StreetScience-LewistownMap/1.1 (OpenStreetMap reference import)",
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "Accept": "application/json"
                 })
                 with urlopen(req, timeout=180) as response:
-                    return json.loads(response.read().decode("utf-8"))
+                    raw = response.read()
+                    content_type = response.headers.get("Content-Type", "")
+                try:
+                    data = json.loads(raw.decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                    preview = raw[:160].decode("utf-8", errors="replace").replace("\\n", " ")
+                    raise RuntimeError(
+                        f"non-JSON response (content-type={content_type!r}, body={preview!r})"
+                    ) from exc
+                if not isinstance(data, dict) or "elements" not in data:
+                    raise RuntimeError("Overpass response is JSON but has no elements array")
+                return data
             except Exception as exc:
-                last = exc
-                time.sleep(2 + attempt * 3)
-    raise RuntimeError(f"all Overpass endpoints failed: {last}")
-
+                failures.append(f"{endpoint} attempt {attempt + 1}/{attempts_per_endpoint}: {exc}")
+                if attempt + 1 < attempts_per_endpoint:
+                    time.sleep(min(3 * (attempt + 1), 12))
+    detail = " | ".join(failures[-8:])
+    raise RuntimeError(f"all Overpass endpoints failed after retries: {detail}")
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
