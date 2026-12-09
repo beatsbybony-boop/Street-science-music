@@ -57,8 +57,8 @@ def main():
     coverage["terrain_baking_authorized"] = False
     Path(a.out_terrain).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out_coverage).parent.mkdir(parents=True, exist_ok=True)
-    Path(a.out_terrain).write_text(json.dumps(terrain, indent=2)+"\\n")
-    Path(a.out_coverage).write_text(json.dumps(coverage, indent=2)+"\\n")
+    Path(a.out_terrain).write_text(json.dumps(terrain, indent=2)+"\n")
+    Path(a.out_coverage).write_text(json.dumps(coverage, indent=2)+"\n")
     print(json.dumps({"status":"HISTORICAL_DIAGNOSTIC_REUSE_ONLY","bounds_utm_m":actual,
                       "valid_vertices":terrain["valid_vertex_count"],"missing_vertices":terrain["missing_vertex_count"],
                       "terrain_baking_authorized":False,"alignment_verified":False},indent=2))
