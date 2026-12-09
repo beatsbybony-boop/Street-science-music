@@ -11,6 +11,10 @@ def main():
     assert "County-mask-verified open area" in SOURCE
     assert "nearest_road(start" in SOURCE
     assert "speedway_extension" in SOURCE
+    assert "road_node_tiles" in SOURCE
+    assert "connect_graph(entry_idx,access_graph_node)" in SOURCE
+    assert "connect_graph(loop_indices[k],loop_indices[(k+1)%8])" in SOURCE
+    assert "links.extend([[-1]*6 for _ in range(9)])" in SOURCE
     print("Fresh-map Speedway coordinate guard passed.")
 
 if __name__ == "__main__":
