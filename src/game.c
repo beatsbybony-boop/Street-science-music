@@ -331,7 +331,7 @@ void game_frame(const Pad*p,float dt){
   /* Visit only nearby prop buckets; exact radius and forward tests remain
    * unchanged, so this is a CPU culling optimization with no visual pop. */
   int ptx=(int)(eye.x/TS),pty=(int)(eye.z/TS);
-  if(tree_heads&&tree_next){int bx0=(ptx-70/(int)TS)/PROP_BIN_TILES,by0=(pty-70/(int)TS)/PROP_BIN_TILES,bx1=(ptx+70/(int)TS)/PROP_BIN_TILES,by1=(pty+70/(int)TS)/PROP_BIN_TILES;
+  if(tree_heads&&tree_next){int rad=(int)(70/TS)+1,bx0=(ptx-rad)/PROP_BIN_TILES,by0=(pty-rad)/PROP_BIN_TILES,bx1=(ptx+rad)/PROP_BIN_TILES,by1=(pty+rad)/PROP_BIN_TILES;
     if(bx0<0)bx0=0;if(by0<0)by0=0;if(bx1>=prop_bw)bx1=prop_bw-1;if(by1>=prop_bh)by1=prop_bh-1;
     for(int by=by0;by<=by1;by++)for(int bx=bx0;bx<=bx1;bx++)for(int i=tree_heads[by*prop_bw+bx];i>=0;i=tree_next[i]){float dx=trees[i].x-eye.x,dz=trees[i].z-eye.z;if(dx*dx+dz*dz>70*70||dx*fw.x+dz*fw.z<-5)continue;float M[16];mat_trans(M,trees[i].x,ground_y(trees[i].x,trees[i].z),trees[i].z);mesh_draw(&tree_m,M,amb,tr,tg,tb);}}
   if(lamp_heads&&lamp_next){int rad=(int)(90/TS)+1,bx0=(ptx-rad)/PROP_BIN_TILES,by0=(pty-rad)/PROP_BIN_TILES,bx1=(ptx+rad)/PROP_BIN_TILES,by1=(pty+rad)/PROP_BIN_TILES;
