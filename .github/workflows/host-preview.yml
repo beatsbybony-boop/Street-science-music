@@ -257,11 +257,11 @@ jobs:
           mkdir -p dist/PSP/GAME/StreetSciencePSP
           cp EBOOT.PBP dist/PSP/GAME/StreetSciencePSP/
           cat > dist/PSP/GAME/StreetSciencePSP/OSM-ATTRIBUTION.txt <<'EOF'
-Street Science map data includes OpenStreetMap contributors data.
-© OpenStreetMap contributors — https://www.openstreetmap.org/copyright
-OpenStreetMap data is available under the Open Database License (ODbL) 1.0.
-Additional road, building, and orthophoto reference data: Mifflin County GIS.
-EOF
+            Street Science map data includes OpenStreetMap contributors data.
+            © OpenStreetMap contributors — https://www.openstreetmap.org/copyright
+            OpenStreetMap data is available under the Open Database License (ODbL) 1.0.
+            Additional road, building, and orthophoto reference data: Mifflin County GIS.
+          EOF
       - uses: actions/upload-artifact@v4
         with:
           name: StreetSciencePSP
