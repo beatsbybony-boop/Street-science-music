@@ -28,8 +28,8 @@ Current candidate specification is maintained on branch `chatgpt-psp-dev`. The m
 - PA Atlas queries return rail/flowline attributes but no usable geometries in the current response. The candidate therefore records zero water, rail, and stream pixels; these layers are not considered complete.
 - The candidate is not yet wired into runtime `map_data.c`; no terrain has been baked into the runtime. Do not mark the map playable or aligned as a final accepted product until independent landmark residuals, spawn/collision behavior, and terrain integration are checked.
 - Full candidate-area LiDAR coverage passed: 16 intersecting bare-earth tiles; 25,000,000 scanned pixels, all valid; 2,601/2,601 independent coverage samples valid.
-- Isolated terrain sampling passed: 129 x 129 vertices (16,641 total), zero missing vertices, using 16 validated tiles. Elevations are NAVD88 (GEOID12B), metres; sampled range 135.347–302.920 m (167.573 m relief).
-- The terrain candidate spacing is approximately 39.06 m per vertex. This is suitable as a broad terrain base, not final road-edge or building-scale detail; later local refinement will be needed.
+- Isolated terrain sampling passed: 513 x 513 vertices (263,169 total), zero missing vertices, using 16 validated tiles. Elevations are NAVD88 (GEOID12B), metres; sampled range 135.347–302.920 m (167.573 m relief).
+- The terrain candidate is sampled at approximately 9.77 m spacing, matching the map-tile grid. It preserves substantially more road-grade and hillside detail than the earlier 39.06 m prototype; local road-surface grading still requires validation.
 - Host-preview terrain generation and spawn/driving smoke scenes passed; PSP build passed. Terrain output remains candidate-only and `runtime_map_modified` is false.
 - Four audited LiDAR tiles cover named landmarks, not the complete 5 km candidate extent. The next terrain step must identify and audit every bare-earth tile intersecting the candidate bounds before any bake.
 
