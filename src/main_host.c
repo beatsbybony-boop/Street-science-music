@@ -3,7 +3,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 void host_save_ppm(const char*);
+static float marked_x, marked_z;
+static int have_marked_position;
 /* usage: game_host script  — script lines: "run N lx ly buttons", "shot file", "tp x y yaw", "car", "time h", "trade" */
 int main(int argc,char**argv){
   gfx_init(); game_init(); FILE*f=fopen(argv[1],"r"); char line[256]; unsigned prev=0;
@@ -18,5 +21,7 @@ int main(int argc,char**argv){
     else if(!strcmp(cmd,"carat")){ float x,y,yw; if(sscanf(line,"carat %f %f %f",&x,&y,&yw)!=3){fprintf(stderr,"bad carat command\\n");return 2;} game_debug_host_car_at(x,y,yw); }
     else if(!strcmp(cmd,"time")){ float h; sscanf(line,"time %f",&h); game_debug_set_time(h); }
     else if(!strcmp(cmd,"trade")) game_debug_open_trade();
+    else if(!strcmp(cmd,"mark-position")){ game_debug_get_position(&marked_x,&marked_z); have_marked_position=1; }
+    else if(!strcmp(cmd,"expect-moved")){ float minimum,x,z; if(sscanf(line,"expect-moved %f",&minimum)!=1||minimum<0){fprintf(stderr,"bad expect-moved command\\n");return 2;} if(!have_marked_position){fprintf(stderr,"expect-moved called before mark-position\\n");return 2;} game_debug_get_position(&x,&z); float dx=x-marked_x,dz=z-marked_z,dist2=dx*dx+dz*dz; if(dist2<minimum*minimum){fprintf(stderr,"movement assertion failed: displacement=%.3f m minimum=%.3f m\\n",sqrtf(dist2),minimum);return 7;} fprintf(stderr,"movement assertion passed: displacement=%.3f m\\n",sqrtf(dist2)); }
     else if(!strcmp(cmd,"expect")){ float xmin,xmax,zmin,zmax,x,z; if(sscanf(line,"expect %f %f %f %f",&xmin,&xmax,&zmin,&zmax)!=4){fprintf(stderr,"bad expect command\n");return 2;} game_debug_get_position(&x,&z); if(x<xmin||x>xmax||z<zmin||z>zmax){fprintf(stderr,"position assertion failed: x=%.3f z=%.3f expected x=[%.3f,%.3f] z=[%.3f,%.3f]\n",x,z,xmin,xmax,zmin,zmax);return 3;} fprintf(stderr,"position assertion passed: x=%.3f z=%.3f\n",x,z); } }
   fprintf(stderr,"tris %d\n",gfx_frame_tris); return 0; }
