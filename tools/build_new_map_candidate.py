@@ -47,7 +47,7 @@ def rasterize_segment(grid, a, b, width=0):
                     grid[yy][xx] = 1
 
 
-def rasterize_ring(grid, ring, to_utm, origin):
+def rasterize_ring(grid, ring, to_utm, origin, value=1):
     projected = []
     for point in ring:
         east, north = to_utm.transform(float(point[0]), float(point[1]))
@@ -69,7 +69,17 @@ def rasterize_ring(grid, ring, to_utm, origin):
             x0 = max(0, int(math.ceil(left - 0.5)))
             x1 = min(SIZE - 1, int(math.floor(right - 0.5)))
             for x in range(x0, x1 + 1):
-                grid[y][x] = 1
+                grid[y][x] = value
+
+
+def rasterize_polygon(grid, rings, to_utm, origin):
+    if not rings:
+        return
+    rasterize_ring(grid, rings[0], to_utm, origin, 1)
+    # Preserve courtyards and other interior voids in mapped building/water
+    # polygons instead of incorrectly filling every exterior ring solid.
+    for hole in rings[1:]:
+        rasterize_ring(grid, hole, to_utm, origin, 0)
 
 
 def iter_polygons(geometry):
@@ -137,7 +147,7 @@ def build(source, anchor, buildings=None, hydro_rail=None):
             for polygon in iter_polygons(geometry):
                 if not polygon:
                     continue
-                rasterize_ring(building_grid, polygon[0], to_utm, (ox, oy))
+                rasterize_polygon(building_grid, polygon, to_utm, (ox, oy))
                 touched = True
             if touched:
                 building_count += 1
@@ -153,7 +163,7 @@ def build(source, anchor, buildings=None, hydro_rail=None):
                 if layer_name == "waterbody":
                     for polygon in iter_polygons(geometry):
                         if polygon:
-                            rasterize_ring(target, polygon[0], to_utm, (ox, oy))
+                            rasterize_polygon(target, polygon, to_utm, (ox, oy))
                             touched = True
                 else:
                     for line in iter_lines(geometry):
