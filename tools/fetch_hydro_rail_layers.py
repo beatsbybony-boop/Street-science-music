@@ -79,12 +79,27 @@ def query(layer_id, bbox):
             time.sleep(2 ** attempt)
     if "error" in data: raise RuntimeError(data["error"])
     # Some PASDA layer replicas return feature attributes for f=geojson but
-    # omit geometry. Retry only the missing geometries as ArcGIS JSON; this
-    # format exposes paths/rings and is normalized by esri_geometry_to_geojson.
+    # omit geometry. A second full-extent query can reproduce the same partial
+    # response, so retry only the missing OBJECTIDs in small batches.
     raw_features = data.get("features", [])
-    if raw_features and any(not item.get("geometry") for item in raw_features):
-        fallback_params = dict(params)
-        fallback_params["f"] = "json"
+    missing_ids = []
+    for item in raw_features:
+        if item.get("geometry"):
+            continue
+        props = item.get("properties") or item.get("attributes") or {}
+        oid = item.get("id", props.get("OBJECTID"))
+        if oid is not None:
+            missing_ids.append(str(oid))
+    for offset in range(0, len(missing_ids), 10):
+        batch = missing_ids[offset:offset + 10]
+        fallback_params = {
+            "objectIds": ",".join(batch),
+            "outFields": "*",
+            "returnGeometry": "true",
+            "returnTrueCurves": "false",
+            "outSR": 3857,
+            "f": "json",
+        }
         fallback_url = f"{ROOT}/{layer_id}/query?" + urllib.parse.urlencode(fallback_params)
         fallback_req = urllib.request.Request(
             fallback_url, headers={"User-Agent": "StreetSciencePSP-map-builder/1.0"}
@@ -92,25 +107,26 @@ def query(layer_id, bbox):
         try:
             with urllib.request.urlopen(fallback_req, timeout=90) as response:
                 fallback_data = json.loads(response.read().decode("utf-8"))
-            if "error" not in fallback_data:
-                fallback_by_id = {}
-                for fallback_item in fallback_data.get("features", []):
-                    attrs = fallback_item.get("attributes") or fallback_item.get("properties") or {}
-                    oid = fallback_item.get("id", attrs.get("OBJECTID"))
-                    if oid is not None and fallback_item.get("geometry"):
-                        fallback_by_id[str(oid)] = fallback_item["geometry"]
-                for item in raw_features:
-                    if item.get("geometry"):
-                        continue
-                    props = item.get("properties") or item.get("attributes") or {}
-                    oid = item.get("id", props.get("OBJECTID"))
-                    fallback_geometry = fallback_by_id.get(str(oid))
-                    if fallback_geometry:
-                        item["geometry"] = fallback_geometry
+            if "error" in fallback_data:
+                continue
+            fallback_by_id = {}
+            for fallback_item in fallback_data.get("features", []):
+                attrs = fallback_item.get("attributes") or fallback_item.get("properties") or {}
+                oid = fallback_item.get("id", attrs.get("OBJECTID"))
+                geometry = fallback_item.get("geometry")
+                if oid is not None and geometry:
+                    fallback_by_id[str(oid)] = geometry
+            for item in raw_features:
+                if item.get("geometry"):
+                    continue
+                props = item.get("properties") or item.get("attributes") or {}
+                oid = item.get("id", props.get("OBJECTID"))
+                fallback_geometry = fallback_by_id.get(str(oid))
+                if fallback_geometry:
+                    item["geometry"] = fallback_geometry
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
-            # Keep the missing geometry explicit in the output audit rather
-            # than discarding the feature or failing the entire map build.
-            pass
+            # Keep missing geometry explicit; later batches can still recover.
+            continue
     features=[]
     for item in raw_features:
         # `f=geojson` returns GeoJSON Feature objects (`properties`), while
