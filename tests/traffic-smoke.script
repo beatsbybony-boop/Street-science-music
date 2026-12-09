@@ -1,0 +1,5 @@
+# Keep the traffic simulation in its own process so AI traffic state cannot contaminate renderer smoke tests.
+traffic-audit
+traffic-spawn 5
+run 90 0 0 0
+traffic-check
