@@ -45,7 +45,7 @@ jobs:
         id: osm-reference
         if: steps.gis-cache.outputs.cache-hit != 'true'
         continue-on-error: true
-        run: python3 tools/fetch_osm_reference.py --bbox 40.5744489 -77.6052708 40.6207645 -77.5445090 --roads-out build/lewistown_osm_roads.geojson --hydro-out build/lewistown_osm_hydro_rail.json --audit-out build/lewistown_osm_audit.json --allow-empty
+        run: python3 tools/fetch_osm_reference.py --bbox 40.5744489 -77.6052708 40.6207645 -77.5445090 --roads-out build/lewistown_osm_roads.geojson --hydro-out build/lewistown_osm_hydro_rail.json --audit-out build/lewistown_osm_audit.json --allow-empty --request-timeout-seconds 20 --attempts-per-endpoint 1
       - name: Fall back to County-only reference when OSM is unreachable
         if: steps.gis-cache.outputs.cache-hit != 'true' && steps.osm-reference.outcome != 'success'
         run: |
