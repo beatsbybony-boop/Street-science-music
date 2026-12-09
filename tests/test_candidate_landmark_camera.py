@@ -31,7 +31,7 @@ def test_camera_falls_back_to_clear_ground_without_sidewalk():
     x, y, sidewalk = BUILDER.choose_landmark_camera_tile(
         256.0, 100.0, building, water, rail, track, road, walk
     )
-    assert 102.5 <= y <= 109.5
+    assert 101.5 <= y <= 107.5
     assert sidewalk is False
     assert not (building[int(y)][int(x)] or water[int(y)][int(x)] or rail[int(y)][int(x)] or track[int(y)][int(x)] or road[int(y)][int(x)])
 
