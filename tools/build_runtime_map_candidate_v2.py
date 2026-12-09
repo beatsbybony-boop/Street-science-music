@@ -26,6 +26,10 @@ def style_decl(src,name):
     if not m: raise ValueError("legacy style table missing: "+name)
     return m.group(1)
 
+def world_scale_define():
+    """Emit the physical tile scale consumed by the runtime world layer."""
+    return f"#define MAP_METRES_PER_TILE {MPT:.9f}f"
+
 def grid_rows(grid, fn):
     return "{\n"+",\n".join("{"+",".join(fn(v) for v in row)+"}" for row in grid)+"\n}"
 
