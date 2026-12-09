@@ -103,9 +103,19 @@ def main():
     # synthetic and is placed only where County building/water/rail masks show
     # enough clear ground and a short, unobstructed connection to a mapped road.
     rx, ry = 18, 11
-    road_cells = [(x, y) for y, row in enumerate(road) for x, v in enumerate(row) if v]
+    road_cells = {(x, y) for y, row in enumerate(road) for x, v in enumerate(row) if v}
     if not road_cells:
         raise ValueError("cannot place Speedway extension without mapped roads")
+    def nearest_road(start, limit=34):
+        sx,sy=start
+        for radius in range(limit+1):
+            for ox in range(-radius,radius+1):
+                oy=radius-abs(ox)
+                for yy in ({sy+oy,sy-oy} if oy else {sy}):
+                    xx=sx+ox
+                    if 0 <= xx < SIZE and 0 <= yy < SIZE and (xx,yy) in road_cells:
+                        return (xx,yy),radius
+        return None,None
     best = None
     for cy in range(40, SIZE-40, 8):
         for cx in range(40, SIZE-40, 8):
@@ -117,9 +127,8 @@ def main():
             if blocked > 2:
                 continue
             start = (cx-rx-1, cy)
-            near = min(road_cells, key=lambda p: abs(p[0]-start[0])+abs(p[1]-start[1]))
-            dist = abs(near[0]-start[0])+abs(near[1]-start[1])
-            if dist > 34:
+            near,dist = nearest_road(start)
+            if near is None:
                 continue
             # Bresenham-check the proposed access spur; never cut through a
             # mapped building, waterbody, or railway to force a connection.
