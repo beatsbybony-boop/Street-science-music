@@ -154,16 +154,12 @@ jobs:
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tools/build_new_map_candidate.py --roads build/lewistown_combined_roads.geojson --buildings build/lewistown_buildings.geojson --hydro-rail build/lewistown_combined_hydro_rail.json --out build/lewistown_new_map_candidate.json
       - name: Test NGS geodetic-control inventory
-        if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tests/test_ngs_controls.py
       - name: Inventory independent NGS survey-control candidates (diagnostic only)
-        if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tools/fetch_ngs_controls.py --candidate build/lewistown_new_map_candidate.json --out build/ngs_control_candidates.json
       - name: Test detailed NOAA PID control-quality screening
-        if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tests/test_ngs_pid_details.py
       - name: Review provisional controls against NOAA PID records
-        if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tools/audit_ngs_pid_details.py --inventory build/ngs_control_candidates.json --out build/ngs_pid_detail_review.json
       - name: Validate full map and vehicle road graph
         if: steps.gis-cache.outputs.cache-hit != 'true'
