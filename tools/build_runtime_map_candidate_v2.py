@@ -216,6 +216,22 @@ def main():
     connect_graph(entry_idx,loop_indices[0])
     for k in range(8):
         connect_graph(loop_indices[k],loop_indices[(k+1)%8])
+    # Fail the candidate build if the generated oval is not truly reachable
+    # from the existing County graph or if any loop segment is one-way.
+    if access_graph_node not in links[entry_idx]:
+        raise ValueError("Speedway entrance is not linked to the County road graph")
+    for k in range(8):
+        nxt=loop_indices[(k+1)%8]
+        if nxt not in links[loop_indices[k]] or loop_indices[k] not in links[nxt]:
+            raise ValueError("Speedway oval contains a missing or one-way graph segment")
+    reachable={access_graph_node}; stack=[access_graph_node]
+    while stack:
+        u=stack.pop()
+        for v in links[u]:
+            if v>=0 and v not in reachable:
+                reachable.add(v); stack.append(v)
+    if any(i not in reachable for i in [entry_idx]+loop_indices):
+        raise ValueError("one or more Speedway gameplay nodes are disconnected")
     ground=[["T_GRASS"]*SIZE for _ in range(SIZE)]
     style_grid=[[0]*SIZE for _ in range(SIZE)]
     for y in range(SIZE):
