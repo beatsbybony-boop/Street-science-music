@@ -119,3 +119,16 @@ The latest host-preview run (48402215163) and host-code smoke run (48402215066) 
 
 The current success signal is pipeline integrity: the candidate can be generated, audited, previewed, and packaged without breaking the host smoke tests. It is not a geographic certification or a claim that the full new map is playable. The immediate blocker is still independent checkpoint provenance, not another renderer or texture pass.
 
+## Source-geometry completeness audit — 2026-12-09
+
+The latest alignment-evidence artifact (run 48409442919) was inspected directly:
+
+- The 5 km County road/building overlay follows the aerial imagery broadly and is useful for visual review. It is not an independent geodetic checkpoint test.
+- The PASDA Atlas query returned 64 active-rail records and 42 flowline records, but all 106 records in this artifact had null geometry. There were no waterbody or inactive-rail records in the returned extent. Consequently none of those rail/stream features could be rasterized. The candidate must not be described as having complete rail or waterways.
+- The NGS inventory returned 21 nearby marks. The four provisionally selected adjusted-position marks were reviewed against PID details; none passed the project's recovery/stability screen. This does not prove that no suitable control exists; it means this automated inventory did not produce a checkpoint-ready mark.
+- The local legacy road graph and County road topology have not produced a unique, defensible match set. Street-name and junction-shape matches remain candidate clues only and are not being used to force a transform.
+
+The candidate builder now records, per hydro/rail layer, source feature counts, features with geometry, and features missing geometry. Missing geometry is added to the candidate limitations instead of being silently mistaken for zero source features. This is a data-quality guard, not a repair of the PASDA source response.
+
+**Step 1 remains open.** The orthophoto overlay is encouraging, but independent horizontal checkpoints are still required before the new map transform can be certified. The runtime map and terrain-bake gates remain closed.
+
