@@ -1,8 +1,8 @@
 TARGET = StreetSciencePSP
-# Prefer the validated 5 km Lewistown dataset whenever the GIS pipeline has
-# generated it. A clean checkout without generated GIS data still builds the
-# legacy map, preserving an explicit offline rollback path.
-FRESH_MAP_CANDIDATE ?= $(if $(wildcard build/map_data_candidate.h),1,0)
+# Prefer the user-approved provisional 5 km Lewistown dataset whenever the GIS
+# pipeline has generated it. Alignment is County-orthophoto provisional, not
+# survey-certified. Set LEGACY_MAP=1 for an immediate offline rollback.
+FRESH_MAP_CANDIDATE ?= $(if $(filter 1,$(LEGACY_MAP)),0,$(if $(wildcard build/map_data_candidate.h),1,0))
 ifeq ($(FRESH_MAP_CANDIDATE),1)
 OBJS = src/main_psp.o src/game.o src/world.o src/model.o src/gfx_psp.o build/map_data_candidate.o
 else
