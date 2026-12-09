@@ -31,14 +31,39 @@ class NgsControlTests(unittest.TestCase):
         self.assertIn("STATE='PA'", params["where"])
         self.assertEqual(params["outSR"], "4326")
 
-    def test_normalize_preserves_quality_fields(self):
-        got = ngs.normalize_features([{"attributes": {"PID": "AB1234", "POS_ORDER": "1",
-            "POS_CHECK": "Y", "POS_SRCE": "ADJUSTED"}, "geometry": {"x": -77.57, "y": 40.60}}])
+    def test_normalize_noaa_fields_and_scaled_flag(self):
+        got = ngs.normalize_features([
+            {"pid": "AB1234", "name": "GOOD", "lon": "-77.57", "lat": "40.60",
+             "posSource": "ADJUSTED", "posDatum": "NAD83(2011)", "posOrder": "1"},
+            {"pid": "CD1234", "name": "SCALED", "lon": "-77.58", "lat": "40.61",
+             "posSource": "SCALED", "posDatum": "NAD83"}])
         self.assertEqual(got[0]["pid"], "AB1234")
-        self.assertEqual(got[0]["position_order"], "1")
-        self.assertEqual(got[0]["position_check"], "Y")
+        self.assertTrue(got[0]["eligible_for_alignment_check"])
+        self.assertTrue(got[1]["scaled_position"])
+        self.assertFalse(got[1]["eligible_for_alignment_check"])
 
-    def test_fetch_paginates(self):
+    def test_noaa_bbox_request(self):
+        seen = []
+        def opener(request, timeout=0):
+            seen.append(parse_qs(urlparse(request.full_url).query))
+            return FakeResponse([{"pid": "AB1234", "lat": "40.60", "lon": "-77.57"}])
+        rows = ngs.fetch_noaa_controls([-77.61, 40.57, -77.54, 40.62], opener=opener)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(seen[0]["minlon"], ["-77.61"])
+
+    def test_falls_back_to_pasda_after_noaa_failure(self):
+        def fail(_bbox):
+            raise RuntimeError("NOAA offline")
+        def pasda(_bbox):
+            return [{"attributes": {"PID": "XY1234", "POS_SRCE": "ADJUSTED",
+                                    "POS_DATUM": "NAD83"}, "geometry": {"x": -77.57, "y": 40.60}}]
+        rows, attempts = ngs.collect_controls([0, 0, 1, 1], noaa_fetcher=fail, pasda_fetcher=pasda)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["source"], "PASDA NGS monumentation layer")
+        self.assertEqual(attempts[0]["status"], "unavailable")
+        self.assertEqual(attempts[1]["status"], "success")
+
+    def test_fetch_pasda_paginates(self):
         offsets = []
         def opener(request, timeout=0):
             params = parse_qs(urlparse(request.full_url).query)
@@ -47,7 +72,7 @@ class NgsControlTests(unittest.TestCase):
             n = 2 if offset == 0 else 1
             return FakeResponse({"features": [{"attributes": {"OBJECTID": offset+i+1},
                 "geometry": {"x": -77.57, "y": 40.60}} for i in range(n)]})
-        rows = ngs.fetch_controls([-77.61, 40.57, -77.54, 40.62], opener=opener, page_size=2)
+        rows = ngs.fetch_pasda_controls([-77.61, 40.57, -77.54, 40.62], opener=opener, page_size=2)
         self.assertEqual(offsets, [0, 2])
         self.assertEqual(len(rows), 3)
 
