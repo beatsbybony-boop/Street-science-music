@@ -1,6 +1,6 @@
 # OpenStreetMap reference integration
 
-Status: **source integration committed; full-area fetch and candidate validation pending GitHub Actions results**
+Status: **source integration and candidate street-name export committed; full-area fetch, renderer validation, and visual review pending GitHub Actions results**
 
 The candidate pipeline now supplements Mifflin County GIS with OpenStreetMap ways over the same 5 km x 5 km Lewistown extent.
 
@@ -19,7 +19,7 @@ The importer requests bounded way geometry from the read-only Overpass API and r
 3. The existing 512 x 512 candidate rasterizer and isolated runtime-map generator consume the combined geometry.
 4. The host-preview workflow reruns map validation, orthophoto overlay rendering, terrain generation, candidate renderer compilation, and traffic smoke tests.
 
-The merge audit also reports the unique OSM street-name inventory. This is reference metadata; in-game street-name signs and street-name lookup tables are a separate presentation/integration task.
+The merge audit reports the unique OSM street-name inventory. The fresh-map candidate now rasterizes named highway ways into the existing half-resolution street-label grid and emits the corresponding street-name string table into its isolated C candidate. This makes the names available to the game data model; visible roadside signage and player-facing street-name UI remain separate presentation work.
 
 ## Licensing and attribution
 
