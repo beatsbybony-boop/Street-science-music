@@ -1,7 +1,7 @@
 name: host-preview
 on:
   push:
-    branches: [chatgpt-psp-dev]
+    branches: [chatgpt-psp-dev, chatgpt-psp-map-integration]
   workflow_dispatch:
 permissions:
   contents: read
