@@ -141,7 +141,7 @@ extern const uint8_t style_h[256],style_roof[256],style_wall[256];
 #define MAP_WALL(x,y) style_wall[map_b[y][x]]
 extern const uint16_t node_pos[N_NODES][2];
 extern const int16_t node_link[N_NODES][6];
-extern const char *const street_name[1],*const spot_name[6],*const svc_name[5],*const place_name[N_PLACES];
+extern const char *const street_name[222],*const spot_name[6],*const svc_name[5],*const place_name[N_PLACES];
 extern const uint16_t spot_pos[6][2],svc_pos[5][2],pickup_pos[N_PICKUPS][3],place_pos[N_PLACES][3];
 extern const int16_t parked_pos[N_PARKED][4];
 #define MON_X {int(spots[0][0])}
@@ -162,11 +162,11 @@ extern const int16_t parked_pos[N_PARKED][4];
     c=['#include <stdint.h>','#include "tiles.h"','#include "map_data_candidate.h"',style_decls]
     c.append("const uint8_t map_a[MAP_H][MAP_W] = "+grid_rows(ground,str)+";")
     c.append("const uint8_t map_b[MAP_H][MAP_W] = "+grid_rows(style_grid, str)+";")
-    c.append("const uint8_t map_street[MAP_H/2][MAP_W/2] = {{0}};")
+    c.append("const uint8_t map_street[MAP_H/2][MAP_W/2] = "+grid_rows(cand.get("street_grid", [[0]*256 for _ in range(256)]), str)+";")
     c.append("const uint16_t train_x[TRAIN_N]={0},train_y[TRAIN_N]={0},rail_x[RAIL_N]={0},rail_y[RAIL_N]={0};")
     c.append("const uint16_t node_pos[N_NODES][2]={"+",".join("{%d,%d}"%tuple(p) for p in nodes)+"};")
     c.append("const int16_t node_link[N_NODES][6]={"+",".join("{"+",".join(map(str,row))+"}" for row in links)+"};")
-    c.append('const char *const street_name[1]={""};')
+    c.append("const char *const street_name[222]={"+",".join(json.dumps(n, ensure_ascii=True) for n in (cand.get("street_names", [""]) + [""]*222)[:222])+"};")
     c.append('const char *const spot_name[6]={"MONUMENT SQUARE","MIDDLE ROAD SPEEDWAY","MITCHELL FIELD","EMBASSY THEATRE","TRAIN STATION","STONE ARCH BRIDGE"};')
     c.append('const char *const svc_name[5]={"SURPLUS GUNS","BONY BODY SHOP","HOSPITAL","BONY HOUSE","BONY GARAGE"};')
     c.append('const char *const place_name[N_PLACES]={"MONUMENT SQUARE","EMBASSY THEATRE","LEWISTOWN STATION","MITCHELL FIELD","OLD STONE ARCH BRIDGE","MIDDLE ROAD SPEEDWAY"};')
