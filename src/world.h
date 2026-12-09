@@ -4,8 +4,16 @@
 #include "mathx.h"
 #include "map_data.h"
 #include "tiles.h"
+/* Map tile size is metric: the legacy raster is 2.4 m/tile, while the
+ * isolated 5 km candidate declares its own 9.765625 m/tile scale. Keep
+ * movement, vehicle dimensions, collision, terrain sampling and rendering
+ * in metres by selecting the dataset's scale here. */
 #ifndef TS
+#ifdef MAP_METRES_PER_TILE
+#define TS MAP_METRES_PER_TILE
+#else
 #define TS 2.4f
+#endif
 #endif
 extern int tex_shadow, tex_font, tex_glow;
 extern float daylight; extern int world_R;                 /* 1 = day, 0 = night */
