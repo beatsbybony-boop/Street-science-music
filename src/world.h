@@ -15,6 +15,7 @@ int  tile_building(int tx,int ty);
 int  tile_water(int tx,int ty);
 int  tile_road(int tx,int ty);
 int  tile_walk(int tx,int ty);
+const char *street_name_at(float x,float z);
 int  solid_at(float x,float z);
 float ground_y(float x,float z);
 float building_h(int tx,int ty);
