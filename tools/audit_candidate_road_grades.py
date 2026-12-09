@@ -20,7 +20,44 @@ def bilinear(grid, gx, gy):
     return a * (1.0 - fy) + b * fy
 
 
-def audit(candidate, terrain, top_n=20):
+def hotspot_clusters(grades, threshold_pct=20.0):
+    """Group connected road cells touching at least one over-threshold grade."""
+    hot = set()
+    peak_by_cell = {}
+    for item in grades:
+        if item["grade_pct"] <= threshold_pct:
+            continue
+        a = tuple(item["start_tile"])
+        b = tuple(item["end_tile"])
+        hot.update((a, b))
+        peak_by_cell[a] = max(peak_by_cell.get(a, 0.0), item["grade_pct"])
+        peak_by_cell[b] = max(peak_by_cell.get(b, 0.0), item["grade_pct"])
+    clusters = []
+    while hot:
+        seed = min(hot, key=lambda p: (p[1], p[0]))
+        hot.remove(seed)
+        stack = [seed]
+        cells = []
+        while stack:
+            p = stack.pop()
+            cells.append(p)
+            x, y = p
+            for q in ((x-1,y), (x+1,y), (x,y-1), (x,y+1)):
+                if q in hot:
+                    hot.remove(q)
+                    stack.append(q)
+        xs = [p[0] for p in cells]
+        ys = [p[1] for p in cells]
+        clusters.append({
+            "cell_count": len(cells),
+            "bounds_tiles": [min(xs), min(ys), max(xs), max(ys)],
+            "center_tile": [round(sum(xs)/len(xs), 2), round(sum(ys)/len(ys), 2)],
+            "max_touching_grade_pct": round(max(peak_by_cell[p] for p in cells), 2)
+        })
+    return sorted(clusters, key=lambda c: (-c["cell_count"], -c["max_touching_grade_pct"]))
+
+
+def audit(candidate, terrain, top_n=20, hotspot_threshold_pct=20.0):
     road = candidate["road_grid"]
     meta = candidate["metadata"]
     width, height = int(meta["width"]), int(meta["height"])
@@ -65,6 +102,7 @@ def audit(candidate, terrain, top_n=20):
         index = round((len(ordered) - 1) * p / 100.0)
         return ordered[index]["grade_pct"]
     thresholds = (8, 12, 16, 20, 25, 30)
+    clusters = hotspot_clusters(grades, hotspot_threshold_pct)
     return {
         "status": "diagnostic_candidate_only",
         "scope": "absolute grade between adjacent 4-connected road raster cells using bilinear LiDAR terrain samples",
@@ -75,13 +113,17 @@ def audit(candidate, terrain, top_n=20):
         "adjacent_road_pairs": len(grades),
         "grade_percentiles": {str(p): round(percentile(p), 2) for p in (50, 75, 90, 95, 99, 99.5, 100)},
         "pairs_over_grade_pct": {str(t): sum(1 for item in grades if item["grade_pct"] > t) for t in thresholds},
+        "hotspot_threshold_pct": hotspot_threshold_pct,
+        "hotspot_cell_count": sum(c["cell_count"] for c in clusters),
+        "hotspot_cluster_count": len(clusters),
+        "hotspot_clusters": clusters[:50],
         "steepest_segments": [
             {**item, "grade_pct": round(item["grade_pct"], 2),
              "elevation_delta_m": round(item["elevation_delta_m"], 3)}
             for item in sorted(grades, key=lambda item: item["grade_pct"], reverse=True)[:top_n]
         ],
         "runtime_map_modified": False,
-        "warning": "Diagnostic only. High-grade cells need orthophoto and source-road review; do not flatten real terrain solely to satisfy this report."
+        "warning": "Diagnostic only. Hotspots need orthophoto and source-road review; raster-cell grades can exaggerate real road slope. Do not flatten measured terrain solely to satisfy this report."
     }
 
 
@@ -98,7 +140,7 @@ def main():
     Path(args.out).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: report[k] for k in ("status", "terrain_grid", "road_tiles_sampled",
                                              "adjacent_road_pairs", "grade_percentiles",
-                                             "pairs_over_grade_pct")}, indent=2))
+                                             "pairs_over_grade_pct", "hotspot_cluster_count")}, indent=2))
 
 
 if __name__ == "__main__":
