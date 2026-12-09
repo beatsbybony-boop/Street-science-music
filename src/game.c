@@ -45,13 +45,26 @@ static float kind_vmax(int k){ return k==CK_POLICE?36:k==CK_LOWRIDER?27:k==CK_PI
 static Car* car_new(int kind,int ai,V3 p,float yaw,uint32_t col){ for(int i=0;i<N_CARS;i++) if(!cars[i].used){ Car*c=&cars[i]; memset(c,0,sizeof*c); c->used=1; c->kind=kind; c->ai=ai; c->p=p; c->yaw=yaw; c->hp=100; c->col=col; c->lane=1.8f; c->na=c->nb=-1;
     c->mdl=kind==CK_POLICE?8:kind==CK_LOWRIDER?9:kind==CK_PICKUP?10:(int)(col%8==0?0:0); return c; } return NULL; }
 static int model_for(int kind,uint32_t col){ if(kind==CK_POLICE) return 8; if(kind==CK_LOWRIDER) return 9; if(kind==CK_PICKUP) return 10+((col&7)&1); for(int i=0;i<8;i++) if(carcol[i]==col) return i; return 0; }
+static int traffic_spawn_blocked(V3 p,float yaw){
+  float sn=sinf(yaw),cs=cosf(yaw); const float L[3]={-1.7f,0,1.7f};
+  for(int k=0;k<3;k++) for(int side=-1;side<=1;side+=2){
+    float x=p.x+sn*L[k]+cs*side*0.85f;
+    float z=p.z+cs*L[k]-sn*side*0.85f;
+    if(solid_at(x,z)) return 1;
+  }
+  return 0;
+}
 static void spawn_traffic(V3 around){
-  for(int tries=0;tries<30;tries++){ int n=R()%N_NODES; V3 np=tilev(node_pos[n][0]/64.0f,node_pos[n][1]/64.0f); float d=v3len(v3sub(np,around)); if(d<55||d>110) continue; int links=0; while(links<6&&node_link[n][links]>=0)links++; if(!links) continue;
+  for(int tries=0;tries<60;tries++){ int n=R()%N_NODES; V3 np=tilev(node_pos[n][0]/64.0f,node_pos[n][1]/64.0f); float d=v3len(v3sub(np,around)); if(d<55||d>110) continue; int links=0; while(links<6&&node_link[n][links]>=0)links++; if(!links) continue;
     int nb=node_link[n][R()%links]; int free_=-1; for(int i=0;i<N_CARS;i++) if(!cars[i].used){free_=i;break;} if(free_<0) return;
     V3 a=np,b=tilev(node_pos[nb][0]/64.0f,node_pos[nb][1]/64.0f); float t=RF()*0.8f; V3 dir=v3norm(v3sub(b,a));
-    V3 pos=v3add(v3add(a,v3mul(v3sub(b,a),t)),v3(-dir.z*1.8f,0,dir.x*1.8f)); int ok=1; for(int i=0;i<N_CARS;i++) if(cars[i].used&&v3len(v3sub(cars[i].p,pos))<7) ok=0; if(!ok) continue;
+    V3 pos=v3add(v3add(a,v3mul(v3sub(b,a),t)),v3(-dir.z*1.0f,0,dir.x*1.0f));
+    float yaw=atan2f(dir.x,dir.z);
+    int ok=!traffic_spawn_blocked(pos,yaw);
+    for(int i=0;i<N_CARS;i++) if(cars[i].used&&v3len(v3sub(cars[i].p,pos))<7) ok=0;
+    if(!ok) continue;
     int k=R()%10<2?CK_PICKUP:R()%10<2?CK_LOWRIDER:CK_SEDAN; uint32_t col=k==CK_LOWRIDER?RGBA(122,52,170,255):carcol[R()%8];
-    Car*c=car_new(k,AI_TRAFFIC,pos,atan2f(dir.x,dir.z),col); if(!c) return; c->na=n; c->nb=nb; c->t=t; c->v=8; c->mdl=model_for(k,col); return; } }
+    Car*c=car_new(k,AI_TRAFFIC,pos,yaw,col); if(!c) return; c->na=n; c->nb=nb; c->t=t; c->v=8; c->mdl=model_for(k,col); return; } }
 static void spawn_cop(V3 around){ for(int tries=0;tries<30;tries++){ int n=R()%N_NODES; V3 np=tilev(node_pos[n][0]/64.0f,node_pos[n][1]/64.0f); float d=v3len(v3sub(np,around)); if(d<50||d>95) continue; Car*c=car_new(CK_POLICE,AI_COP,np,0,RGBA(24,26,34,255)); if(c){ c->mdl=8; c->v=10; return; } } }
 static int near_car(V3 p,float r){ int b=-1; float bd=r; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai!=AI_PLAYER&&cars[i].ai!=AI_WRECK){ float d=v3len(v3sub(cars[i].p,p)); if(d<bd){bd=d;b=i;} } return b; }
 static int car_hits_solid(const Car*c){ float s=sinf(c->yaw),co=cosf(c->yaw); float L[3]={-1.7f,0,1.7f}; for(int k=0;k<3;k++){ for(int sx=-1;sx<=1;sx+=2){ float x=c->p.x+s*L[k]+co*sx*0.85f, z=c->p.z+co*L[k]-s*sx*0.85f; if(solid_at(x,z)) return 1; } } return 0; }
