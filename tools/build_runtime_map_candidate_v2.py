@@ -321,6 +321,7 @@ def main():
 #include <stdint.h>
 #define MAP_W 512
 #define MAP_H 512
+{world_scale_define()}
 #define N_NODES {len(nodes)}
 #define GIS_CORE_NODES {gis_core_nodes}
 #define TRAIN_N 1
