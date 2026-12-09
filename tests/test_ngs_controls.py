@@ -41,6 +41,8 @@ class NgsControlTests(unittest.TestCase):
         self.assertTrue(got[0]["eligible_for_alignment_check"])
         self.assertTrue(got[1]["scaled_position"])
         self.assertFalse(got[1]["eligible_for_alignment_check"])
+        held = ngs.normalize_features([{"pid": "EF1234", "lat": "40.6", "lon": "-77.5", "posSource": "HD_HELD1", "posDatum": "NAD83"}])[0]
+        self.assertFalse(held["eligible_for_alignment_check"])
 
     def test_noaa_bbox_request(self):
         seen = []
