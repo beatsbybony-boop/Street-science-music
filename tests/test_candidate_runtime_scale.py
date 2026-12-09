@@ -19,8 +19,9 @@ def main():
     assert "build/map_data_candidate.o" in makefile
     assert "src/map_data.o" in makefile
     assert makefile.index("CFLAGS =") < makefile.index("CFLAGS += -DFRESH_MAP_CANDIDATE")
-    # Legacy map stays the default; the candidate must be requested explicitly.
-    assert makefile.index("else\nOBJS = src/main_psp.o") > makefile.index("ifeq ($(FRESH_MAP_CANDIDATE),1)")
+    # Generated 5 km map becomes the normal build; legacy remains fallback.
+    assert "FRESH_MAP_CANDIDATE ?= $(if $(wildcard build/map_data_candidate.h),1,0)" in makefile
+    assert makefile.index("OBJS = src/main_psp.o src/game.o src/world.o src/model.o src/gfx_psp.o build/map_data_candidate.o") < makefile.index("else\nOBJS = src/main_psp.o")
     workflow = (ROOT / ".github" / "workflows" / "host-preview.yml").read_text()
     compile_line = next(line for line in workflow.splitlines() if "game_host_candidate" in line and line.strip().startswith("run: gcc"))
     assert "-DTS=9.765625f" not in compile_line
