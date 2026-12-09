@@ -214,6 +214,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          rm -rf build/historical-baseline
+          mkdir -p build/historical-baseline
           gh run download 48333875242 --repo ${{ github.repository }} --name StreetScience-host-preview --dir build/historical-baseline
           python3 tools/reuse_historical_terrain.py --candidate build/lewistown_new_map_candidate.json --historical-terrain build/historical-baseline/build/lewistown_terrain_candidate.json --historical-coverage build/historical-baseline/build/pasda_candidate_dem_coverage.json --out-terrain build/lewistown_terrain_candidate.json --out-coverage build/pasda_candidate_dem_coverage.json
       - name: Test candidate terrain grid resolution
