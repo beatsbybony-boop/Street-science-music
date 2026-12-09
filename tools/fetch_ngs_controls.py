@@ -116,6 +116,7 @@ def normalize_features(features, source="NOAA NGS Data Explorer"):
             "state": _first(a, "state", "STATE"),
             "longitude": lon, "latitude": lat,
             "position_datum": pos_datum,
+            "position_epoch": _first(a, "epoch", "POS_EPOCH", "position_epoch"),
             "position_source": pos_source,
             "position_order": pos_order,
             "position_check": _first(a, "posCheck", "POS_CHECK", "position_check"),
@@ -124,10 +125,15 @@ def normalize_features(features, source="NOAA NGS Data Explorer"):
             "elevation_source": _first(a, "vertSource", "ELEV_SRCE", "elevation_source"),
             "elevation_order": _first(a, "vertOrder", "ELEV_ORDER", "elevation_order"),
             "stability": _first(a, "stability", "STABILITY"),
+            "condition": _first(a, "condition", "CONDITION"),
+            "last_recovered": _first(a, "lastRecovered", "LAST_RECOVERED"),
+            "last_recovered_by": _first(a, "lastRecoveredBy", "LAST_RECOVERED_BY"),
             "last_condition": _first(a, "lastCondition", "LAST_COND"),
             "scaled_position": scaled,
             "quality_review_required": True,
-            "eligible_for_alignment_check": bool(pos_source and pos_datum and not scaled),
+            # Only explicitly adjusted positions with an order are provisionally eligible.
+            # Legacy held positions require full datasheet review before checkpoint use.
+            "eligible_for_alignment_check": str(pos_source or "").strip().upper() == "ADJUSTED" and bool(pos_order and str(pos_order).strip()),
         })
     return controls
 
@@ -170,7 +176,7 @@ def audit(candidate_path, output_path, opener=urllib.request.urlopen):
               "raw_feature_count": sum(x.get("raw_count", 0) for x in attempts),
               "usable_coordinate_count": len(controls), "controls": controls,
               "alignment_verified": False, "runtime_integration_authorized": False,
-              "scope_note": "This is an authoritative control-mark inventory, not a surveyed alignment solution. NOAA NGS is queried directly first; the PASDA NGS layer is a fallback. Review each mark's position datum, source, order, check status, and recovery information. SCALED/map-scaled positions are explicitly ineligible for alignment checks. A mark inventory alone does not prove County road or orthophoto alignment; independent checkpoints and residual analysis are still required."}
+              "scope_note": "This is an authoritative control-mark inventory, not a surveyed alignment solution. NOAA NGS is queried directly first; the PASDA NGS layer is a fallback. Only explicitly ADJUSTED positions with a populated order are provisionally eligible for checkpoint review; all other position sources require datasheet review. SCALED/map-scaled positions are ineligible. The API provides limited attributes; consult each full datasheet for recovery history and complete accuracy metadata. A mark inventory alone does not prove County road or orthophoto alignment; independent checkpoints and residual analysis are still required."}
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
