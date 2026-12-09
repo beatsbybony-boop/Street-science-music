@@ -10,8 +10,32 @@ spec = importlib.util.spec_from_file_location(
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
+def test_runtime_street_label_contract():
+    names = ["", "MAIN STREET", "WATER STREET"]
+    grid = [[0] * 256 for _ in range(256)]
+    grid[128][127] = 1
+    labels, raster = module.runtime_street_labels({"street_names": names, "street_grid": grid})
+    assert labels[:3] == names
+    assert len(labels) == 222
+    assert raster[128][127] == 1
+    assert sum(value != 0 for row in raster for value in row) == 1
+
+
+def test_runtime_street_label_grid_rejects_unknown_name_id():
+    grid = [[0] * 256 for _ in range(256)]
+    grid[0][0] = 2
+    try:
+        module.runtime_street_labels({"street_names": ["", "MAIN"], "street_grid": grid})
+    except ValueError as error:
+        assert "unknown street name" in str(error)
+    else:
+        raise AssertionError("unknown street ID was accepted")
+
+
 def main():
     assert module.world_scale_define() == "#define MAP_METRES_PER_TILE 9.765625000f"
+    test_runtime_street_label_contract()
+    test_runtime_street_label_grid_rejects_unknown_name_id()
     builder = (ROOT / "tools" / "build_runtime_map_candidate_v2.py").read_text()
     assert "{world_scale_define()}" in builder
     makefile = (ROOT / "Makefile").read_text()
