@@ -18,8 +18,28 @@ def test_curve_path_geometry():
 def test_empty_curve_path_is_rejected():
     assert m.esri_geometry_to_geojson({"curvePaths":[[{"a":[[1,2],[3,4]]}]]}) is None
 
+def test_geojson_feature_shape_is_preserved(monkeypatch):
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self,*args): pass
+        def read(self):
+            import json
+            return json.dumps({"features":[{
+                "type":"Feature","id":42,
+                "geometry":{"type":"LineString","coordinates":[[1,2],[3,4]]},
+                "properties":{"OBJECTID":42,"NAME":"Test rail"}
+            }]}).encode()
+    monkeypatch.setattr(m.urllib.request,"urlopen",lambda *args,**kwargs:Response())
+    features=m.query(10,[-77.6,40.5,-77.5,40.6])
+    assert len(features)==1
+    assert features[0]["id"]==42
+    assert features[0]["properties"]["NAME"]=="Test rail"
+    assert features[0]["geometry"]["type"]=="LineString"
+    assert len(features[0]["geometry"]["coordinates"])==2
+
 if __name__=="__main__":
     test_layers()
     test_curve_path_geometry()
     test_empty_curve_path_is_rejected()
-    print("PASS: hydro/rail layer catalog and curve geometry")
+    test_geojson_feature_shape_is_preserved(type("MonkeyPatch",(),{"setattr":staticmethod(setattr)})())
+    print("PASS: hydro/rail layer catalog, curve geometry, and GeoJSON feature parsing")
