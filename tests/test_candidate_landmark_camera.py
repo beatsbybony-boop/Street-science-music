@@ -62,7 +62,7 @@ def test_speedway_camera_is_outside_oval_and_faces_track():
     x, y, sidewalk = BUILDER.choose_landmark_camera_tile(
         152.0, 80.0, building, water, rail, track, road, walk
     )
-    assert y > 92.0, "Speedway preview camera must be outside the oval's south edge"
+    assert 92.0 < y < 95.0, "Speedway preview camera must be just outside the oval's south edge so the track is visible"
     assert not track[int(y)][int(x)]
     assert sidewalk is False
 
