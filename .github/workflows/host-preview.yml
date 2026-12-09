@@ -157,6 +157,15 @@ jobs:
       - name: Build isolated LiDAR terrain candidate (not runtime)
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tools/build_candidate_terrain.py --candidate build/lewistown_new_map_candidate.json --out build/lewistown_terrain_candidate.json
+      - name: Test candidate terrain grid resolution
+        if: steps.gis-cache.outputs.cache-hit != 'true'
+        run: python3 tests/test_candidate_terrain_grid.py
+      - name: Test LiDAR road-grade audit
+        if: steps.gis-cache.outputs.cache-hit != 'true'
+        run: python3 tests/test_candidate_road_grades.py
+      - name: Audit road grades against candidate LiDAR terrain
+        if: steps.gis-cache.outputs.cache-hit != 'true'
+        run: python3 tools/audit_candidate_road_grades.py --candidate build/lewistown_new_map_candidate.json --terrain build/lewistown_terrain_candidate.json --out build/candidate_road_grade_audit.json
       - name: Compile isolated full-scale runtime map candidate
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: |
