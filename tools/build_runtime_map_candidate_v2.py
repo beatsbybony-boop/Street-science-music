@@ -114,6 +114,24 @@ def choose_landmark_camera_tile(lx, ly, building, water, rail, speedway_track, r
     _, cx, cy, sidewalk = min(candidates)
     return cx+0.5, cy+0.5, sidewalk
 
+def speedway_site_score(distance_to_road, blocked_cells, terrain_relief_m):
+    """Prefer a flat, open oval site while keeping it connected to mapped roads."""
+    if terrain_relief_m > 8.0:
+        return None
+    return distance_to_road + blocked_cells * 100.0 + terrain_relief_m * 2.0
+
+def terrain_height_at_tile(terrain, tx, ty):
+    grid = terrain["elevation_m"]
+    gh, gw = int(terrain["grid_height"]), int(terrain["grid_width"])
+    gx = (tx + 0.5) / SIZE * (gw - 1)
+    gy = (ty + 0.5) / SIZE * (gh - 1)
+    x0, y0 = int(gx), int(gy)
+    x1, y1 = min(gw - 1, x0 + 1), min(gh - 1, y0 + 1)
+    fx, fy = gx - x0, gy - y0
+    a = float(grid[y0][x0]) * (1.0 - fx) + float(grid[y0][x1]) * fx
+    b = float(grid[y1][x0]) * (1.0 - fx) + float(grid[y1][x1]) * fx
+    return a * (1.0 - fy) + b * fy
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--roads",required=True)
@@ -223,16 +241,20 @@ def main():
             # The oval itself must be completely free of building, water,
             # and rail cells; a mostly-clear bounding box is not sufficient.
             track_blocked = False
+            track_heights = []
             for yy in range(cy-ry-2, cy+ry+3):
                 for xx in range(cx-rx-2, cx+rx+3):
                     q=((xx-cx)/rx)**2+((yy-cy)/ry)**2
-                    if 0.82 <= q <= 1.22 and (building[yy][xx] or water[yy][xx] or rail[yy][xx]):
-                        track_blocked = True
-                        break
+                    if 0.82 <= q <= 1.22:
+                        if building[yy][xx] or water[yy][xx] or rail[yy][xx]:
+                            track_blocked = True
+                            break
+                        track_heights.append(terrain_height_at_tile(terrain, xx, yy))
                 if track_blocked:
                     break
-            if track_blocked:
+            if track_blocked or not track_heights:
                 continue
+            terrain_relief = max(track_heights) - min(track_heights)
             start = (cx-rx-1, cy)
             near,dist,near_node = nearest_road(start)
             if near is None:
@@ -251,12 +273,14 @@ def main():
                 if e2<dx: err+=dx; y+=sy
             if not clear:
                 continue
-            score=dist + blocked*100
+            score=speedway_site_score(dist, blocked, terrain_relief)
+            if score is None:
+                continue
             if best is None or score < best[0]:
-                best=(score,cx,cy,near,near_node)
+                best=(score,cx,cy,near,near_node,terrain_relief,sum(track_heights)/len(track_heights))
     if best is None:
-        raise ValueError("no clear, road-accessible site found for Speedway extension")
-    _, spw_x, spw_y, access_target, access_graph_node = best
+        raise ValueError("no flat, clear, road-accessible site found for Speedway extension")
+    _, spw_x, spw_y, access_target, access_graph_node, speedway_relief_m, speedway_mean_elevation_m = best
     speedway=(float(spw_x),float(spw_y))
     speedway_track=[[0]*SIZE for _ in range(SIZE)]
     for y in range(spw_y-ry-2,spw_y+ry+3):
@@ -404,7 +428,7 @@ extern const int16_t parked_pos[N_PARKED][4];
     dm=[[int(round(float(v)*10)) for v in row] for row in elev]
     th=["#ifndef LEWISTOWN_TERRAIN_CANDIDATE_H","#define LEWISTOWN_TERRAIN_CANDIDATE_H",f"#define TERRAIN_GRID_W {terrain['grid_width']}",f"#define TERRAIN_GRID_H {terrain['grid_height']}","#define TERRAIN_BASE_ELEVATION_M 0.0f","#define TERRAIN_MAP_METERS 5000.0f","static const short terrain_elev_dm[TERRAIN_GRID_H][TERRAIN_GRID_W] = "+grid_rows(dm,str)+";","#endif"]
     (out/"terrain_data_candidate.h").write_text("\n".join(th)+"\n")
-    manifest={"status":"isolated_candidate_not_runtime","extent_m":[5000,5000],"metres_per_tile":MPT,"projection":"EPSG:32618","origin":{"name":"Monument Square","longitude":-77.57488,"latitude":40.59761},"orientation":"north-up; +X east; row 0 north","alignment_reference":"County GIS road centerlines and County orthophoto, anchored at Monument Square","alignment_verified":False,"runtime_integration_gate":"blocked_pending_independent_landmark_and_terrain_validation","road_graph_nodes":len(nodes),"road_graph_edges":sum(len(x) for x in links)//2,"discarded_disconnected_graph_components":len(comps)-1,"road_tiles":sum(map(sum,road)),"building_tiles":sum(map(sum,building)),"frontage_sidewalk_tiles":sum(map(sum,frontage_walk)),"water_tiles":sum(map(sum,water)),"rail_tiles":sum(map(sum,rail)),"street_name_count":len(cand.get("street_names",[]))-1,"street_names":cand.get("street_names",[]),"terrain_vertices":terrain["valid_vertex_count"],"terrain_vertical_datum":terrain["vertical_datum"],"landmarks":{k:[round(v[0],2),round(v[1],2)] for k,v in zip(["Monument Square","Middle Road Speedway","Mitchell Field","Embassy Theatre","Lewistown Station","Old Stone Arch Bridge"],spots)},"runtime_map_modified":False,"limitations":["OSM water/rail features are supplemental and require orthophoto review","building cells use procedural facade styles until landmark-specific modeling","Middle Road Speedway is a synthetic oval placed in a County-mask-verified open area and connected to the nearest mapped road; it is not a real-world map feature"],"speedway_extension":{"center_tile":[spw_x,spw_y],"oval_radii_tiles":[rx,ry],"access_road_endpoint_tile":list(access_target),"track_tiles":sum(map(sum,speedway_track))}}
+    manifest={"status":"isolated_candidate_not_runtime","extent_m":[5000,5000],"metres_per_tile":MPT,"projection":"EPSG:32618","origin":{"name":"Monument Square","longitude":-77.57488,"latitude":40.59761},"orientation":"north-up; +X east; row 0 north","alignment_reference":"County GIS road centerlines and County orthophoto, anchored at Monument Square","alignment_verified":False,"runtime_integration_gate":"blocked_pending_independent_landmark_and_terrain_validation","road_graph_nodes":len(nodes),"road_graph_edges":sum(len(x) for x in links)//2,"discarded_disconnected_graph_components":len(comps)-1,"road_tiles":sum(map(sum,road)),"building_tiles":sum(map(sum,building)),"frontage_sidewalk_tiles":sum(map(sum,frontage_walk)),"water_tiles":sum(map(sum,water)),"rail_tiles":sum(map(sum,rail)),"street_name_count":len(cand.get("street_names",[]))-1,"street_names":cand.get("street_names",[]),"terrain_vertices":terrain["valid_vertex_count"],"terrain_vertical_datum":terrain["vertical_datum"],"landmarks":{k:[round(v[0],2),round(v[1],2)] for k,v in zip(["Monument Square","Middle Road Speedway","Mitchell Field","Embassy Theatre","Lewistown Station","Old Stone Arch Bridge"],spots)},"runtime_map_modified":False,"limitations":["OSM water/rail features are supplemental and require orthophoto review","building cells use procedural facade styles until landmark-specific modeling","Middle Road Speedway is a synthetic oval placed in a County-mask-verified open area and connected to the nearest mapped road; it is not a real-world map feature"],"speedway_extension":{"center_tile":[spw_x,spw_y],"oval_radii_tiles":[rx,ry],"access_road_endpoint_tile":list(access_target),"track_tiles":sum(map(sum,speedway_track)),"terrain_relief_m":round(speedway_relief_m,3),"mean_elevation_m":round(speedway_mean_elevation_m,3)}}
     (out/"lewistown_runtime_map_candidate_manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
     # Generate a repeatable close-range camera pass for every named landmark.
     # These are visual scene checks only; they do not claim independent
