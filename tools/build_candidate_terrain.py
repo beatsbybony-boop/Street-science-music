@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build an isolated 129x129 LiDAR height candidate for the County-aligned map.
+"""Build an isolated 513x513 LiDAR height candidate for the County-aligned map.
 
 This downloads and validates every intersecting PASDA bare-earth tile, samples
 the 1 m DEMs at candidate-grid vertices, and writes JSON only. It never changes
@@ -18,7 +18,7 @@ from audit_candidate_dem_coverage import candidate_bounds, bbox_wgs84, geometry_
 from audit_pasda_dem_tiles import inspect_tile
 from find_pasda_lidar_tiles import fetch_tiles
 
-GRID = 129
+GRID = 513
 
 
 def build(candidate_path, output_path):
