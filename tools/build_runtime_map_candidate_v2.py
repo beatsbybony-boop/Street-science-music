@@ -89,6 +89,7 @@ def main():
         if len(nbr)>6: raise ValueError(f"road junction degree exceeds six at node {old}: {len(nbr)}")
         links.append(nbr+[-1]*(6-len(nbr)))
     if len(nodes)>30000: raise ValueError("road graph exceeds PSP node-index limit")
+    gis_core_nodes=len(nodes)
     road=cand["road_grid"]; building=cand["building_grid"]; water=cand["water_grid"]; rail=cand["rail_grid"]
     # OSM flowlines are rasterized separately so they can be audited; render them as narrow water channels in the candidate.
     streams=cand.get("stream_grid", [[0]*SIZE for _ in range(SIZE)])
@@ -221,7 +222,7 @@ def main():
 #define MAP_W 512
 #define MAP_H 512
 #define N_NODES {len(nodes)}
-#define GIS_CORE_NODES {len(nodes)}
+#define GIS_CORE_NODES {gis_core_nodes}
 #define TRAIN_N 1
 #define RAIL_N 1
 #define N_STYLES 98
