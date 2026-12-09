@@ -18,6 +18,8 @@ jobs:
         with:
           path: build
           key: lewistown-gis-${{ runner.os }}-${{ hashFiles('tools/**', 'data/**') }}
+          restore-keys: |
+            lewistown-gis-${{ runner.os }}-
       - name: Install GIS validation dependencies
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 -m pip install --user numpy pyproj rasterio pillow shapely
