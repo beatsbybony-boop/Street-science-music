@@ -18,6 +18,35 @@ def test_curve_path_geometry():
 def test_empty_curve_path_is_rejected():
     assert m.esri_geometry_to_geojson({"curvePaths":[[{"a":[[1,2],[3,4]]}]]}) is None
 
+
+def test_missing_geojson_geometry_retries_arcgis_json(monkeypatch):
+    class Response:
+        def __init__(self, payload): self.payload=payload
+        def __enter__(self): return self
+        def __exit__(self,*args): pass
+        def read(self):
+            import json
+            return json.dumps(self.payload).encode()
+    calls=[]
+    def fake_urlopen(request, **kwargs):
+        url=request.full_url
+        calls.append(url)
+        if "f=json" in url:
+            return Response({"features":[{
+                "attributes":{"OBJECTID":77,"NAME":"Recovered stream"},
+                "geometry":{"paths":[[[-8635000.0,4951000.0],[-8634900.0,4950100.0]]]}
+            }]})
+        return Response({"features":[{
+            "type":"Feature","id":77,"geometry":None,
+            "properties":{"OBJECTID":77,"NAME":"Recovered stream"}
+        }]})
+    monkeypatch.setattr(m.urllib.request,"urlopen",fake_urlopen)
+    features=m.query(23,[-77.6,40.5,-77.5,40.6])
+    assert len(calls)==2
+    assert len(features)==1
+    assert features[0]["geometry"]["type"]=="LineString"
+    assert features[0]["geometry"]["coordinates"][0]==[-8635000.0,4951000.0]
+
 def test_geojson_feature_shape_is_preserved(monkeypatch):
     class Response:
         def __enter__(self): return self
@@ -42,4 +71,5 @@ if __name__=="__main__":
     test_curve_path_geometry()
     test_empty_curve_path_is_rejected()
     test_geojson_feature_shape_is_preserved(type("MonkeyPatch",(),{"setattr":staticmethod(setattr)})())
-    print("PASS: hydro/rail layer catalog, curve geometry, and GeoJSON feature parsing")
+    test_missing_geojson_geometry_retries_arcgis_json(type("MonkeyPatch",(),{"setattr":staticmethod(setattr)})())
+    print("PASS: hydro/rail layer catalog, curve geometry, GeoJSON parsing, and geometry fallback")
