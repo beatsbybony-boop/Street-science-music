@@ -50,7 +50,14 @@ def main():
     candidate_objects = "OBJS = src/main_psp.o src/game.o src/world.o src/model.o src/gfx_psp.o build/map_data_candidate.o"
     assert makefile.index(candidate_objects) < makefile.index("else\nOBJS = src/main_psp.o")
     world = (ROOT / "src" / "world.c").read_text()
-    assert '#ifdef FRESH_MAP_CANDIDATE\\n#include "terrain_data_candidate.h"\\n#else\\n#include "terrain_data.h"\\n#endif' in world
+    terrain_header_contract = "\n".join((
+        "#ifdef FRESH_MAP_CANDIDATE",
+        '#include "terrain_data_candidate.h"',
+        "#else",
+        '#include "terrain_data.h"',
+        "#endif",
+    ))
+    assert terrain_header_contract in world
     assert "dem_sample" in world
     workflow = (ROOT / ".github" / "workflows" / "host-preview.yml").read_text()
     compile_line = next(line for line in workflow.splitlines() if "game_host_candidate" in line and line.strip().startswith("run: gcc"))
