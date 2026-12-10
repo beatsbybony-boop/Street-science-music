@@ -49,6 +49,9 @@ def main():
     assert "make LEGACY_MAP=1" in makefile
     candidate_objects = "OBJS = src/main_psp.o src/game.o src/world.o src/model.o src/gfx_psp.o build/map_data_candidate.o"
     assert makefile.index(candidate_objects) < makefile.index("else\nOBJS = src/main_psp.o")
+    world = (ROOT / "src" / "world.c").read_text()
+    assert '#ifdef FRESH_MAP_CANDIDATE\\n#include "terrain_data_candidate.h"\\n#else\\n#include "terrain_data.h"\\n#endif' in world
+    assert "dem_sample" in world
     workflow = (ROOT / ".github" / "workflows" / "host-preview.yml").read_text()
     compile_line = next(line for line in workflow.splitlines() if "game_host_candidate" in line and line.strip().startswith("run: gcc"))
     assert "-DTS=9.765625f" not in compile_line
