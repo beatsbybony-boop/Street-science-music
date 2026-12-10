@@ -695,7 +695,7 @@ void world_draw(V3 eye,V3 fwd,float tm){
               int panels=(int)((bx-ax)/(0.88f+0.12f*segmentVariant)); if(panels<1)panels=1;
               for(int q=0;q<panels;q++){
                 float xa=ax+(bx-ax)*q/panels, xb=ax+(bx-ax)*(q+1)/panels;
-                static const uint8_t awningPalette[5][3]={{150,62,48},{54,88,108},{76,108,72},{126,94,66},{112,72,88}};
+                static const uint8_t awningPalette[4][3]={{150,62,48},{54,88,108},{76,108,72},{126,94,66}};
                 int awningStyle=(int)((segmentHash>>12)&3u);
                 uint32_t ac=(q&1)?shc((const uint8_t[]){224,218,197},0.92f,tr,tg,tb):shc(awningPalette[awningStyle],0.96f,tr,tg,tb);
                 if(side){
