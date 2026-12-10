@@ -502,6 +502,21 @@ extern const int16_t parked_pos[N_PARKED][4];
     smoke_lines=["traffic-audit","traffic-spawn 5","run 90 0 0 0","traffic-check",
                  "carat 256.5 259.5 3.14159","mark-position","run 120 0 0 1",
                  "expect-moved 5","time 12","shot artifacts/candidate-overview.ppm"]
+    # Exercise actual player-car movement on the County road graph near
+    # Monument Square, not just static camera placement. Start at the nearest
+    # mapped junction and follow one of its real connected road edges.
+    monument_node = landmark_nearest_node["Monument Square"]
+    monument_neighbor = next((v for v in links[monument_node] if v >= 0), None)
+    if monument_neighbor is None:
+        raise ValueError("Monument Square road node has no drivable neighbor")
+    mx,my = nodes[monument_node]
+    nx,ny = nodes[monument_neighbor]
+    downtown_yaw = math.atan2(nx-mx, ny-my)
+    smoke_lines.extend([
+        f"carat {mx/(SUB*1.0):.4f} {my/(SUB*1.0):.4f} {downtown_yaw:.5f}",
+        "mark-position", "run 30 0 0 1", "expect-moved 0.75",
+        "shot artifacts/candidate-downtown-driving.ppm"
+    ])
     for name,(lx,ly) in zip(landmark_scene_names,spots):
         # Find a clear south-side observation tile. A fixed offset can still
         # land inside a neighboring building, water channel, or rail corridor.
