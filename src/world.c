@@ -584,6 +584,20 @@ void world_draw(V3 eye,V3 fwd,float tm){
           g0[0]=(Vtx){0,0,endc,x0,H,z0}; g0[1]=(Vtx){0,0,endc,x0,H,z1}; g0[2]=(Vtx){0,0,endc,x0,ridge,midz};
           Vtx *g1=bk_add(&roofb,3);
           g1[0]=(Vtx){0,0,endc,x1,H,z1}; g1[1]=(Vtx){0,0,endc,x1,H,z0}; g1[2]=(Vtx){0,0,endc,x1,ridge,midz};
+          /* Finished eaves: a narrow fascia board and gutter run along both
+           * roof edges. These small horizontal details help houses read as
+           * built structures rather than bare tile-sized roof wedges. */
+          uint32_t fascia=shc((const uint8_t[]){91,77,66},0.92f*roofTone,tr,tg,tb);
+          uint32_t gutter=shc((const uint8_t[]){103,108,108},0.90f*roofTone,tr,tg,tb);
+          float ex0=x0-0.05f, ex1=x1+0.05f;
+          bk_quad(&roofb,v3(ex0,H-0.16f,z0-0.035f),v3(ex1,H-0.16f,z0-0.035f),
+            v3(ex1,H+0.015f,z0-0.035f),v3(ex0,H+0.015f,z0-0.035f),0,0,1,1,fascia,fascia,fascia,fascia);
+          bk_quad(&roofb,v3(ex1,H-0.16f,z1+0.035f),v3(ex0,H-0.16f,z1+0.035f),
+            v3(ex0,H+0.015f,z1+0.035f),v3(ex1,H+0.015f,z1+0.035f),0,0,1,1,fascia,fascia,fascia,fascia);
+          bk_quad(&roofb,v3(ex0,H+0.012f,z0-0.12f),v3(ex1,H+0.012f,z0-0.12f),
+            v3(ex1,H+0.012f,z0+0.015f),v3(ex0,H+0.012f,z0+0.015f),0,0,1,1,gutter,gutter,gutter,gutter);
+          bk_quad(&roofb,v3(ex1,H+0.012f,z1+0.12f),v3(ex0,H+0.012f,z1+0.12f),
+            v3(ex0,H+0.012f,z1-0.015f),v3(ex1,H+0.012f,z1-0.015f),0,0,1,1,gutter,gutter,gutter,gutter);
         }else{
           bk_quad(&roofb,v3(x0,H,z1),v3(x1,H,z1),v3(x1,H,z0),v3(x0,H,z0),0,0,(e-tx+1)*0.5f,0.5f,rc,rc,rc,rc);
         }
