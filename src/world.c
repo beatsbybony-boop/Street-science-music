@@ -374,6 +374,7 @@ void world_init(void){
 static inline int inb(int x,int y){ return x>=0&&y>=0&&x<MAP_W&&y<MAP_H; }
 int tile_building(int x,int y){ return inb(x,y)&&MAP_HT(x,y)>0; }
 int tile_water(int x,int y){ if(!inb(x,y)) return 1; int g=MAP_GROUND(x,y); return g==T_WATER0||g==T_WATER1; }
+int tile_rail(int x,int y){ return inb(x,y)&&MAP_GROUND(x,y)==T_RAIL; }
 int tile_road(int x,int y){ if(!inb(x,y)) return 0; int g=MAP_GROUND(x,y); return g<=T_XWALK_V||g==T_TRK_N||g==T_TRK_S||g==T_DIRT_TRACK; }
 int tile_walk(int x,int y){ if(!inb(x,y)) return 0; int g=MAP_GROUND(x,y); return g==T_WALK||g==T_PLAZA||g==T_STONE||g==T_DRAIN||g==T_CHALK; }
 /* Resolve the named street beneath a world-space position. The name raster is half-resolution (one cell per 2x2 map tiles). */
