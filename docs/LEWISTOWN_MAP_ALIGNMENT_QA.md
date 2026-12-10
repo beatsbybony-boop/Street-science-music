@@ -168,3 +168,35 @@ Remaining limitations:
 - Water and rail raster layers are empty in this candidate (water_tiles: 0, rail_tiles: 0); do not imply those layers are complete.
 - Road-grade audit remains diagnostic only: 13,013 road cells / 11,814 adjacent pairs sampled; P95 16.91%, P99 27.64%, maximum 58.67%; 206 clusters exceed the 20% hotspot threshold. These require review against road centerlines and orthophoto before terrain/road-grade acceptance.
 - Building cells still use procedural facade styles; landmark-specific architecture and PSP visual polish remain later work.
+
+
+
+## Road-centerline grade investigation and PSP package checkpoint (2026-12-10)
+
+### Centerline-based diagnostic
+
+The prior raster-cell audit measured adjacent occupied road tiles. A second diagnostic was added to sample the LiDAR terrain directly along County road centerlines at multiple distances (10 m, 30 m, and 100 m). It is diagnostic only and does not edit terrain or runtime map data.
+
+An exploratory run against the latest successful host-preview artifact sampled 745 clipped road-centerline parts, approximately 118.136 km of source road geometry. The 10 m sample distribution was P50 2.0%, P75 4.4%, P90 8.3%, P95 11.6%, P99 21.9%, with a maximum of 72.3%. At 100 m, P50 was 1.8%, P75 3.9%, P90 7.5%, P95 10.6%, P99 17.7%, and maximum 28.3%. The 50 m diagnostic had 14 intervals over 20%; the 100 m diagnostic had five.
+
+These results suggest that most sampled road length has modest relief, while a small number of localized intervals remain extreme. The worst short-distance readings cluster on major corridors including US Highway 322, US Highway 22, and State Route 103 North. A high short-interval value is not proof of a bad road surface: the 9.765625 m terrain grid can reflect cuts, embankments, bridge approaches, DEM interpolation, and horizontal uncertainty. Do not flatten these areas globally. Inspect the identified road segments against orthophoto and longer-distance profiles before making localized road-surface decisions.
+
+New files:
+- `tools/audit_candidate_road_centerline_grades.py`: projects County road centerlines into EPSG:32618 and reports multi-distance LiDAR grade statistics.
+- `tests/test_candidate_road_centerline_grades.py`: synthetic planar-surface and summary regression tests.
+- The host-preview workflow now runs this audit when road and terrain inputs are present and uploads `candidate_road_centerline_grade_audit.json`.
+
+### Current-branch PSP package confirmation
+
+The successful host-preview run `48540523634` (candidate commit `8f3fcb28`) completed both jobs:
+- `render-smoke-test`: success, including candidate map generation, host renderer, road connectivity, and landmark access.
+- `build-psp`: success. It downloaded the validated host-preview artifact, checked the generated candidate map files and 9.765625 m scale contract, then ran `make -j2 FRESH_MAP_CANDIDATE=1` to build the PSP EBOOT.
+
+The resulting `StreetSciencePSP` artifact contains `PSP/GAME/StreetSciencePSP/EBOOT.PBP` (1,595,466 bytes) and OSM attribution. This confirms the current 5 km candidate was included in a successful PSP toolchain build. It does **not** establish that the EBOOT has been launched in PPSSPP or on PSP hardware; runtime gameplay, controls, performance, and visual inspection on an emulator/device remain open.
+
+### Alignment and data-quality gates remain
+
+- Horizontal alignment remains provisional and not independently survey-verified.
+- The latest build's terrain source was freshly generated in that successful run; road-grade analysis remains diagnostic, not acceptance.
+- The source hydro/rail query still needs geometry recovery before those layers can be claimed complete.
+- Do not promote the map to survey-grade status or claim PSP gameplay testing until independent alignment checks and emulator/device validation are completed.
