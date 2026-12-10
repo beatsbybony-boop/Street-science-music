@@ -709,6 +709,37 @@ void world_draw(V3 eye,V3 fwd,float tm){
             uint32_t c=shc((const uint8_t[]){255,255,255},sh*segmentTone,tr,tg,tb);
             for(int f=0;f<floors;f++){ float y0=baseY+f*fh,y1=baseY+(f+1)*fh; int gf=(f==0); Bk*b=&facb[segmentStyle][gf];
               if(side) bk_quad(b,v3(bx,y0,z),v3(ax,y0,z),v3(ax,y1,z),v3(bx,y1,z),len+segmentU,0,segmentU,1,c,c,c,c); else bk_quad(b,v3(ax,y0,z),v3(bx,y0,z),v3(bx,y1,z),v3(ax,y1,z),segmentU,0,len+segmentU,1,c,c,c,c); }
+            /* Small residential porches break up the continuous wall line
+             * on detached-house frontage runs. Keep the treatment sparse and
+             * deterministic so dense downtown blocks remain commercial. */
+            if(house && (segmentHash%3u)==1u && (bx-ax)>2.2f){
+              float pcx=(ax+bx)*0.5f;
+              float pw=(bx-ax)>4.2f?1.75f:1.25f;
+              float py=baseY+0.16f, pd=0.72f;
+              float pz=side?z+pd:z-pd;
+              float front=side?pz:z;
+              uint32_t deck=shc((const uint8_t[]){132,112,88},0.92f,tr,tg,tb);
+              uint32_t post=shc((const uint8_t[]){174,164,145},0.96f,tr,tg,tb);
+              uint32_t canopy=shc((const uint8_t[]){92,78,66},0.92f,tr,tg,tb);
+              /* Raised timber stoop and two short side steps. */
+              if(side){
+                bk_quad(&roofb,v3(pcx-pw,py,front),v3(pcx+pw,py,front),v3(pcx+pw,py,pz),v3(pcx-pw,py,pz),0,0,1,1,deck,deck,deck,deck);
+                bk_quad(&roofb,v3(pcx-pw*0.55f,py-0.07f,front),v3(pcx+pw*0.55f,py-0.07f,front),v3(pcx+pw*0.55f,py,front),v3(pcx-pw*0.55f,py,front),0,0,1,1,deck,deck,deck,deck);
+                for(int q=0;q<2;q++){
+                  float xx=pcx+(q?1.0f:-1.0f)*pw*0.78f;
+                  bk_quad(&roofb,v3(xx-0.055f,py,front+0.06f),v3(xx+0.055f,py,front+0.06f),v3(xx+0.055f,py+1.82f,front+0.06f),v3(xx-0.055f,py+1.82f,front+0.06f),0,0,1,1,post,post,post,post);
+                }
+                bk_quad(&roofb,v3(pcx-pw-0.12f,py+1.84f,front-0.06f),v3(pcx+pw+0.12f,py+1.84f,front-0.06f),v3(pcx+pw+0.12f,py+1.84f,pz+0.10f),v3(pcx-pw-0.12f,py+1.84f,pz+0.10f),0,0,1,1,canopy,canopy,canopy,canopy);
+              }else{
+                bk_quad(&roofb,v3(pcx+pw,py,front),v3(pcx-pw,py,front),v3(pcx-pw,py,pz),v3(pcx+pw,py,pz),0,0,1,1,deck,deck,deck,deck);
+                bk_quad(&roofb,v3(pcx+pw*0.55f,py-0.07f,front),v3(pcx-pw*0.55f,py-0.07f,front),v3(pcx-pw*0.55f,py,front),v3(pcx+pw*0.55f,py,front),0,0,1,1,deck,deck,deck,deck);
+                for(int q=0;q<2;q++){
+                  float xx=pcx+(q?1.0f:-1.0f)*pw*0.78f;
+                  bk_quad(&roofb,v3(xx+0.055f,py,front-0.06f),v3(xx-0.055f,py,front-0.06f),v3(xx-0.055f,py+1.82f,front-0.06f),v3(xx+0.055f,py+1.82f,front-0.06f),0,0,1,1,post,post,post,post);
+                }
+                bk_quad(&roofb,v3(pcx+pw+0.12f,py+1.84f,front+0.06f),v3(pcx-pw-0.12f,py+1.84f,front+0.06f),v3(pcx-pw-0.12f,py+1.84f,pz-0.10f),v3(pcx+pw+0.12f,py+1.84f,pz-0.10f),0,0,1,1,canopy,canopy,canopy,canopy);
+              }
+            }
             /* Shallow projecting shop awnings: geometry, not just a painted
              * texture stripe. Alternate muted canvas panels across the run. */
             if(!house && st!=10 && st!=11 && st!=12 && st!=13 && st!=14){
