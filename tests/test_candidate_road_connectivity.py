@@ -79,6 +79,27 @@ def validate(candidate_path, manifest_path, max_landmark_distance=12.0):
     for name, distance in route_distances.items():
         if not isinstance(distance, (int, float)) or not math.isfinite(distance) or distance < 0:
             raise AssertionError(f"{name} has no valid drivable route from Monument Square")
+    pairwise = manifest.get("landmark_pairwise_route_distance_tiles")
+    landmark_names = set(landmarks)
+    if not isinstance(pairwise, dict) or set(pairwise) != landmark_names:
+        raise AssertionError("manifest is missing the complete landmark-to-landmark route matrix")
+    for source, routes in pairwise.items():
+        if not isinstance(routes, dict) or set(routes) != landmark_names:
+            raise AssertionError(f"{source} is missing one or more landmark destinations")
+        for target, distance in routes.items():
+            if not isinstance(distance, (int, float)) or not math.isfinite(distance) or distance < 0:
+                raise AssertionError(f"{source} to {target} has an invalid route distance")
+            reverse = pairwise.get(target, {}).get(source)
+            if reverse is None or abs(distance - reverse) > 0.02:
+                raise AssertionError(f"{source} to {target} route is missing or asymmetric")
+            straight = math.dist(landmarks[source], landmarks[target])
+            if distance + 0.05 < straight:
+                raise AssertionError(f"{source} to {target} route is shorter than straight-line distance")
+            if distance > straight * 4.0 + 50.0:
+                raise AssertionError(
+                    f"{source} to {target} route is an excessive detour: "
+                    f"{distance:.2f} tiles vs {straight:.2f} straight-line"
+                )
     distances = {}
     for name, point in landmarks.items():
         distance = nearest_road_distance(road, point)
