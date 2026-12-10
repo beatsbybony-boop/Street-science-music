@@ -177,7 +177,7 @@ Remaining limitations:
 
 The prior raster-cell audit measured adjacent occupied road tiles. A second diagnostic was added to sample the LiDAR terrain directly along County road centerlines at multiple distances (10 m, 30 m, and 100 m). It is diagnostic only and does not edit terrain or runtime map data.
 
-An exploratory run against the latest successful host-preview artifact sampled 745 clipped road-centerline parts, approximately 118.136 km of source road geometry. The 10 m sample distribution was P50 2.0%, P75 4.4%, P90 8.3%, P95 11.6%, P99 21.9%, with a maximum of 72.3%. At 100 m, P50 was 1.8%, P75 3.9%, P90 7.5%, P95 10.6%, P99 17.7%, and maximum 28.3%. The 50 m diagnostic had 14 intervals over 20%; the 100 m diagnostic had five.
+The successful host-preview run 48558595738 for commit `51dc7fe6560eaf5ef5dcbad1a97b865543803a10` sampled 757 clipped road-centerline parts, approximately 118.271 km of source road geometry. The 10 m sample distribution was P50 2.03%, P75 4.43%, P90 8.27%, P95 11.64%, P99 21.94%, and maximum 72.30%; 158 intervals exceeded 20%. At 30 m, P50 was 1.92%, P75 4.29%, P90 8.33%, P95 11.61%, P99 19.95%, and maximum 48.22%; 43 intervals exceeded 20%. At 100 m, P50 was 1.92%, P75 4.34%, P90 7.96%, P95 10.63%, P99 16.62%, and maximum 28.35%; six intervals exceeded 20%.
 
 These results suggest that most sampled road length has modest relief, while a small number of localized intervals remain extreme. The worst short-distance readings cluster on major corridors including US Highway 322, US Highway 22, and State Route 103 North. A high short-interval value is not proof of a bad road surface: the 9.765625 m terrain grid can reflect cuts, embankments, bridge approaches, DEM interpolation, and horizontal uncertainty. Do not flatten these areas globally. Inspect the identified road segments against orthophoto and longer-distance profiles before making localized road-surface decisions.
 
@@ -200,3 +200,10 @@ The resulting `StreetSciencePSP` artifact contains `PSP/GAME/StreetSciencePSP/EB
 - The latest build's terrain source was freshly generated in that successful run; road-grade analysis remains diagnostic, not acceptance.
 - The source hydro/rail query still needs geometry recovery before those layers can be claimed complete.
 - Do not promote the map to survey-grade status or claim PSP gameplay testing until independent alignment checks and emulator/device validation are completed.
+
+
+### Corrected full validation checkpoint — 2026-12-10
+
+Commit `51dc7fe6560eaf5ef5dcbad1a97b865543803a10` passed the `host-preview` workflow (run `48558595738`, including both `render-smoke-test` and `build-psp`) and `host-code-smoke` (run `48558595735`). The freshly built `StreetSciencePSP` artifact contains `PSP/GAME/StreetSciencePSP/EBOOT.PBP` (1,595,466 bytes) and `OSM-ATTRIBUTION.txt`. This verifies compilation/package contents only; PPSSPP and PSP hardware launch tests have not been performed.
+
+The latest centerline report remains `diagnostic_only_not_runtime`; `runtime_map_modified` is false. The 100 m maximum of 28.35% is still high enough to warrant targeted review, particularly along US Highway 322, but it is not by itself evidence of a faulty road surface. Keep the measured terrain unchanged until the steep segments can be checked against source geometry and orthophoto.
