@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Validate connected road coverage and landmark access in the fresh 5 km map."""
+import json
+import math
+import sys
+from collections import deque
+from pathlib import Path
+
+
+def load(path):
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def road_components_8(road):
+    height = len(road)
+    width = len(road[0]) if height else 0
+    if not width or any(len(row) != width for row in road):
+        raise ValueError("road raster must be non-empty and rectangular")
+    occupied = {(x, y) for y, row in enumerate(road) for x, value in enumerate(row) if value}
+    if not occupied:
+        raise ValueError("road raster contains no road cells")
+    components = []
+    while occupied:
+        seed = occupied.pop()
+        queue = deque([seed])
+        size = 0
+        while queue:
+            x, y = queue.popleft()
+            size += 1
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    point = (x + dx, y + dy)
+                    if (dx or dy) and point in occupied:
+                        occupied.remove(point)
+                        queue.append(point)
+        components.append(size)
+    return sorted(components, reverse=True)
+
+
+def nearest_road_distance(road, point):
+    px, py = point
+    best = float("inf")
+    for y, row in enumerate(road):
+        for x, value in enumerate(row):
+            if value:
+                best = min(best, math.hypot(x + 0.5 - px, y + 0.5 - py))
+    return best
+
+
+def validate(candidate_path, manifest_path, max_landmark_distance=12.0):
+    candidate = load(candidate_path)
+    manifest = load(manifest_path)
+    road = candidate["road_grid"]
+    components = road_components_8(road)
+    if len(components) != 1:
+        raise AssertionError(
+            f"road raster is split into {len(components)} eight-connected components"
+        )
+    landmarks = manifest.get("landmarks", {})
+    if not landmarks:
+        raise AssertionError("runtime manifest has no landmark coordinates")
+    distances = {}
+    for name, point in landmarks.items():
+        distance = nearest_road_distance(road, point)
+        distances[name] = round(distance, 2)
+        if distance > max_landmark_distance:
+            raise AssertionError(
+                f"{name} is {distance:.2f} tiles from the road network "
+                f"(limit {max_landmark_distance:.2f})"
+            )
+    return {
+        "road_cells": sum(sum(bool(value) for value in row) for row in road),
+        "eight_connected_components": len(components),
+        "largest_component_cells": components[0],
+        "landmark_nearest_road_distance_tiles": distances,
+    }
+
+
+def main():
+    if len(sys.argv) != 3:
+        raise SystemExit(
+            "usage: test_candidate_road_connectivity.py CANDIDATE_JSON MANIFEST_JSON"
+        )
+    result = validate(sys.argv[1], sys.argv[2])
+    print(json.dumps(result, indent=2))
+    print("fresh-map road connectivity and landmark access passed")
+
+
+if __name__ == "__main__":
+    main()
