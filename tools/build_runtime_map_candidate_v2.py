@@ -517,6 +517,27 @@ extern const int16_t parked_pos[N_PARKED][4];
         "mark-position", "run 30 0 0 1", "expect-moved 0.75",
         "shot artifacts/candidate-downtown-driving.ppm"
     ])
+    # Repeat the same real-edge movement test at the other mapped town
+    # landmarks. This checks that remote sectors are drivable, not merely
+    # visible in a static camera screenshot.
+    for landmark_key, scene_key in [
+        ("Mitchell Field", "mitchell-field"),
+        ("Embassy Theatre", "embassy-theatre"),
+        ("Lewistown Station", "lewistown-station"),
+        ("Old Stone Arch Bridge", "old-stone-arch-bridge"),
+    ]:
+        road_node = landmark_nearest_node[landmark_key]
+        road_neighbor = next((v for v in links[road_node] if v >= 0), None)
+        if road_neighbor is None:
+            raise ValueError(f"{landmark_key} road node has no drivable neighbor")
+        ax, ay = nodes[road_node]
+        bx, by = nodes[road_neighbor]
+        edge_yaw = math.atan2(bx-ax, by-ay)
+        smoke_lines.extend([
+            f"carat {ax/(SUB*1.0):.4f} {ay/(SUB*1.0):.4f} {edge_yaw:.5f}",
+            "mark-position", "run 30 0 0 1", "expect-moved 0.75",
+            f"shot artifacts/candidate-{scene_key}-driving.ppm"
+        ])
     for name,(lx,ly) in zip(landmark_scene_names,spots):
         # Find a clear south-side observation tile. A fixed offset can still
         # land inside a neighboring building, water channel, or rail corridor.
