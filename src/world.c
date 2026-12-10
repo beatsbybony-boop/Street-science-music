@@ -11,6 +11,15 @@ int tex_shadow, tex_font, tex_glow; float daylight=0.75f; int world_R=40;
 static int tex_ground[8], tex_roof, tex_curb, tex_fac[18][2][2]; /* style,night,gf */
 static unsigned rs=12345; static unsigned rnd(void){ rs=rs*1664525u+1013904223u; return rs>>8; }
 static unsigned hash2(int x,int y){ unsigned h=x*374761393u+y*668265263u; h=(h^(h>>13))*1274126177u; return h^(h>>16); }
+/* Pick a neighboring façade treatment from the same material family. This
+ * reuses the existing PSP texture set while preventing long blocks of mapped
+ * buildings from sharing identical window and storefront layouts. */
+static int facade_alt_style(int style){
+  static const uint8_t alt[18]={1,0,3,2,5,4,7,6,6,9,2,4,0,5,4,5,17,16};
+  return style>=0&&style<18?alt[style]:0;
+}
+#define PX(r,g,b) RGBA(r,g,b,255)
+static int clampi(int v){return v<0?0:v>255?255:v;}
 static void make_asphalt(uint32_t *p){
   /* Seamless, low-contrast asphalt: aggregate grain, broad worn patches and
    * hairline repairs. Periodic coordinates keep the 64px tile clean at edges. */
@@ -48,19 +57,10 @@ static void make_asphalt(uint32_t *p){
     for(int k=0;k<len;k++){
       int xx=(x+dx*k)&63,yy=(y+dy*k)&63;
       uint32_t *c=&p[yy*64+xx];
-      *c=PX(((*c)&255)-8,((*c>>8)&255)-8,((*c>>16)&255)-8);
+      *c=PX(clampi((int)(*c&255)-8),clampi((int)((*c>>8)&255)-8),clampi((int)((*c>>16)&255)-8));
     }
   }
 }
-/* Pick a neighboring façade treatment from the same material family. This
- * reuses the existing PSP texture set while preventing long blocks of mapped
- * buildings from sharing identical window and storefront layouts. */
-static int facade_alt_style(int style){
-  static const uint8_t alt[18]={1,0,3,2,5,4,7,6,6,9,2,4,0,5,4,5,17,16};
-  return style>=0&&style<18?alt[style]:0;
-}
-#define PX(r,g,b) RGBA(r,g,b,255)
-static int clampi(int v){return v<0?0:v>255?255:v;}
 static void noise_tex(uint32_t*p,int n,int r,int g,int b,int amp,int rep){ for(int y=0;y<n;y++)for(int x=0;x<n;x++){ int d=(int)(rnd()%(amp*2+1))-amp; p[y*n+x]=PX(clampi(r+d),clampi(g+d),clampi(b+d)); } }
 static const uint8_t wallcol[18][3]={{150,68,52},{126,52,44},{196,170,124},{176,150,110},{150,152,158},{120,124,134},{140,100,70},{110,78,54},{176,120,110},{120,140,160},{170,150,110},{196,190,178},{200,70,70},{170,166,156},{130,130,134},{150,150,156},{188,190,182},{210,196,170}};
 static const uint8_t roofcol[14][3]={{74,72,78},{150,152,156},{96,120,150},{80,110,84},{176,150,110},{150,60,52},{80,88,100},{100,76,60},{150,170,170},{150,150,150},{120,120,126},{150,130,110},{170,170,172},{130,126,120}};
