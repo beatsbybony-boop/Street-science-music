@@ -763,7 +763,52 @@ void world_draw(V3 eye,V3 fwd,float tm){
         if((mk&1)&&((ty%2)==0)){ float cx2=ax+TS*0.5f-((mk&4)?TS*0.5f:0); bk_quad(&decal_y,v3(cx2-0.07f,ground_y(cx2-0.07f,z1)+0.025f,z1),v3(cx2+0.07f,ground_y(cx2+0.07f,z1)+0.025f,z1),v3(cx2+0.07f,ground_y(cx2+0.07f,z0)+0.025f,z0),v3(cx2-0.07f,ground_y(cx2-0.07f,z0)+0.025f,z0),0,0,1,1,y,y,y,y); }
         if((mk&2)&&((k%2)==0)){ float cz2=z0+TS*0.5f-((mk&8)?TS*0.5f:0); bk_quad(&decal_y,v3(ax,ground_y(ax,cz2+0.07f)+0.025f,cz2+0.07f),v3(bx,ground_y(bx,cz2+0.07f)+0.025f,cz2+0.07f),v3(bx,ground_y(bx,cz2-0.07f)+0.025f,cz2-0.07f),v3(ax,ground_y(ax,cz2-0.07f)+0.025f,cz2-0.07f),0,0,1,1,y,y,y,y); }
         int gg=MAP_GROUND(k,ty); if(gg==T_XWALK_H||gg==T_XWALK_V){ for(int s=0;s<3;s++){ if(gg==T_XWALK_H){ float zz=z0+TS*(0.17f+0.33f*s); bk_quad(&decal_w,v3(ax,ground_y(ax,zz+0.35f)+0.025f,zz+0.35f),v3(bx,ground_y(bx,zz+0.35f)+0.025f,zz+0.35f),v3(bx,ground_y(bx,zz-0.35f)+0.025f,zz-0.35f),v3(ax,ground_y(ax,zz-0.35f)+0.025f,zz-0.35f),0,0,1,1,w,w,w,w);} else { float xx=ax+TS*(0.17f+0.33f*s); bk_quad(&decal_w,v3(xx-0.35f,ground_y(xx-0.35f,z1)+0.025f,z1),v3(xx+0.35f,ground_y(xx+0.35f,z1)+0.025f,z1),v3(xx+0.35f,ground_y(xx+0.35f,z0)+0.025f,z0),v3(xx-0.35f,ground_y(xx-0.35f,z0)+0.025f,z0),0,0,1,1,w,w,w,w);} } } }
-      if(cl==5){ for(int k=tx;k<=e;k++){ float ax=k*TS; uint32_t t=C3(110*tr,80*tg,60*tb); bk_quad(&decal_y,v3(ax+0.1f,ground_y(ax+0.1f,z1)+0.03f,z1),v3(ax+0.5f,ground_y(ax+0.5f,z1)+0.03f,z1),v3(ax+0.5f,ground_y(ax+0.5f,z0)+0.03f,z0),v3(ax+0.1f,ground_y(ax+0.1f,z0)+0.03f,z0),0,0,1,1,t,t,t,t); uint32_t r=C3(150*tr,150*tg,156*tb); float zA=z0+0.7f,zB=z0+0.8f; bk_quad(&rail_b,v3(ax,ground_y(ax,zA)+0.08f,zA),v3(ax+TS,ground_y(ax+TS,zA)+0.08f,zA),v3(ax+TS,ground_y(ax+TS,zB)+0.08f,zB),v3(ax,ground_y(ax,zB)+0.08f,zB),0,0,1,1,r,r,r,r); zA=z0+1.6f;zB=z0+1.7f; bk_quad(&rail_b,v3(ax,ground_y(ax,zA)+0.08f,zA),v3(ax+TS,ground_y(ax+TS,zA)+0.08f,zA),v3(ax+TS,ground_y(ax+TS,zB)+0.08f,zB),v3(ax,ground_y(ax,zB)+0.08f,zB),0,0,1,1,r,r,r,r); } }
+      if(cl==5){
+        /* Rail raster cells are directionless; infer the local track axis from
+         * neighboring rail cells so north/south corridors do not render as
+         * east/west strips. Ties are repeated at a PSP-friendly metric interval. */
+        for(int k=tx;k<=e;k++){
+          int nx=tile_rail(k-1,ty)+tile_rail(k+1,ty);
+          int nz=tile_rail(k,ty-1)+tile_rail(k,ty+1);
+          int along_x=nx>=nz;
+          float ax=k*TS, az=z0;
+          uint32_t timber=C3(104*tr,72*tg,48*tb);
+          uint32_t steel=C3(154*tr,158*tg,164*tb);
+          if(along_x){
+            for(float sx=0.34f;sx<TS;sx+=0.78f){
+              float x=ax+sx, half=0.12f;
+              float za=az+0.24f, zb=az+2.16f;
+              bk_quad(&rail_b,v3(x-half,ground_y(x-half,zb)+0.045f,zb),
+                v3(x+half,ground_y(x+half,zb)+0.045f,zb),
+                v3(x+half,ground_y(x+half,za)+0.045f,za),
+                v3(x-half,ground_y(x-half,za)+0.045f,za),0,0,1,1,
+                timber,timber,timber,timber);
+            }
+            float zA=az+0.4825f,zB=az+0.5825f;
+            bk_quad(&rail_b,v3(ax,ground_y(ax,zB)+0.105f,zB),v3(ax+TS,ground_y(ax+TS,zB)+0.105f,zB),
+              v3(ax+TS,ground_y(ax+TS,zA)+0.105f,zA),v3(ax,ground_y(ax,zA)+0.105f,zA),0,0,1,1,steel,steel,steel,steel);
+            zA=az+1.9175f;zB=az+2.0175f;
+            bk_quad(&rail_b,v3(ax,ground_y(ax,zB)+0.105f,zB),v3(ax+TS,ground_y(ax+TS,zB)+0.105f,zB),
+              v3(ax+TS,ground_y(ax+TS,zA)+0.105f,zA),v3(ax,ground_y(ax,zA)+0.105f,zA),0,0,1,1,steel,steel,steel,steel);
+          }else{
+            for(float sz=0.34f;sz<TS;sz+=0.78f){
+              float z=az+sz, half=0.12f;
+              float xa=ax+0.24f, xb=ax+2.16f;
+              bk_quad(&rail_b,v3(xa,ground_y(xa,z-half)+0.045f,z-half),
+                v3(xb,ground_y(xb,z-half)+0.045f,z-half),
+                v3(xb,ground_y(xb,z+half)+0.045f,z+half),
+                v3(xa,ground_y(xa,z+half)+0.045f,z+half),0,0,1,1,
+                timber,timber,timber,timber);
+            }
+            float xA=ax+0.4825f,xB=ax+0.5825f;
+            bk_quad(&rail_b,v3(xB,ground_y(xB,az)+0.105f,az),v3(xA,ground_y(xA,az)+0.105f,az),
+              v3(xA,ground_y(xA,az+TS)+0.105f,az+TS),v3(xB,ground_y(xB,az+TS)+0.105f,az+TS),0,0,1,1,steel,steel,steel,steel);
+            xA=ax+1.9175f;xB=ax+2.0175f;
+            bk_quad(&rail_b,v3(xB,ground_y(xB,az)+0.105f,az),v3(xA,ground_y(xA,az)+0.105f,az),
+              v3(xA,ground_y(xA,az+TS)+0.105f,az+TS),v3(xB,ground_y(xB,az+TS)+0.105f,az+TS),0,0,1,1,steel,steel,steel,steel);
+          }
+        }
+      }
       tx=e+1; } }
   /* flush */
   gfx_blend(0);
