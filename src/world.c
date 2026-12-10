@@ -573,7 +573,10 @@ void world_draw(V3 eye,V3 fwd,float tm){
           /* Gabled roof planes give detached homes a distinct silhouette.
            * The ridge follows the long frontage run; the two pitches share
            * the same muted roof material and remain inside the existing batch. */
-          float ridge=H+1.05f, midz=(z0+z1)*0.5f;
+          /* Small deterministic pitch differences keep neighboring houses
+           * from sharing one repeated roof silhouette. */
+          float pitch=0.88f+(float)((facadeHash>>3)&7u)*0.055f;
+          float ridge=H+pitch, midz=(z0+z1)*0.5f;
           uint32_t nearc=shc(roofcol[rf],0.96f*roofTone,tr,tg,tb);
           uint32_t farc=shc(roofcol[rf],0.78f*roofTone,tr,tg,tb);
           bk_quad(&roofb,v3(x0,H,z0),v3(x1,H,z0),v3(x1,ridge,midz),v3(x0,ridge,midz),0,0,(e-tx+1)*0.5f,0.25f,nearc,nearc,nearc,nearc);
@@ -584,6 +587,24 @@ void world_draw(V3 eye,V3 fwd,float tm){
           g0[0]=(Vtx){0,0,endc,x0,H,z0}; g0[1]=(Vtx){0,0,endc,x0,H,z1}; g0[2]=(Vtx){0,0,endc,x0,ridge,midz};
           Vtx *g1=bk_add(&roofb,3);
           g1[0]=(Vtx){0,0,endc,x1,H,z1}; g1[1]=(Vtx){0,0,endc,x1,H,z0}; g1[2]=(Vtx){0,0,endc,x1,ridge,midz};
+          /* A tiny attic vent/window gives the gable end a recognizable
+           * house detail. Recess, frame and sill are flat-shaded geometry. */
+          float vz=midz-0.22f, vy=ridge-0.58f, vw=0.22f, vh=0.30f;
+          uint32_t vframe=shc((const uint8_t[]){226,216,192},0.90f,tr,tg,tb);
+          uint32_t vglass=shc((const uint8_t[]){47,65,77},0.92f,tr,tg,tb);
+          uint32_t vsill=shc((const uint8_t[]){92,77,65},0.90f,tr,tg,tb);
+          bk_quad(&roofb,v3(x0-0.014f,vy-vh,vz-vw),v3(x0-0.014f,vy-vh,vz+vw),
+            v3(x0-0.014f,vy+vh,vz+vw),v3(x0-0.014f,vy+vh,vz-vw),0,0,1,1,vframe,vframe,vframe,vframe);
+          bk_quad(&roofb,v3(x0-0.022f,vy-vh+0.045f,vz-vw+0.045f),v3(x0-0.022f,vy-vh+0.045f,vz+vw-0.045f),
+            v3(x0-0.022f,vy+vh-0.045f,vz+vw-0.045f),v3(x0-0.022f,vy+vh-0.045f,vz-vw+0.045f),0,0,1,1,vglass,vglass,vglass,vglass);
+          bk_quad(&roofb,v3(x0-0.03f,vy-vh-0.035f,vz-vw-0.035f),v3(x0-0.03f,vy-vh-0.035f,vz+vw+0.035f),
+            v3(x0-0.03f,vy-vh,vz+vw+0.035f),v3(x0-0.03f,vy-vh,vz-vw-0.035f),0,0,1,1,vsill,vsill,vsill,vsill);
+          bk_quad(&roofb,v3(x1+0.014f,vy-vh,vz+vw),v3(x1+0.014f,vy-vh,vz-vw),
+            v3(x1+0.014f,vy+vh,vz-vw),v3(x1+0.014f,vy+vh,vz+vw),0,0,1,1,vframe,vframe,vframe,vframe);
+          bk_quad(&roofb,v3(x1+0.022f,vy-vh+0.045f,vz+vw-0.045f),v3(x1+0.022f,vy-vh+0.045f,vz-vw+0.045f),
+            v3(x1+0.022f,vy+vh-0.045f,vz-vw+0.045f),v3(x1+0.022f,vy+vh-0.045f,vz+vw-0.045f),0,0,1,1,vglass,vglass,vglass,vglass);
+          bk_quad(&roofb,v3(x1+0.03f,vy-vh-0.035f,vz+vw+0.035f),v3(x1+0.03f,vy-vh-0.035f,vz-vw-0.035f),
+            v3(x1+0.03f,vy-vh,vz-vw-0.035f),v3(x1+0.03f,vy-vh,vz+vw+0.035f),0,0,1,1,vsill,vsill,vsill,vsill);
           /* Finished eaves: a narrow fascia board and gutter run along both
            * roof edges. These small horizontal details help houses read as
            * built structures rather than bare tile-sized roof wedges. */
@@ -611,7 +632,7 @@ void world_draw(V3 eye,V3 fwd,float tm){
           float cw=0.34f, ch=0.92f, cd=0.38f;
           /* Seat the chimney on the sloped roof plane rather than at the
            * wall-top elevation; this avoids a buried base on gabled houses. */
-          float roofSeat=H+1.05f*(1.0f-fabsf(chz-(z0+z1)*0.5f)/(TS*0.5f))+0.025f;
+          float roofSeat=H+pitch*(1.0f-fabsf(chz-(z0+z1)*0.5f)/(TS*0.5f))+0.025f;
           float ya=roofSeat, yb=ya+ch;
           float xa=chx-cw*0.5f, xb=chx+cw*0.5f;
           float za=chz-cd*0.5f, zb=chz+cd*0.5f;
