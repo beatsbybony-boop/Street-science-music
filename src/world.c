@@ -157,6 +157,30 @@ static void make_gravel(uint32_t *p){
     *q=PX(clampi((int)(*q&255)+d),clampi((int)((*q>>8)&255)+d),clampi((int)((*q>>16)&255)+d));
   }
 }
+static void make_turf(uint32_t *p){
+  /* Maintained park/sports turf: soft mowing bands, fine directional blades,
+   * and broad natural color drift. Periodic coordinates avoid visible seams. */
+  for(int y=0;y<64;y++)for(int x=0;x<64;x++){
+    unsigned h=hash2(x,y);
+    float drift=sinf(x*0.09817f)*2.0f+sinf(y*0.09817f)*2.0f
+               +sinf((x+y)*0.04909f)*1.5f;
+    float mow=sinf(y*0.19635f)*2.4f;
+    int grain=(int)(h%7u)-3;
+    int blade=((h>>8)%29u==0u)?2:0;
+    int d=(int)(drift+mow)+grain+blade;
+    p[y*64+x]=PX(clampi(84+d),clampi(128+d),clampi(56+d));
+  }
+  /* A few fine paired blades break up the broad bands at close range. */
+  for(int y=0;y<64;y++)for(int x=0;x<64;x++){
+    unsigned h=hash2(x*5+3,y*5+17);
+    if((h%43u)==0u){
+      int xx=(x+1+(int)((h>>8)%3u))&63;
+      int yy=(y+(int)((h>>12)%2u))&63;
+      uint32_t *q=&p[yy*64+xx];
+      *q=PX(clampi((int)(*q&255)-2),clampi((int)((*q>>8)&255)+4),clampi((int)((*q>>16)&255)-2));
+    }
+  }
+}
 static void make_curb(uint32_t *p){
   /* Weathered poured-concrete curb: shallow cast joints, rounded aggregate
    * and a darker road-side edge. The 64px repeat stays seamless. */
@@ -339,7 +363,7 @@ void world_init(void){
   make_dirt(buf); tex_ground[4]=gfx_tex_create(n,n,buf,1); /* compacted roadside earth */
   make_gravel(buf); tex_ground[5]=gfx_tex_create(n,n,buf,1); /* fine compacted aggregate */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++){ int bx=(x+((y/8)&1)*8)%16,by=y%8; int d=(int)(rnd()%12)-6; buf[y*64+x]=(bx==15||by==7)?PX(120,100,88):PX(clampi(176+d),clampi(142+d),clampi(116+d)); } tex_ground[6]=gfx_tex_create(n,n,buf,1); /* plaza pavers */
-  noise_tex(buf,n,84,128,56,10,1); for(int y=0;y<64;y++)if((y/8)&1)for(int x=0;x<64;x++){buf[y*64+x]=PX((buf[y*64+x]&255)+10,((buf[y*64+x]>>8)&255)+12,((buf[y*64+x]>>16)&255)+6);} tex_ground[7]=gfx_tex_create(n,n,buf,1); /* turf */
+  make_turf(buf); tex_ground[7]=gfx_tex_create(n,n,buf,1); /* maintained turf */
   make_roof(buf); tex_roof=gfx_tex_create(n,n,buf,1); make_curb(buf); tex_curb=gfx_tex_create(n,n,buf,1);
   for(int s=0;s<18;s++)for(int ni=0;ni<2;ni++)for(int gf=0;gf<2;gf++){ make_facade(buf,s,ni,gf,s==17||s==16||s==6||s==7||s==8); facade_post(buf,s,ni,gf,s==17||s==16||s==6||s==7||s==8); tex_fac[s][ni][gf]=gfx_tex_create(64,64,buf,1); }
   { uint32_t sh[32*32]; for(int y=0;y<32;y++)for(int x=0;x<32;x++){ float d=sqrtf((x-15.5f)*(x-15.5f)+(y-15.5f)*(y-15.5f))/16; int a=d>=1?0:(int)((1-d)*(1-d)*255); sh[y*32+x]=RGBA(255,255,255,a);} tex_shadow=gfx_tex_create(32,32,sh,0);
