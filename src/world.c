@@ -116,7 +116,13 @@ static void make_facade(uint32_t*p,int style,int night,int gf,int house){
       d+=(int)(hash2(x/4,y/4)%5u)-2;
       if((x%16==0)&&(y%16==0))joint-=2;
     }
-    p[y*64+x]=PX(clampi(w[0]+d+joint),clampi(w[1]+d+joint),clampi(w[2]+d+joint));
+    /* Street-level soot and rain runoff: strongest near the base, with
+     * sparse vertical streaks that break up the otherwise flat wall field. */
+    int grime=(y>43)?(y-43)/4:0;
+    unsigned streak=hash2(x/3,style*19+night*7);
+    int runoff=(streak%23u==0u && y>12)?-((y-12)/18):0;
+    int shade=d+joint-grime+runoff;
+    p[y*64+x]=PX(clampi(w[0]+shade),clampi(w[1]+shade),clampi(w[2]+shade));
   }
   if(!gf){ /* style-dependent upper-storey sash proportions */
     int win_x[2], win_w=(style%3==0)?14:((style%3==1)?18:16);
