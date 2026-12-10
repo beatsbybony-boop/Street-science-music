@@ -92,16 +92,29 @@ def iter_polygons(geometry):
 
 
 def road_label(properties):
-    """Resolve a usable street label from OSM or Mifflin County GIS fields."""
+    """Resolve a usable street label from OSM or common County GIS schemas."""
     props = properties or {}
-    direct = (props.get("name") or "").strip()
+    # County-hosted layers have changed field aliases over time. Restrict
+    # discovery to known road-name fields so unrelated attributes aren't
+    # accidentally promoted to street signs.
+    def first(*keys):
+        for key in keys:
+            value = props.get(key)
+            if value is not None and str(value).strip():
+                return str(value).strip()
+        return ""
+
+    direct = first("name", "street_name", "streetname", "road_name",
+                   "roadname", "full_name", "fullname", "st_name",
+                   "street", "road")
     if direct:
         return direct
-    base = (props.get("feat_name") or "").strip()
+    base = first("feat_name", "feature_name", "stname", "name_base",
+                 "basename", "street_base")
     if not base:
         return ""
-    prefix = (props.get("prefix") or "").strip()
-    suffix = (props.get("dir_suffix") or props.get("postdir") or "").strip()
+    prefix = first("prefix", "pre_dir", "predir", "st_pre_dir")
+    suffix = first("dir_suffix", "postdir", "post_dir", "st_post_dir")
     return " ".join(part for part in (prefix, base, suffix) if part).strip()
 
 
@@ -114,9 +127,8 @@ def build(source, anchor, buildings=None, hydro_rail=None):
     water_grid = [[0] * SIZE for _ in range(SIZE)]
     rail_grid = [[0] * SIZE for _ in range(SIZE)]
     stream_grid = [[0] * SIZE for _ in range(SIZE)]
-    street_names = sorted({road_label(feature.get("properties"))
-                           for feature in source.get("features", [])
-                           if road_label(feature.get("properties"))})
+    street_names = sorted({label for feature in source.get("features", [])
+                           if (label := road_label(feature.get("properties")))})
     street_names = street_names[:221]
     street_ids = {name: index + 1 for index, name in enumerate(street_names)}
     street_grid = [[0] * (SIZE // 2) for _ in range(SIZE // 2)]
