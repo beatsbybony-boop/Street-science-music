@@ -22,7 +22,7 @@ def main():
     ch=load(a.county_hydro).get("layers",{})
     oh=load(a.osm_hydro).get("layers",{})
     merged={k:list(ch.get(k,[]))+list(oh.get(k,[])) for k in
-            ("waterbody","active_rail","inactive_rail","flowline")}
+            ("waterbody","active_rail","inactive_rail","rail_unknown","flowline")}
     Path(a.hydro_out).write_text(json.dumps({"source":"County GIS + OpenStreetMap","source_crs":"EPSG:3857","layers":merged},separators=(",",":"))+"\n")
     named=[f for f in osm.get("features",[]) if f.get("properties",{}).get("name")]
     names=sorted({f["properties"]["name"] for f in named})
