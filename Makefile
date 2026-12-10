@@ -1,7 +1,7 @@
 TARGET = StreetSciencePSP
-# Prefer the user-approved provisional 5 km Lewistown dataset whenever the GIS
-# pipeline has generated it. Alignment is County-orthophoto provisional, not
-# survey-certified. Set LEGACY_MAP=1 for an immediate offline rollback.
+# Use the frozen 5 km Lewistown County-centerline/orthophoto baseline for gameplay.
+# This is practical game-scale acceptance, not survey certification. Keep the
+# original map available as an immediate offline rollback with LEGACY_MAP=1.
 FRESH_MAP_CANDIDATE ?= $(if $(filter 1,$(LEGACY_MAP)),0,$(if $(wildcard build/map_data_candidate.h),1,0))
 ifeq ($(FRESH_MAP_CANDIDATE),1)
 OBJS = src/main_psp.o src/game.o src/world.o src/model.o src/gfx_psp.o build/map_data_candidate.o
