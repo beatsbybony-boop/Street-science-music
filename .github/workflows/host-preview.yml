@@ -191,6 +191,9 @@ jobs:
             build/lewistown_county_orthophoto.jpg
             build/lewistown_alignment_overlay.png
             build/lewistown_new_map_candidate.json
+            build/lewistown_runtime_map_candidate_manifest.json
+            build/fresh_candidate_control_audit.json
+            build/lewistown_reference_preview.geojson
             build/landmark_road_proximity.json
             build/landmark_split_audit.json
             build/ngs_control_candidates.json
