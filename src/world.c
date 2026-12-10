@@ -114,6 +114,49 @@ static void make_asphalt(uint32_t *p){
     }
   }
 }
+static void make_dirt(uint32_t *p){
+  /* Packed roadside earth with broad compacted patches and small soil grain. */
+  for(int y=0;y<64;y++)for(int x=0;x<64;x++){
+    unsigned h=hash2(x,y);
+    float broad=sinf(x*0.09817f+y*0.04909f)*3.0f
+               +sinf(y*0.14726f-x*0.06545f)*2.0f;
+    int grain=(int)(h%13u)-6;
+    int pebble=((h>>8)%41u==0u)?4:0;
+    int d=(int)broad+grain+pebble;
+    p[y*64+x]=PX(clampi(126+d),clampi(99+d),clampi(69+d));
+  }
+  /* A few shallow compressed wheel-worn streaks, with wrapped boundaries. */
+  for(int n=0;n<4;n++){
+    unsigned h=hash2(n*37+5,n*19+23);
+    int cy=(int)((h>>8)%64u),cx=(int)(h%64u);
+    for(int y=0;y<64;y++)for(int x=0;x<64;x++){
+      int dy=abs(y-cy);if(dy>32)dy=64-dy;
+      int dx=abs(x-cx);if(dx>32)dx=64-dx;
+      if(dy<=1 && dx<18){
+        uint32_t *q=&p[y*64+x];
+        *q=PX(clampi((int)(*q&255)-5),clampi((int)((*q>>8)&255)-4),clampi((int)((*q>>16)&255)-3));
+      }
+    }
+  }
+}
+static void make_gravel(uint32_t *p){
+  /* Fine compacted aggregate with restrained pebble clusters; no white noise. */
+  for(int y=0;y<64;y++)for(int x=0;x<64;x++){
+    unsigned h=hash2(x,y);
+    int d=(int)(h%15u)-7;
+    int cluster=(int)(hash2(x/4,y/4)%7u)-3;
+    int warm=(h&0x10000u)?2:0;
+    p[y*64+x]=PX(clampi(112+d+cluster),clampi(108+d+cluster),clampi(100+d+cluster-warm));
+  }
+  /* Occasional darker packed seams and sparse pale stone chips. */
+  for(int n=0;n<48;n++){
+    unsigned h=hash2(n*13+7,n*31+17);
+    int x=(int)(h%64u),y=(int)((h>>8)%64u);
+    int d=(h&0x20000u)?7:-8;
+    uint32_t *q=&p[y*64+x];
+    *q=PX(clampi((int)(*q&255)+d),clampi((int)((*q>>8)&255)+d),clampi((int)((*q>>16)&255)+d));
+  }
+}
 static void make_curb(uint32_t *p){
   /* Weathered poured-concrete curb: shallow cast joints, rounded aggregate
    * and a darker road-side edge. The 64px repeat stays seamless. */
@@ -293,8 +336,8 @@ void world_init(void){
   tex_ground[1]=gfx_tex_create(n,n,buf,1); /* weathered staggered concrete */
   make_grass(buf); tex_ground[2]=gfx_tex_create(n,n,buf,1); /* seamless natural grass */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++){ int w=(int)(sinf(x*0.4f+y*0.2f)*10+sinf(y*0.55f)*8); buf[y*64+x]=PX(clampi(40+w),clampi(86+w),clampi(124+w)); } tex_ground[3]=gfx_tex_create(n,n,buf,1); /* water */
-  noise_tex(buf,n,128,104,72,14,1); tex_ground[4]=gfx_tex_create(n,n,buf,1);                                                                  /* dirt */
-  noise_tex(buf,n,112,108,102,22,1); tex_ground[5]=gfx_tex_create(n,n,buf,1);                                                                 /* gravel */
+  make_dirt(buf); tex_ground[4]=gfx_tex_create(n,n,buf,1); /* compacted roadside earth */
+  make_gravel(buf); tex_ground[5]=gfx_tex_create(n,n,buf,1); /* fine compacted aggregate */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++){ int bx=(x+((y/8)&1)*8)%16,by=y%8; int d=(int)(rnd()%12)-6; buf[y*64+x]=(bx==15||by==7)?PX(120,100,88):PX(clampi(176+d),clampi(142+d),clampi(116+d)); } tex_ground[6]=gfx_tex_create(n,n,buf,1); /* plaza pavers */
   noise_tex(buf,n,84,128,56,10,1); for(int y=0;y<64;y++)if((y/8)&1)for(int x=0;x<64;x++){buf[y*64+x]=PX((buf[y*64+x]&255)+10,((buf[y*64+x]>>8)&255)+12,((buf[y*64+x]>>16)&255)+6);} tex_ground[7]=gfx_tex_create(n,n,buf,1); /* turf */
   make_roof(buf); tex_roof=gfx_tex_create(n,n,buf,1); make_curb(buf); tex_curb=gfx_tex_create(n,n,buf,1);
