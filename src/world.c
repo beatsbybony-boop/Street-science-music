@@ -44,6 +44,35 @@ static void make_grass(uint32_t *p){
     }
   }
 }
+static void make_concrete(uint32_t *p){
+  /* Weathered sidewalk concrete with restrained aggregate and staggered
+   * expansion joints. The 64px tile wraps cleanly on every edge. */
+  for(int y=0;y<64;y++) for(int x=0;x<64;x++){
+    unsigned h=hash2(x,y);
+    float stain=sinf(x*0.11f)*sinf(y*0.13f)*2.2f
+               +sinf((x+y)*0.071f)*1.7f;
+    int grain=(int)(h%9u)-4;
+    int d=(int)stain+grain;
+    int bx=x&15, by=y&15;
+    int row=y>>4;
+    int joint=(bx==0)||((by==0)&&(((x>>4)+row)&1)==0);
+    if(joint) d-=8;
+    else if(bx==1||by==1) d+=2;
+    p[y*64+x]=PX(clampi(176+d),clampi(174+d),clampi(168+d));
+  }
+  /* A few fine, low-contrast hairline marks resemble age rather than damage. */
+  for(int n=0;n<5;n++){
+    unsigned h=hash2(n*23+17,n*41+9);
+    int x0=(int)(h%64u),y0=(int)((h>>8)%64u);
+    int step=(h&0x10000u)?1:0, len=3+(int)((h>>20)%6u);
+    for(int k=0;k<len;k++){
+      int x=(x0+step*k)&63, y=(y0+(step?0:k))&63;
+      uint32_t *q=&p[y*64+x];
+      int r=*q&255,g=(*q>>8)&255,b=(*q>>16)&255;
+      *q=PX(clampi(r-4),clampi(g-4),clampi(b-4));
+    }
+  }
+}
 static void make_asphalt(uint32_t *p){
   /* Seamless, low-contrast asphalt: aggregate grain, broad worn patches and
    * hairline repairs. Periodic coordinates keep the 64px tile clean at edges. */
@@ -236,15 +265,8 @@ static void facade_post(uint32_t*p,int style,int night,int gf,int house){
 void world_init(void){
   uint32_t buf[64*64]; int n=64;
   make_asphalt(buf); tex_ground[0]=gfx_tex_create(n,n,buf,1); /* seamless worn asphalt */
-  noise_tex(buf,n,178,176,170,5,1);
-  /* Fine, staggered concrete joints instead of oversized square slabs.
-   * The previous 32px grid repeated at the map tile scale and made every
-   * sidewalk look like a stack of giant Lego plates. */
-  for(int y=0;y<64;y++)for(int x=0;x<64;x++){
-    int seam=(x%16==0)||((y%16==0)&&(((x/16)&1)==0));
-    if(seam){ int r=150+(int)(rnd()%5),g=149+(int)(rnd()%5),b=145+(int)(rnd()%5); buf[y*64+x]=PX(r,g,b); }
-  }
-  tex_ground[1]=gfx_tex_create(n,n,buf,1); /* fine concrete sidewalk */
+  make_concrete(buf);
+  tex_ground[1]=gfx_tex_create(n,n,buf,1); /* weathered staggered concrete */
   make_grass(buf); tex_ground[2]=gfx_tex_create(n,n,buf,1); /* seamless natural grass */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++){ int w=(int)(sinf(x*0.4f+y*0.2f)*10+sinf(y*0.55f)*8); buf[y*64+x]=PX(clampi(40+w),clampi(86+w),clampi(124+w)); } tex_ground[3]=gfx_tex_create(n,n,buf,1); /* water */
   noise_tex(buf,n,128,104,72,14,1); tex_ground[4]=gfx_tex_create(n,n,buf,1);                                                                  /* dirt */
