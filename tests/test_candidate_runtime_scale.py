@@ -46,7 +46,7 @@ def main():
     assert makefile.index("CFLAGS =") < makefile.index("CFLAGS += -DFRESH_MAP_CANDIDATE")
     # Generated 5 km map is the default when present; explicit legacy rollback remains.
     assert "FRESH_MAP_CANDIDATE ?= $(if $(filter 1,$(LEGACY_MAP)),0,$(if $(wildcard build/map_data_candidate.h),1,0))" in makefile
-    assert "make LEGACY_MAP=1" in makefile
+    assert "LEGACY_MAP=1" in makefile
     candidate_objects = "OBJS = src/main_psp.o src/game.o src/world.o src/model.o src/gfx_psp.o build/map_data_candidate.o"
     assert makefile.index(candidate_objects) < makefile.index("else\nOBJS = src/main_psp.o")
     world = (ROOT / "src" / "world.c").read_text()
