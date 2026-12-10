@@ -656,7 +656,7 @@ void world_draw(V3 eye,V3 fwd,float tm){
         /* Small deterministic rooftop plant: HVAC housings and vent stacks
          * break up the endless flat roof planes without adding image assets.
          * Only larger roof runs receive equipment, keeping the PSP budget low. */
-        if(e-tx>=2 && ((hash2(tx,ty)&3u)!=0u)){
+        if(!residential && e-tx>=2 && ((hash2(tx,ty)&3u)!=0u)){
           float rw=x1-x0, rz=TS;
           float bx=x0+rw*(0.28f+(hash2(tx+7,ty+3)%35)*0.01f);
           float bz=z0+rz*(0.30f+(hash2(tx+2,ty+11)%35)*0.01f);
@@ -700,6 +700,9 @@ void world_draw(V3 eye,V3 fwd,float tm){
               0,0,1,1,topc,topc,topc,topc);
           }
         }
+        /* Commercial flat roofs retain parapets and coping; gabled homes
+         * keep their eaves exposed so the pitched silhouette stays clean. */
+        if(!residential){
         /* parapet band along top on exposed sides */
         for(int k=tx;k<=e;k++){ float ax=k*TS,bx=(k+1)*TS;
           if(!tile_building(k,ty-1)||building_h(k,ty-1)<H-0.1f){ uint32_t c=shc(wallcol[st],0.55f,tr,tg,tb); bk_quad(&roofb,v3(ax,H+0.5f,z0),v3(bx,H+0.5f,z0),v3(bx,H,z0),v3(ax,H,z0),0,0,0.01f,0.01f,c,c,c,c); }
@@ -723,6 +726,7 @@ void world_draw(V3 eye,V3 fwd,float tm){
             bk_quad(&roofb,v3(x0-0.08f,H+0.5f,z1+0.08f),v3(x0+0.08f,H+0.5f,z1+0.08f),v3(x0+0.08f,H+0.5f,z0-0.08f),v3(x0-0.08f,H+0.5f,z0-0.08f),0,0,1,1,capN,capN,capN,capN);
           if(!tile_building(e+1,ty)||building_h(e+1,ty)<H-0.1f)
             bk_quad(&roofb,v3(x1+0.08f,H+0.5f,z0-0.08f),v3(x1-0.08f,H+0.5f,z0-0.08f),v3(x1-0.08f,H+0.5f,z1+0.08f),v3(x1+0.08f,H+0.5f,z1+0.08f),0,0,1,1,capS,capS,capS,capS);
+        }
         }
         /* walls: north (z0 side facing -z) and south for this run; west/east per tile */
         int floors=(int)((buildingHeight-0.3f)/3.4f); if(floors<1)floors=1; float fh=buildingHeight/floors; int house=(st==17||st==16||st==6||st==7||st==8);
