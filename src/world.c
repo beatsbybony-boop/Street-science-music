@@ -568,11 +568,28 @@ void world_draw(V3 eye,V3 fwd,float tm){
         /* Stable roof-surface tone keeps large mapped roof runs from sharing one flat shade. */
         float roofTone=0.92f+(hash2(tx,ty)%17)*0.01f;
         uint32_t rc=shc(roofcol[rf],0.95f*roofTone,tr,tg,tb); float x0=tx*TS,x1=(e+1)*TS,z0=ty*TS,z1=(ty+1)*TS;
-        bk_quad(&roofb,v3(x0,H,z1),v3(x1,H,z1),v3(x1,H,z0),v3(x0,H,z0),0,0,(e-tx+1)*0.5f,0.5f,rc,rc,rc,rc);
+        int residential=(st==17||st==16||st==6||st==7||st==8);
+        if(residential){
+          /* Gabled roof planes give detached homes a distinct silhouette.
+           * The ridge follows the long frontage run; the two pitches share
+           * the same muted roof material and remain inside the existing batch. */
+          float ridge=H+1.05f, midz=(z0+z1)*0.5f;
+          uint32_t nearc=shc(roofcol[rf],0.96f*roofTone,tr,tg,tb);
+          uint32_t farc=shc(roofcol[rf],0.78f*roofTone,tr,tg,tb);
+          bk_quad(&roofb,v3(x0,H,z0),v3(x1,H,z0),v3(x1,ridge,midz),v3(x0,ridge,midz),0,0,(e-tx+1)*0.5f,0.25f,nearc,nearc,nearc,nearc);
+          bk_quad(&roofb,v3(x1,H,z1),v3(x0,H,z1),v3(x0,ridge,midz),v3(x1,ridge,midz),0,0,(e-tx+1)*0.5f,0.25f,farc,farc,farc,farc);
+          /* Close the gable ends with simple shaded triangular panels. */
+          uint32_t endc=shc(wallcol[st],0.82f,tr,tg,tb);
+          Vtx *g0=bk_add(&roofb,3);
+          g0[0]=(Vtx){0,0,endc,x0,H,z0}; g0[1]=(Vtx){0,0,endc,x0,H,z1}; g0[2]=(Vtx){0,0,endc,x0,ridge,midz};
+          Vtx *g1=bk_add(&roofb,3);
+          g1[0]=(Vtx){0,0,endc,x1,H,z1}; g1[1]=(Vtx){0,0,endc,x1,H,z0}; g1[2]=(Vtx){0,0,endc,x1,ridge,midz};
+        }else{
+          bk_quad(&roofb,v3(x0,H,z1),v3(x1,H,z1),v3(x1,H,z0),v3(x0,H,z0),0,0,(e-tx+1)*0.5f,0.5f,rc,rc,rc,rc);
+        }
         /* One chimney on the leading corner of each mapped residential
          * footprint. Boundary tests prevent repeats on each tile row or
          * floating chimneys on attached neighboring houses. */
-        int residential=(st==17||st==16||st==6||st==7||st==8);
         if(residential && !tile_building(tx-1,ty) &&
            (!tile_building(tx,ty-1)||building_h(tx,ty-1)<H-0.1f) &&
            (hash2(tx,ty)&1u)==0u){
