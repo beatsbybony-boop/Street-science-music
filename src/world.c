@@ -62,6 +62,38 @@ static void make_asphalt(uint32_t *p){
   }
 }
 static void noise_tex(uint32_t*p,int n,int r,int g,int b,int amp,int rep){ for(int y=0;y<n;y++)for(int x=0;x<n;x++){ int d=(int)(rnd()%(amp*2+1))-amp; p[y*n+x]=PX(clampi(r+d),clampi(g+d),clampi(b+d)); } }
+static void make_roof(uint32_t *p){
+  /* Muted asphalt-shingle roof tile. Staggered courses, restrained tab seams,
+   * mineral granules and occasional weathering keep roofs from reading as
+   * a single flat grey polygon while remaining cheap on PSP memory. */
+  for(int y=0;y<64;y++)for(int x=0;x<64;x++){
+    unsigned h=hash2(x,y);
+    int course=y&7;
+    int row=y>>3;
+    int xx=(x+((row&1)?8:0))&15;
+    int base=112+(int)(h%17u)-8;
+    if(course==0)base-=13;
+    if(course==1)base-=4;
+    if(xx==0)base-=8;
+    if(course==7)base+=3;
+    /* Soft, irregular mineral flecks; no bright pixels that sparkle at range. */
+    if((h&31u)==0)base+=5;
+    if((h&63u)==1)base-=5;
+    p[y*64+x]=PX(clampi(base),clampi(base+1),clampi(base+5));
+  }
+  /* A few faint runoff streaks and weathered patches, wrapped at tile edges. */
+  for(int n=0;n<4;n++){
+    unsigned h=hash2(n*23+9,n*41+3);
+    int cx=(int)(h%64u),cy=(int)((h>>8)%64u),rx=4+(int)((h>>16)%7u),ry=7+(int)((h>>24)%12u);
+    for(int y=0;y<64;y++)for(int x=0;x<64;x++){
+      int dx=abs(x-cx);if(dx>32)dx=64-dx;
+      int dy=abs(y-cy);if(dy>32)dy=64-dy;
+      float q=(float)(dx*dx)/(rx*rx)+(float)(dy*dy)/(ry*ry);
+      if(q<1.0f){uint32_t *v=&p[y*64+x];int d=(int)((1.0f-q)*5.0f);
+        *v=PX(clampi((int)(*v&255)-d),clampi((int)((*v>>8)&255)-d),clampi((int)((*v>>16)&255)-d));}
+    }
+  }
+}
 static const uint8_t wallcol[18][3]={{150,68,52},{126,52,44},{196,170,124},{176,150,110},{150,152,158},{120,124,134},{140,100,70},{110,78,54},{176,120,110},{120,140,160},{170,150,110},{196,190,178},{200,70,70},{170,166,156},{130,130,134},{150,150,156},{188,190,182},{210,196,170}};
 static const uint8_t roofcol[14][3]={{74,72,78},{150,152,156},{96,120,150},{80,110,84},{176,150,110},{150,60,52},{80,88,100},{100,76,60},{150,170,170},{150,150,150},{120,120,126},{150,130,110},{170,170,172},{130,126,120}};
 static void make_facade(uint32_t*p,int style,int night,int gf,int house){
@@ -170,7 +202,7 @@ void world_init(void){
   noise_tex(buf,n,112,108,102,22,1); tex_ground[5]=gfx_tex_create(n,n,buf,1);                                                                 /* gravel */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++){ int bx=(x+((y/8)&1)*8)%16,by=y%8; int d=(int)(rnd()%12)-6; buf[y*64+x]=(bx==15||by==7)?PX(120,100,88):PX(clampi(176+d),clampi(142+d),clampi(116+d)); } tex_ground[6]=gfx_tex_create(n,n,buf,1); /* plaza pavers */
   noise_tex(buf,n,84,128,56,10,1); for(int y=0;y<64;y++)if((y/8)&1)for(int x=0;x<64;x++){buf[y*64+x]=PX((buf[y*64+x]&255)+10,((buf[y*64+x]>>8)&255)+12,((buf[y*64+x]>>16)&255)+6);} tex_ground[7]=gfx_tex_create(n,n,buf,1); /* turf */
-  noise_tex(buf,n,214,214,214,14,1); tex_roof=gfx_tex_create(n,n,buf,1); noise_tex(buf,n,150,148,144,10,1); tex_curb=gfx_tex_create(n,n,buf,1);
+  make_roof(buf); tex_roof=gfx_tex_create(n,n,buf,1); noise_tex(buf,n,150,148,144,10,1); tex_curb=gfx_tex_create(n,n,buf,1);
   for(int s=0;s<18;s++)for(int ni=0;ni<2;ni++)for(int gf=0;gf<2;gf++){ make_facade(buf,s,ni,gf,s==17||s==16||s==6||s==7||s==8); facade_post(buf,s,ni,gf,s==17||s==16||s==6||s==7||s==8); tex_fac[s][ni][gf]=gfx_tex_create(64,64,buf,1); }
   { uint32_t sh[32*32]; for(int y=0;y<32;y++)for(int x=0;x<32;x++){ float d=sqrtf((x-15.5f)*(x-15.5f)+(y-15.5f)*(y-15.5f))/16; int a=d>=1?0:(int)((1-d)*(1-d)*255); sh[y*32+x]=RGBA(255,255,255,a);} tex_shadow=gfx_tex_create(32,32,sh,0);
     for(int y=0;y<32;y++)for(int x=0;x<32;x++){ float d=sqrtf((x-15.5f)*(x-15.5f)+(y-15.5f)*(y-15.5f))/16; int a=d>=1?0:(int)(powf(1-d,2.2f)*255); sh[y*32+x]=RGBA(255,255,255,a);} tex_glow=gfx_tex_create(32,32,sh,0); }
