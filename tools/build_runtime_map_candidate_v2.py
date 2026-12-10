@@ -370,10 +370,14 @@ def main():
     style_grid=[[0]*SIZE for _ in range(SIZE)]
     for y in range(SIZE):
         for x in range(SIZE):
-            if water[y][x]: ground[y][x]="T_WATER0"
-            elif rail[y][x]: ground[y][x]="T_RAIL"
-            elif speedway_track[y][x]: ground[y][x]="T_DIRT_TRACK"
+            # County road centerlines must win over hydro/rail masks at
+            # mapped bridge and grade-crossing cells. Otherwise a real road
+            # graph edge can exist in the AI network while the rendered and
+            # drivable surface underneath it is still water or track ballast.
+            if speedway_track[y][x]: ground[y][x]="T_DIRT_TRACK"
             elif road[y][x]: ground[y][x]="T_ROAD"
+            elif water[y][x]: ground[y][x]="T_WATER0"
+            elif rail[y][x]: ground[y][x]="T_RAIL"
             elif building[y][x]: style_grid[y][x]=1+((x*37+y*71+(x*y)%97)%97)
             elif frontage_walk[y][x]: ground[y][x]="T_WALK"
     controls={}
