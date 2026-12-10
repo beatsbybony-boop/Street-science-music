@@ -1,6 +1,10 @@
 #include "world.h"
 #include "font_data.h"
+#ifdef FRESH_MAP_CANDIDATE
+#include "terrain_data_candidate.h"
+#else
 #include "terrain_data.h"
+#endif
 #include <stdlib.h>
 #include <stdio.h>
 int tex_shadow, tex_font, tex_glow; float daylight=0.75f; int world_R=40;
