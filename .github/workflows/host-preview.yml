@@ -23,6 +23,8 @@ jobs:
       - name: Install GIS validation dependencies
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 -m pip install --user numpy pyproj rasterio pillow shapely
+      - name: Ensure cached GIS environment has Shapely for road-grade audit
+        run: python3 -m pip install --user shapely
       - name: Test OSM reference source merge and attribution
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tests/test_osm_candidate_merge.py
