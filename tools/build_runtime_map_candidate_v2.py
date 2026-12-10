@@ -361,6 +361,10 @@ def main():
                 reachable.add(v); stack.append(v)
     if any(i not in reachable for i in [entry_idx]+loop_indices):
         raise ValueError("one or more Speedway gameplay nodes are disconnected")
+    if len(reachable) != len(nodes):
+        raise ValueError(
+            f"runtime road graph is disconnected: {len(reachable)} of {len(nodes)} nodes reachable"
+        )
     frontage_walk=build_frontage_walk_grid(road,building,water,rail,speedway_track)
     ground=[["T_GRASS"]*SIZE for _ in range(SIZE)]
     style_grid=[[0]*SIZE for _ in range(SIZE)]
@@ -382,6 +386,13 @@ def main():
     # Use the County-mask-validated synthetic oval position selected above.
     # Never overwrite it with coordinates from the old 1.2 km runtime map.
     spots=[controls["Monument Square"],speedway,controls["Mitchell Field"],controls["Embassy Theatre"],controls["Lewistown Station"],controls["Old Stone Arch Bridge"]]
+    landmark_graph_distance = {}
+    landmark_names = ["Monument Square","Middle Road Speedway","Mitchell Field",
+                      "Embassy Theatre","Lewistown Station","Old Stone Arch Bridge"]
+    for name, (lx, ly) in zip(landmark_names, spots):
+        landmark_graph_distance[name] = round(min(
+            math.hypot(node[0] / SUB - lx, node[1] / SUB - ly) for node in nodes
+        ), 2)
     out=Path(a.out_dir); out.mkdir(parents=True,exist_ok=True)
     header=f'''#ifndef LEWISTOWN_MAP_DATA_CANDIDATE_H
 #define LEWISTOWN_MAP_DATA_CANDIDATE_H
@@ -448,7 +459,7 @@ extern const int16_t parked_pos[N_PARKED][4];
     dm=[[int(round(float(v)*10)) for v in row] for row in elev]
     th=["#ifndef LEWISTOWN_TERRAIN_CANDIDATE_H","#define LEWISTOWN_TERRAIN_CANDIDATE_H",f"#define TERRAIN_GRID_W {terrain['grid_width']}",f"#define TERRAIN_GRID_H {terrain['grid_height']}","#define TERRAIN_BASE_ELEVATION_M 0.0f","#define TERRAIN_MAP_METERS 5000.0f","static const short terrain_elev_dm[TERRAIN_GRID_H][TERRAIN_GRID_W] = "+grid_rows(dm,str)+";","#endif"]
     (out/"terrain_data_candidate.h").write_text("\n".join(th)+"\n")
-    manifest={"status":"provisional_runtime_candidate","alignment_mode":"provisional_county_orthophoto","alignment_verified":False,"runtime_integration_authorized":True,"runtime_selection":"default_when_candidate_generated","rollback":"make LEGACY_MAP=1","extent_m":[5000,5000],"metres_per_tile":MPT,"projection":"EPSG:32618","origin":{"name":"Monument Square","longitude":-77.57488,"latitude":40.59761},"orientation":"north-up; +X east; row 0 north","alignment_reference":"County GIS road centerlines and County orthophoto, anchored at Monument Square","alignment_verified":False,"runtime_integration_gate":"provisional_enabled_with_legacy_rollback","road_graph_nodes":len(nodes),"road_graph_edges":sum(len(x) for x in links)//2,"discarded_disconnected_graph_components":len(comps)-1,"road_tiles":sum(map(sum,road)),"building_tiles":sum(map(sum,building)),"frontage_sidewalk_tiles":sum(map(sum,frontage_walk)),"water_tiles":sum(map(sum,water)),"rail_tiles":sum(map(sum,rail)),"street_name_count":sum(1 for name in street_names if name),"street_names":street_names,"terrain_vertices":terrain["valid_vertex_count"],"terrain_vertical_datum":terrain["vertical_datum"],"landmarks":{k:[round(v[0],2),round(v[1],2)] for k,v in zip(["Monument Square","Middle Road Speedway","Mitchell Field","Embassy Theatre","Lewistown Station","Old Stone Arch Bridge"],spots)},"runtime_map_modified":False,"runtime_map_compiled_when_candidate_present":True,"limitations":["OSM water/rail features are supplemental and require orthophoto review","building cells use procedural facade styles until landmark-specific modeling","Middle Road Speedway is a synthetic oval placed in a County-mask-verified open area and connected to the nearest mapped road; it is not a real-world map feature"],"speedway_extension":{"center_tile":[spw_x,spw_y],"oval_radii_tiles":[rx,ry],"access_road_endpoint_tile":list(access_target),"track_tiles":sum(map(sum,speedway_track)),"terrain_relief_m":round(speedway_relief_m,3),"mean_elevation_m":round(speedway_mean_elevation_m,3)}}
+    manifest={"status":"provisional_runtime_candidate","alignment_mode":"provisional_county_orthophoto","alignment_verified":False,"runtime_integration_authorized":True,"runtime_selection":"default_when_candidate_generated","rollback":"make LEGACY_MAP=1","extent_m":[5000,5000],"metres_per_tile":MPT,"projection":"EPSG:32618","origin":{"name":"Monument Square","longitude":-77.57488,"latitude":40.59761},"orientation":"north-up; +X east; row 0 north","alignment_reference":"County GIS road centerlines and County orthophoto, anchored at Monument Square","alignment_verified":False,"runtime_integration_gate":"provisional_enabled_with_legacy_rollback","road_graph_nodes":len(nodes),"road_graph_connected_nodes":len(reachable),"road_graph_connected":len(reachable)==len(nodes),"road_graph_edges":sum(len(x) for x in links)//2,"discarded_disconnected_graph_components":len(comps)-1,"landmark_nearest_graph_node_distance_tiles":landmark_graph_distance,"road_tiles":sum(map(sum,road)),"building_tiles":sum(map(sum,building)),"frontage_sidewalk_tiles":sum(map(sum,frontage_walk)),"water_tiles":sum(map(sum,water)),"rail_tiles":sum(map(sum,rail)),"street_name_count":sum(1 for name in street_names if name),"street_names":street_names,"terrain_vertices":terrain["valid_vertex_count"],"terrain_vertical_datum":terrain["vertical_datum"],"landmarks":{k:[round(v[0],2),round(v[1],2)] for k,v in zip(["Monument Square","Middle Road Speedway","Mitchell Field","Embassy Theatre","Lewistown Station","Old Stone Arch Bridge"],spots)},"runtime_map_modified":False,"runtime_map_compiled_when_candidate_present":True,"limitations":["OSM water/rail features are supplemental and require orthophoto review","building cells use procedural facade styles until landmark-specific modeling","Middle Road Speedway is a synthetic oval placed in a County-mask-verified open area and connected to the nearest mapped road; it is not a real-world map feature"],"speedway_extension":{"center_tile":[spw_x,spw_y],"oval_radii_tiles":[rx,ry],"access_road_endpoint_tile":list(access_target),"track_tiles":sum(map(sum,speedway_track)),"terrain_relief_m":round(speedway_relief_m,3),"mean_elevation_m":round(speedway_mean_elevation_m,3)}}
     (out/"lewistown_runtime_map_candidate_manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
     # Generate a repeatable close-range camera pass for every named landmark.
     # These are visual scene checks only; they do not claim independent
