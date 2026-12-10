@@ -595,7 +595,10 @@ void world_draw(V3 eye,V3 fwd,float tm){
            (hash2(tx,ty)&1u)==0u){
           float chx=x0+(x1-x0)*0.22f, chz=z0+TS*0.70f;
           float cw=0.34f, ch=0.92f, cd=0.38f;
-          float ya=H+0.02f, yb=ya+ch;
+          /* Seat the chimney on the sloped roof plane rather than at the
+           * wall-top elevation; this avoids a buried base on gabled houses. */
+          float roofSeat=H+1.05f*(1.0f-fabsf(chz-(z0+z1)*0.5f)/(TS*0.5f))+0.025f;
+          float ya=roofSeat, yb=ya+ch;
           float xa=chx-cw*0.5f, xb=chx+cw*0.5f;
           float za=chz-cd*0.5f, zb=chz+cd*0.5f;
           uint32_t brick=shc((const uint8_t[]){139,80,68},0.92f,tr,tg,tb);
