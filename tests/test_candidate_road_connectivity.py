@@ -94,7 +94,8 @@ def validate(candidate_path, manifest_path, max_landmark_distance=12.0):
         "largest_component_cells": components[0],
         "road_graph_nodes": graph_nodes,
         "road_graph_connected_nodes": graph_connected,
-        "landmark_nearest_graph_node_distance_tiles": graph_distances,\n        "landmark_route_distance_from_monument_tiles": route_distances,
+        "landmark_nearest_graph_node_distance_tiles": graph_distances,
+        "landmark_route_distance_from_monument_tiles": route_distances,
         "landmark_nearest_road_distance_tiles": distances,
     }
 
