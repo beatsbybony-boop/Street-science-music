@@ -185,8 +185,16 @@ def main():
     for ln in lines_of(noded):
         coords=list(ln.coords)
         if len(coords)<2: continue
-        u=node_id(*coords[0]); v=node_id(*coords[-1])
-        if u!=v: edge_set.add(tuple(sorted((u,v))))
+        # Preserve every bend in each noded GIS centerline. Connecting only
+        # the first and last coordinate creates straight chord shortcuts
+        # across curved roads, which can make a reported driving route
+        # shorter than the true geometric separation between landmarks.
+        previous=node_id(*coords[0])
+        for coordinate in coords[1:]:
+            current=node_id(*coordinate)
+            if previous!=current:
+                edge_set.add(tuple(sorted((previous,current))))
+            previous=current
     if not edge_set: raise ValueError("County road graph produced no edges")
     adj=[set() for _ in node_map]
     for u,v in edge_set: adj[u].add(v); adj[v].add(u)
