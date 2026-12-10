@@ -28,7 +28,7 @@ static void say(const char*a){ strncpy(banner,a,63); banner_t=3.5f; }
 static void say_lines(const char*a,const char*b,const char*c){ strncpy(msg[0],a?a:"",63);strncpy(msg[1],b?b:"",63);strncpy(msg[2],c?c:"",63); msg_t=5.0f; }
 static V3 tilev(float tx,float ty){ float x=tx*TS,z=ty*TS; return v3(x,ground_y(x,z),z); }
 /* ---------- static props ---------- */
-typedef struct { float x,z; } P2; static P2 *trees; static int ntree; static P2 *lamps; static int nlamp;
+typedef struct { float x,z,scale,yaw; } P2; static P2 *trees; static int ntree; static P2 *lamps; static int nlamp;
 /* Static props are bucketed into 16x16-tile cells. Rendering only visits
  * cells around the camera instead of scanning every tree and lamp in town. */
 #define PROP_BIN_TILES 16
@@ -47,7 +47,7 @@ static void build_props(void){
   tree_next=malloc(sizeof(int)*9000); lamp_next=malloc(sizeof(int)*3000);
   if(tree_heads&&lamp_heads){for(int i=0;i<bins;i++){tree_heads[i]=-1;lamp_heads[i]=-1;}}
   for(int y=1;y<MAP_H-1;y++)for(int x=1;x<MAP_W-1;x++){ int g=MAP_GROUND(x,y); unsigned h=(x*73856093u)^(y*19349663u); h=(h^(h>>11))*2654435761u; h^=h>>15;
-    if((g==T_GRASS||g==T_PARK)&&!MAP_HT(x,y)&&(h%23)==0&&ntree<9000){ trees[ntree]=(P2){(x+0.5f)*TS+((int)((h>>8)%100)-50)*0.01f,(y+0.5f)*TS+((int)((h>>16)%100)-50)*0.01f}; if(tree_heads&&tree_next)prop_bin_add(tree_heads,tree_next,ntree,&trees[ntree]); ntree++; }
+    if((g==T_GRASS||g==T_PARK)&&!MAP_HT(x,y)&&(h%23)==0&&ntree<9000){ trees[ntree]=(P2){(x+0.5f)*TS+((int)((h>>8)%100)-50)*0.01f,(y+0.5f)*TS+((int)((h>>16)%100)-50)*0.01f,0.78f+(float)((h>>20)&255)/255.0f*0.48f,(float)((h>>12)&1023)/1023.0f*6.2831853f}; if(tree_heads&&tree_next)prop_bin_add(tree_heads,tree_next,ntree,&trees[ntree]); ntree++; }
     if(g==T_WALK&&(h%11)==0&&nlamp<3000&&(tile_road(x-1,y)||tile_road(x+1,y)||tile_road(x,y-1)||tile_road(x,y+1))&&((x+y)%5)==0){ lamps[nlamp]=(P2){(x+0.5f)*TS,(y+0.5f)*TS}; if(lamp_heads&&lamp_next)prop_bin_add(lamp_heads,lamp_next,nlamp,&lamps[nlamp]); nlamp++; } }
   /* tree mesh: trunk + canopy blobs */
   m_tube(&tree_m,v3(0,0,0),v3(0,2.6f,0),0.18f,0.12f,RGBA(86,60,40,255),6,1);
@@ -333,7 +333,7 @@ void game_frame(const Pad*p,float dt){
   int ptx=(int)(eye.x/TS),pty=(int)(eye.z/TS);
   if(tree_heads&&tree_next){int rad=(int)(70/TS)+1,bx0=(ptx-rad)/PROP_BIN_TILES,by0=(pty-rad)/PROP_BIN_TILES,bx1=(ptx+rad)/PROP_BIN_TILES,by1=(pty+rad)/PROP_BIN_TILES;
     if(bx0<0)bx0=0;if(by0<0)by0=0;if(bx1>=prop_bw)bx1=prop_bw-1;if(by1>=prop_bh)by1=prop_bh-1;
-    for(int by=by0;by<=by1;by++)for(int bx=bx0;bx<=bx1;bx++)for(int i=tree_heads[by*prop_bw+bx];i>=0;i=tree_next[i]){float dx=trees[i].x-eye.x,dz=trees[i].z-eye.z;if(dx*dx+dz*dz>70*70||dx*fw.x+dz*fw.z<-5)continue;float M[16];mat_trans(M,trees[i].x,ground_y(trees[i].x,trees[i].z),trees[i].z);mesh_draw(&tree_m,M,amb,tr,tg,tb);}}
+    for(int by=by0;by<=by1;by++)for(int bx=bx0;bx<=bx1;bx++)for(int i=tree_heads[by*prop_bw+bx];i>=0;i=tree_next[i]){float dx=trees[i].x-eye.x,dz=trees[i].z-eye.z;if(dx*dx+dz*dz>70*70||dx*fw.x+dz*fw.z<-5)continue;float T[16],Rr[16],S[16],M[16];mat_trans(T,trees[i].x,ground_y(trees[i].x,trees[i].z),trees[i].z);mat_roty(Rr,trees[i].yaw);mat_id(S);S[0]=S[5]=S[10]=trees[i].scale;mat_mul(M,T,Rr);mat_mul(M,M,S);mesh_draw(&tree_m,M,amb,tr,tg,tb);}}
   if(lamp_heads&&lamp_next){int rad=(int)(90/TS)+1,bx0=(ptx-rad)/PROP_BIN_TILES,by0=(pty-rad)/PROP_BIN_TILES,bx1=(ptx+rad)/PROP_BIN_TILES,by1=(pty+rad)/PROP_BIN_TILES;
     if(bx0<0)bx0=0;if(by0<0)by0=0;if(bx1>=prop_bw)bx1=prop_bw-1;if(by1>=prop_bh)by1=prop_bh-1;
     for(int by=by0;by<=by1;by++)for(int bx=bx0;bx<=bx1;bx++)for(int i=lamp_heads[by*prop_bw+bx];i>=0;i=lamp_next[i]){float dx=lamps[i].x-eye.x,dz=lamps[i].z-eye.z;if(dx*dx+dz*dz>90*90||dx*fw.x+dz*fw.z<-5)continue;float M[16],Rr[16],T[16];int ty=(int)(lamps[i].z/TS),tx=(int)(lamps[i].x/TS);float ang=tile_road(tx+1,ty)?-1.5708f:tile_road(tx-1,ty)?1.5708f:tile_road(tx,ty+1)?3.14159f*0:0;mat_trans(T,lamps[i].x,ground_y(lamps[i].x,lamps[i].z),lamps[i].z);mat_roty(Rr,ang+1.5708f);mat_mul(M,T,Rr);mesh_draw(&lamp_m,M,amb,1,1,1);
