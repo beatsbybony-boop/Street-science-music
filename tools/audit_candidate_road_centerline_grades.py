@@ -8,9 +8,6 @@ import json
 import math
 from pathlib import Path
 
-from pyproj import Transformer
-from shapely.geometry import shape, box
-from shapely.ops import transform
 
 
 def bilinear(grid, gx, gy):
@@ -43,7 +40,7 @@ def terrain_sampler(terrain):
         gx = (x - xmin) / sx
         gy = (ymax - y) / sy
         return bilinear(grid, gx, gy)
-    return sample, box(xmin, ymin, xmax, ymax)
+    return sample, (xmin, ymin, xmax, ymax)
 
 
 def line_grade_samples(line, sample_elevation, interval_m):
@@ -86,7 +83,12 @@ def summarize(values):
 
 
 def audit(roads, terrain, source_crs="EPSG:3857", intervals=(10, 30, 100)):
-    sample_elevation, extent = terrain_sampler(terrain)
+    from pyproj import Transformer
+    from shapely.geometry import shape, box
+    from shapely.ops import transform
+
+    sample_elevation, bounds = terrain_sampler(terrain)
+    extent = box(*bounds)
     project = Transformer.from_crs(source_crs, "EPSG:32618", always_xy=True).transform
     all_samples = {step: [] for step in intervals}
     road_stats = {}
