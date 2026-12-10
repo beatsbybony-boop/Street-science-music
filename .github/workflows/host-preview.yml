@@ -233,6 +233,11 @@ jobs:
       - name: Audit road grades against candidate LiDAR terrain
         if: steps.gis-cache.outputs.cache-hit != 'true' && (steps.build-terrain.outcome == 'success' || steps.historical-terrain.outcome == 'success')
         run: python3 tools/audit_candidate_road_grades.py --candidate build/lewistown_new_map_candidate.json --terrain build/lewistown_terrain_candidate.json --out build/candidate_road_grade_audit.json
+      - name: Test multi-scale road centerline grade audit
+        run: python3 tests/test_candidate_road_centerline_grades.py
+      - name: Audit LiDAR grades along source road centerlines
+        if: steps.gis-cache.outputs.cache-hit != 'true' && (steps.build-terrain.outcome == 'success' || steps.historical-terrain.outcome == 'success')
+        run: python3 tools/audit_candidate_road_centerline_grades.py --roads build/lewistown_combined_roads.geojson --terrain build/lewistown_terrain_candidate.json --out build/candidate_road_centerline_grade_audit.json
       - name: Compile isolated full-scale runtime map candidate
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: |
@@ -291,6 +296,7 @@ jobs:
             build/pasda_candidate_dem_coverage.json
             build/lewistown_terrain_candidate.json
             build/candidate_road_grade_audit.json
+            build/candidate_road_centerline_grade_audit.json
             build/map_data_candidate.c
             build/map_data_candidate.h
             build/terrain_data_candidate.h
