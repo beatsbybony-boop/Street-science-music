@@ -85,7 +85,7 @@ def test_county_named_roads_populate_runtime_street_grid():
         "geometry": {"type": "LineString", "coordinates": line}
     }]}
     result = module.build(source, (-77.57488, 40.59761))
-    assert result["street_names"] == ["", "MAIN"]
+    assert result["street_names"] == ["MAIN"]
     assert sum(sum(row) for row in result["street_grid"]) > 0
 
 
@@ -96,7 +96,7 @@ if __name__ == "__main__":
     test_polygon_holes_are_preserved()
     test_bounds_and_scale()
     test_candidate_world_scale_define()
-    test_county_feat_name_fallback_and_direction_fields()
+    test_county_feat_name_fallback_and_direction_fields()\n    test_common_county_street_name_aliases()
     test_hydro_geometry_gaps_are_reported_not_hidden()
     test_county_named_roads_populate_runtime_street_grid()
     print("PASS: fresh-map candidate raster tests")
