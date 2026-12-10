@@ -729,6 +729,25 @@ void world_draw(V3 eye,V3 fwd,float tm){
                 }
               }
             }
+            /* Occasional perpendicular blade signs make older downtown
+             * storefronts legible from along the sidewalk, not only head-on.
+             * Keep them sparse and reuse the existing untextured roof batch. */
+            if(!house && st!=10 && st!=11 && st!=12 && st!=13 && st!=14
+               && (segmentHash%3u)==0u){
+              float sx=(ax+bx)*0.5f, sy=baseY+1.58f, sh=0.62f;
+              float out=side?z+0.42f:z-0.42f;
+              static const uint8_t bladePalette[4][3]={{42,76,61},{48,64,91},{112,45,48},{126,83,47}};
+              const uint8_t *bp=bladePalette[(segmentHash>>10)&3u];
+              uint32_t face=shc(bp,0.98f,tr,tg,tb);
+              uint32_t edge=shc((const uint8_t[]){38,34,30},0.9f,tr,tg,tb);
+              if(side){
+                bk_quad(&roofb,v3(sx-0.07f,sy,z),v3(sx+0.07f,sy,z),v3(sx+0.07f,sy+sh,z),v3(sx-0.07f,sy+sh,z),0,0,1,1,edge,edge,edge,edge);
+                bk_quad(&roofb,v3(sx-0.07f,sy,out),v3(sx+0.07f,sy,out),v3(sx+0.07f,sy+sh,out),v3(sx-0.07f,sy+sh,out),0,0,1,1,face,face,face,face);
+              }else{
+                bk_quad(&roofb,v3(sx,sy,z-0.07f),v3(sx,sy,z+0.07f),v3(sx,sy+sh,z+0.07f),v3(sx,sy+sh,z-0.07f),0,0,1,1,edge,edge,edge,edge);
+                bk_quad(&roofb,v3(sx,sy,out-0.07f),v3(sx,sy,out+0.07f),v3(sx,sy+sh,out+0.07f),v3(sx,sy+sh,out-0.07f),0,0,1,1,face,face,face,face);
+              }
+            }
             /* Lewistown's older commercial blocks use pronounced masonry
              * cornices and stepped metal/terra-cotta trim. Add a restrained
              * projecting two-course cornice to taller exposed street fronts. */
