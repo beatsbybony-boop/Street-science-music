@@ -31,14 +31,16 @@ def test_missing_geojson_geometry_retries_arcgis_json(monkeypatch):
     def fake_urlopen(request, **kwargs):
         url=request.full_url
         calls.append(url)
-        if "f=json" in url:
+        from urllib.parse import urlparse, parse_qs
+        params = parse_qs(urlparse(url).query)
+        if "objectIds" in params:
             return Response({"features":[{
                 "attributes":{"OBJECTID":77,"NAME":"Recovered stream"},
                 "geometry":{"paths":[[[-8635000.0,4951000.0],[-8634900.0,4950100.0]]]}
             }]})
         return Response({"features":[{
-            "type":"Feature","id":77,"geometry":None,
-            "properties":{"OBJECTID":77,"NAME":"Recovered stream"}
+            "attributes":{"OBJECTID":77,"NAME":"Recovered stream"},
+            "geometry":None
         }]})
     monkeypatch.setattr(m.urllib.request,"urlopen",fake_urlopen)
     features=m.query(23,[-77.6,40.5,-77.5,40.6])
