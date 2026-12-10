@@ -582,6 +582,7 @@ extern const int16_t parked_pos[N_PARKED][4];
         ("Embassy Theatre", "embassy-theatre"),
         ("Lewistown Station", "lewistown-station"),
         ("Old Stone Arch Bridge", "old-stone-arch-bridge"),
+        ("Middle Road Speedway", "middle-road-speedway"),
     ]:
         road_node = landmark_nearest_node[landmark_key]
         road_neighbor = next((v for v in links[road_node] if v >= 0), None)
