@@ -9,16 +9,31 @@ from audit_candidate_road_centerline_grades import (
 )
 
 
+class Point:
+    def __init__(self, x, y):
+        self.x, self.y = x, y
+
+    def distance(self, other):
+        return ((self.x - other.x) ** 2 + (self.y - other.y) ** 2) ** 0.5
+
+
+class Line:
+    length = 10.0
+
+    def interpolate(self, fraction, normalized=True):
+        return Point(10.0 * fraction, 5.0)
+
+
 def test_bilinear_plane():
-    # z = 100 + 0.1*x - 0.2*y, sampled on a 10 m grid.
-    grid = [[100 + 0.1*x - 0.2*y for x in (0, 10)] for y in (0, 10)]
+    grid = [[100 + 0.1 * x - 0.2 * y for x in (0, 10)] for y in (0, 10)]
     assert abs(bilinear(grid, 0.5, 0.5) - 99.5) < 1e-9
 
 
-class Point:\n    def __init__(self, x, y): self.x, self.y = x, y\n    def distance(self, other): return ((self.x-other.x)**2 + (self.y-other.y)**2)**0.5\n\n\nclass Line:\n    length = 10.0\n    def interpolate(self, fraction, normalized=True): return Point(10.0*fraction, 5.0)\n\n\ndef test_centerline_grade_on_planar_surface():
+def test_centerline_grade_on_planar_surface():
     terrain = {
         "elevation_m": [[100.0, 101.0], [100.0, 101.0]],
-        "grid_width": 2, "grid_height": 2,
+        "grid_width": 2,
+        "grid_height": 2,
         "bounds_utm_m": [0.0, 0.0, 10.0, 10.0],
         "missing_vertex_count": 0,
     }
