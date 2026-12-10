@@ -146,3 +146,25 @@ The user explicitly approved using the current County GIS road/building geometry
 - Next validation: compile the provisional candidate for host and PSP, run map/traffic/gameplay smoke checks, inspect the six landmark camera scenes and road connectivity, then compare the resulting artifact against the legacy rollback build.
 
 This approval changes runtime selection policy only. It does not change the geographic source coordinates, falsely promote the alignment audit, or claim PSP/emulator playability.
+
+
+## Current host playable-map validation checkpoint — 2026-12-10
+
+Latest full host-preview workflow: run 48540523634, commit 8f3fcb28eb4a5e80b145c748ce57cc20fd97d6d7. Result: **success**. Host-code smoke workflow for the same commit also completed successfully.
+
+The generated 5 km candidate manifest reports:
+- 606 AI road-graph nodes, all 606 reachable; 1,818 undirected links.
+- The connected graph includes the synthetic Speedway entrance and oval loop.
+- 13,437 road raster tiles, 13,137 building tiles, and 221 named-street entries.
+- Landmark nearest-graph-node distances (tiles): Monument Square 2.23; Speedway 10.51; Mitchell Field 13.43; Embassy Theatre 2.67; Lewistown Station 8.73; Old Stone Arch Bridge 7.37.
+- Shortest graph-route distances from Monument Square (tiles): Monument Square 0.00; Speedway 375.38; Mitchell Field 136.48; Embassy Theatre 14.99; Lewistown Station 121.78; Old Stone Arch Bridge 219.60.
+- Speedway remains synthetic at tile (80, 408), with an access spur to the County road graph; its oval terrain relief is 3.097 m.
+- The preview script ran the traffic audit, spawned five traffic vehicles, executed a vehicle movement check (expect-moved 5), and rendered the candidate overview plus all six landmark scenes. The workflow's candidate renderer, road-graph smoke test, landmark-access test, and render-scene test all passed.
+
+This closes the current **host-side step 4 validation gate**: the candidate graph is connected, each named landmark has a graph route from Monument Square, and the host smoke scene demonstrates vehicle movement and landmark scene rendering. It does **not** mean the entire game has been manually driven end-to-end, nor does it establish PSP hardware/emulator compatibility. The PSP package still needs its own build and PPSSPP/device test.
+
+Remaining limitations:
+- Horizontal alignment remains provisional (alignment_verified: false); County orthophoto/road correspondence is not independent survey control.
+- Water and rail raster layers are empty in this candidate (water_tiles: 0, rail_tiles: 0); do not imply those layers are complete.
+- Road-grade audit remains diagnostic only: 13,013 road cells / 11,814 adjacent pairs sampled; P95 16.91%, P99 27.64%, maximum 58.67%; 206 clusters exceed the 20% hotspot threshold. These require review against road centerlines and orthophoto before terrain/road-grade acceptance.
+- Building cells still use procedural facade styles; landmark-specific architecture and PSP visual polish remain later work.
