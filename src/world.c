@@ -581,6 +581,14 @@ void world_draw(V3 eye,V3 fwd,float tm){
           uint32_t farc=shc(roofcol[rf],0.78f*roofTone,tr,tg,tb);
           bk_quad(&roofb,v3(x0,H,z0),v3(x1,H,z0),v3(x1,ridge,midz),v3(x0,ridge,midz),0,0,(e-tx+1)*0.5f,0.25f,nearc,nearc,nearc,nearc);
           bk_quad(&roofb,v3(x1,H,z1),v3(x0,H,z1),v3(x0,ridge,midz),v3(x1,ridge,midz),0,0,(e-tx+1)*0.5f,0.25f,farc,farc,farc,farc);
+          /* A narrow raised ridge cap hides the roof-plane seam and gives
+           * the gabled homes a finished shingle/ridge-line silhouette. */
+          uint32_t ridgecap=shc((const uint8_t[]){82,79,78},0.94f*roofTone,tr,tg,tb);
+          float ridgeZ0=midz-0.105f, ridgeZ1=midz+0.105f;
+          float ridgeY=ridge+0.045f;
+          bk_quad(&roofb,v3(x0,ridgeY,ridgeZ0),v3(x1,ridgeY,ridgeZ0),
+            v3(x1,ridgeY,ridgeZ1),v3(x0,ridgeY,ridgeZ1),0,0,(e-tx+1)*0.5f,1,
+            ridgecap,ridgecap,ridgecap,ridgecap);
           /* Close the gable ends with simple shaded triangular panels. */
           uint32_t endc=shc(wallcol[st],0.82f,tr,tg,tb);
           Vtx *g0=bk_add(&roofb,3);
