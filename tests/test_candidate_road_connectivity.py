@@ -59,6 +59,20 @@ def validate(candidate_path, manifest_path, max_landmark_distance=12.0):
     landmarks = manifest.get("landmarks", {})
     if not landmarks:
         raise AssertionError("runtime manifest has no landmark coordinates")
+    graph_nodes = manifest.get("road_graph_nodes")
+    graph_connected = manifest.get("road_graph_connected_nodes")
+    if not isinstance(graph_nodes, int) or graph_nodes <= 0:
+        raise AssertionError("runtime manifest has no valid AI road-graph node count")
+    if graph_connected != graph_nodes or manifest.get("road_graph_connected") is not True:
+        raise AssertionError(
+            f"AI road graph is disconnected: {graph_connected} of {graph_nodes} nodes reachable"
+        )
+    graph_distances = manifest.get("landmark_nearest_graph_node_distance_tiles")
+    if not isinstance(graph_distances, dict) or set(graph_distances) != set(landmarks):
+        raise AssertionError("manifest is missing nearest AI-graph-node distances for landmarks")
+    for name, distance in graph_distances.items():
+        if not isinstance(distance, (int, float)) or not math.isfinite(distance) or distance < 0:
+            raise AssertionError(f"{name} has an invalid nearest AI-graph-node distance")
     distances = {}
     for name, point in landmarks.items():
         distance = nearest_road_distance(road, point)
@@ -72,6 +86,9 @@ def validate(candidate_path, manifest_path, max_landmark_distance=12.0):
         "road_cells": sum(sum(bool(value) for value in row) for row in road),
         "eight_connected_components": len(components),
         "largest_component_cells": components[0],
+        "road_graph_nodes": graph_nodes,
+        "road_graph_connected_nodes": graph_connected,
+        "landmark_nearest_graph_node_distance_tiles": graph_distances,
         "landmark_nearest_road_distance_tiles": distances,
     }
 
