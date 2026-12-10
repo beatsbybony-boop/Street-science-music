@@ -20,6 +20,30 @@ static int facade_alt_style(int style){
 }
 #define PX(r,g,b) RGBA(r,g,b,255)
 static int clampi(int v){return v<0?0:v>255?255:v;}
+static void make_grass(uint32_t *p){
+  /* Low-contrast, seamless turf with broad color drift and fine grass flecks.
+   * Keep the palette restrained so large PSP terrain areas don't look noisy. */
+  for(int y=0;y<64;y++) for(int x=0;x<64;x++){
+    float broad=sinf(x*0.09817f)*sinf(y*0.09817f)*3.0f
+               +sinf((x+y)*0.14726f)*2.0f;
+    unsigned h=hash2(x,y);
+    int grain=(int)(h%9u)-4;
+    int fleck=((h>>8)%23u==0u)?3:0;
+    int v=(int)broad+grain+fleck;
+    p[y*64+x]=PX(clampi(70+v),clampi(108+v),clampi(49+v));
+  }
+  /* Sparse paired blades add texture at close range without harsh speckle. */
+  for(int y=0;y<64;y++) for(int x=0;x<64;x++){
+    unsigned h=hash2(x*3+11,y*3+29);
+    if((h%37u)==0u){
+      int xx=(x+1+(int)((h>>8)%3u))&63;
+      int yy=(y+(int)((h>>12)%3u))&63;
+      uint32_t c=p[yy*64+xx];
+      int r=c&255,g=(c>>8)&255,b=(c>>16)&255;
+      p[yy*64+xx]=PX(clampi(r-3),clampi(g+5),clampi(b-2));
+    }
+  }
+}
 static void make_asphalt(uint32_t *p){
   /* Seamless, low-contrast asphalt: aggregate grain, broad worn patches and
    * hairline repairs. Periodic coordinates keep the 64px tile clean at edges. */
@@ -221,7 +245,7 @@ void world_init(void){
     if(seam){ int r=150+(int)(rnd()%5),g=149+(int)(rnd()%5),b=145+(int)(rnd()%5); buf[y*64+x]=PX(r,g,b); }
   }
   tex_ground[1]=gfx_tex_create(n,n,buf,1); /* fine concrete sidewalk */
-  noise_tex(buf,n,70,112,48,16,1); for(int i=0;i<160;i++){ int x=rnd()%64,y=rnd()%64; buf[y*64+x]=PX(54+rnd()%30,100+rnd()%40,40); } tex_ground[2]=gfx_tex_create(n,n,buf,1); /* grass */
+  make_grass(buf); tex_ground[2]=gfx_tex_create(n,n,buf,1); /* seamless natural grass */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++){ int w=(int)(sinf(x*0.4f+y*0.2f)*10+sinf(y*0.55f)*8); buf[y*64+x]=PX(clampi(40+w),clampi(86+w),clampi(124+w)); } tex_ground[3]=gfx_tex_create(n,n,buf,1); /* water */
   noise_tex(buf,n,128,104,72,14,1); tex_ground[4]=gfx_tex_create(n,n,buf,1);                                                                  /* dirt */
   noise_tex(buf,n,112,108,102,22,1); tex_ground[5]=gfx_tex_create(n,n,buf,1);                                                                 /* gravel */
