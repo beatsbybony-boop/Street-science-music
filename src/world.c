@@ -98,7 +98,26 @@ static const uint8_t wallcol[18][3]={{150,68,52},{126,52,44},{196,170,124},{176,
 static const uint8_t roofcol[14][3]={{74,72,78},{150,152,156},{96,120,150},{80,110,84},{176,150,110},{150,60,52},{80,88,100},{100,76,60},{150,170,170},{150,150,150},{120,120,126},{150,130,110},{170,170,172},{130,126,120}};
 static void make_facade(uint32_t*p,int style,int night,int gf,int house){
   const uint8_t*w=wallcol[style]; unsigned seed=style*77+night*5+gf; rs=seed*9973+1;
-  for(int y=0;y<64;y++)for(int x=0;x<64;x++){ int d=(int)(rnd()%9)-4; if((y%8)==7)d-=10; if(((y/8)&1?(x+4):x)%16==15)d-=8; p[y*64+x]=PX(clampi(w[0]+d),clampi(w[1]+d),clampi(w[2]+d)); }
+  /* Give each material family its own restrained surface rhythm instead of
+   * applying the same generic mortar grid to every building in town. */
+  for(int y=0;y<64;y++)for(int x=0;x<64;x++){
+    int d=(int)(rnd()%9)-4, mat=style%6, joint=0;
+    if(mat<=1){ /* running-bond brick */
+      int row=y%6, bx=(x+((y/6)&1?5:0))%10;
+      if(row==5)joint-=8;
+      if(bx==9)joint-=7;
+    }else if(mat==2||mat==3){ /* larger cut-stone / block masonry */
+      if(y%12==11)joint-=9;
+      if(((y/12)&1?(x+8):x)%20==19)joint-=7;
+    }else if(mat==4){ /* narrow horizontal clapboard siding */
+      if(y%7==6)joint-=8;
+      if((x%23==0)&&((y/7)%3==1))joint-=3;
+    }else{ /* mottled stucco: no conspicuous repeating mortar */
+      d+=(int)(hash2(x/4,y/4)%5u)-2;
+      if((x%16==0)&&(y%16==0))joint-=2;
+    }
+    p[y*64+x]=PX(clampi(w[0]+d+joint),clampi(w[1]+d+joint),clampi(w[2]+d+joint));
+  }
   if(!gf){ /* style-dependent upper-storey sash proportions */
     int win_x[2], win_w=(style%3==0)?14:((style%3==1)?18:16);
     int y0=(style%4==0)?14:12, ht=(style%4==0)?32:36;
