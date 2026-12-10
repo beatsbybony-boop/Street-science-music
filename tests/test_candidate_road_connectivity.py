@@ -73,6 +73,12 @@ def validate(candidate_path, manifest_path, max_landmark_distance=12.0):
     for name, distance in graph_distances.items():
         if not isinstance(distance, (int, float)) or not math.isfinite(distance) or distance < 0:
             raise AssertionError(f"{name} has an invalid nearest AI-graph-node distance")
+    route_distances = manifest.get("landmark_route_distance_from_monument_tiles")
+    if not isinstance(route_distances, dict) or set(route_distances) != set(landmarks):
+        raise AssertionError("manifest is missing Monument Square-to-landmark driving route distances")
+    for name, distance in route_distances.items():
+        if not isinstance(distance, (int, float)) or not math.isfinite(distance) or distance < 0:
+            raise AssertionError(f"{name} has no valid drivable route from Monument Square")
     distances = {}
     for name, point in landmarks.items():
         distance = nearest_road_distance(road, point)
@@ -88,7 +94,7 @@ def validate(candidate_path, manifest_path, max_landmark_distance=12.0):
         "largest_component_cells": components[0],
         "road_graph_nodes": graph_nodes,
         "road_graph_connected_nodes": graph_connected,
-        "landmark_nearest_graph_node_distance_tiles": graph_distances,
+        "landmark_nearest_graph_node_distance_tiles": graph_distances,\n        "landmark_route_distance_from_monument_tiles": route_distances,
         "landmark_nearest_road_distance_tiles": distances,
     }
 
