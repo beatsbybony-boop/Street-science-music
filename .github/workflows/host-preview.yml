@@ -233,12 +233,17 @@ jobs:
       - name: Audit road grades against candidate LiDAR terrain
         if: steps.gis-cache.outputs.cache-hit != 'true' && (steps.build-terrain.outcome == 'success' || steps.historical-terrain.outcome == 'success')
         run: python3 tools/audit_candidate_road_grades.py --candidate build/lewistown_new_map_candidate.json --terrain build/lewistown_terrain_candidate.json --out build/candidate_road_grade_audit.json
-      - name: Test multi-scale road centerline grade audit
-        if: steps.gis-cache.outputs.cache-hit != 'true'
-        run: python3 tests/test_candidate_road_centerline_grades.py
+      - name: Compile and test multi-scale road centerline grade audit
+        run: |
+          python3 -m py_compile tools/audit_candidate_road_centerline_grades.py tests/test_candidate_road_centerline_grades.py
+          python3 tests/test_candidate_road_centerline_grades.py
       - name: Audit LiDAR grades along source road centerlines
-        if: steps.gis-cache.outputs.cache-hit != 'true' && (steps.build-terrain.outcome == 'success' || steps.historical-terrain.outcome == 'success')
-        run: python3 tools/audit_candidate_road_centerline_grades.py --roads build/lewistown_combined_roads.geojson --terrain build/lewistown_terrain_candidate.json --out build/candidate_road_centerline_grade_audit.json
+        run: |
+          if [ -s build/lewistown_combined_roads.geojson ] && [ -s build/lewistown_terrain_candidate.json ]; then
+            python3 tools/audit_candidate_road_centerline_grades.py --roads build/lewistown_combined_roads.geojson --terrain build/lewistown_terrain_candidate.json --out build/candidate_road_centerline_grade_audit.json
+          else
+            echo 'Centerline grade audit skipped: source road or terrain candidate unavailable.'
+          fi
       - name: Compile isolated full-scale runtime map candidate
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: |
