@@ -58,7 +58,7 @@ def query(layer_id, bbox):
     params={"where":"1=1",
             "geometry":json.dumps({"xmin":bbox[0],"ymin":bbox[1],"xmax":bbox[2],"ymax":bbox[3],"spatialReference":{"wkid":4269}}),
             "geometryType":"esriGeometryEnvelope","inSR":4269,"spatialRel":"esriSpatialRelIntersects",
-            "outFields":"*","returnGeometry":"true","returnTrueCurves":"false","outSR":3857,"f":"geojson"}
+            "outFields":"*","returnGeometry":"true","returnTrueCurves":"false","outSR":3857,"f":"json"}
     url=f"{ROOT}/{layer_id}/query?"+urllib.parse.urlencode(params)
     req=urllib.request.Request(url,headers={"User-Agent":"StreetSciencePSP-map-builder/1.0"})
     # PASDA's public ArcGIS service occasionally returns transient HTTP 5xx
