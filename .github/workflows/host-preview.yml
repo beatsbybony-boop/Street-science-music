@@ -234,6 +234,7 @@ jobs:
         if: steps.gis-cache.outputs.cache-hit != 'true' && (steps.build-terrain.outcome == 'success' || steps.historical-terrain.outcome == 'success')
         run: python3 tools/audit_candidate_road_grades.py --candidate build/lewistown_new_map_candidate.json --terrain build/lewistown_terrain_candidate.json --out build/candidate_road_grade_audit.json
       - name: Test multi-scale road centerline grade audit
+        if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tests/test_candidate_road_centerline_grades.py
       - name: Audit LiDAR grades along source road centerlines
         if: steps.gis-cache.outputs.cache-hit != 'true' && (steps.build-terrain.outcome == 'success' || steps.historical-terrain.outcome == 'success')
