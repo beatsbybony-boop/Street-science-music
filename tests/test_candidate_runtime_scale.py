@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guard the fresh-map scale declaration and opt-in PSP build wiring."""
+"""Guard the fresh-map scale declaration and default PSP build wiring."""
 import importlib.util
 from pathlib import Path
 
@@ -9,6 +9,7 @@ spec = importlib.util.spec_from_file_location(
 )
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
+
 
 def test_runtime_street_label_contract():
     names = ["", "MAIN STREET", "WATER STREET"]
@@ -43,14 +44,17 @@ def main():
     assert "build/map_data_candidate.o" in makefile
     assert "src/map_data.o" in makefile
     assert makefile.index("CFLAGS =") < makefile.index("CFLAGS += -DFRESH_MAP_CANDIDATE")
-    # Generated 5 km map becomes the normal build; legacy remains fallback.
-    assert "FRESH_MAP_CANDIDATE ?= $(if $(wildcard build/map_data_candidate.h),1,0)" in makefile
-    assert makefile.index("OBJS = src/main_psp.o src/game.o src/world.o src/model.o src/gfx_psp.o build/map_data_candidate.o") < makefile.index("else\nOBJS = src/main_psp.o")
+    # Generated 5 km map is the default when present; explicit legacy rollback remains.
+    assert "FRESH_MAP_CANDIDATE ?= $(if $(filter 1,$(LEGACY_MAP)),0,$(if $(wildcard build/map_data_candidate.h),1,0))" in makefile
+    assert "make LEGACY_MAP=1" in makefile
+    candidate_objects = "OBJS = src/main_psp.o src/game.o src/world.o src/model.o src/gfx_psp.o build/map_data_candidate.o"
+    assert makefile.index(candidate_objects) < makefile.index("else\nOBJS = src/main_psp.o")
     workflow = (ROOT / ".github" / "workflows" / "host-preview.yml").read_text()
     compile_line = next(line for line in workflow.splitlines() if "game_host_candidate" in line and line.strip().startswith("run: gcc"))
     assert "-DTS=9.765625f" not in compile_line
     assert "-DFRESH_MAP_CANDIDATE" in compile_line
-    print("candidate scale and opt-in PSP build contract passed")
+    print("candidate scale and default PSP build contract passed")
+
 
 if __name__ == "__main__":
     main()
