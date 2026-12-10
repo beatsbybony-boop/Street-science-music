@@ -569,13 +569,13 @@ void world_draw(V3 eye,V3 fwd,float tm){
         float roofTone=0.92f+(hash2(tx,ty)%17)*0.01f;
         uint32_t rc=shc(roofcol[rf],0.95f*roofTone,tr,tg,tb); float x0=tx*TS,x1=(e+1)*TS,z0=ty*TS,z1=(ty+1)*TS;
         int residential=(st==17||st==16||st==6||st==7||st==8);
+        /* Share the deterministic roof pitch with the chimney placement
+         * below so its base follows the exact roof plane. */
+        float pitch=0.88f+(float)((facadeHash>>3)&7u)*0.055f;
         if(residential){
           /* Gabled roof planes give detached homes a distinct silhouette.
            * The ridge follows the long frontage run; the two pitches share
            * the same muted roof material and remain inside the existing batch. */
-          /* Small deterministic pitch differences keep neighboring houses
-           * from sharing one repeated roof silhouette. */
-          float pitch=0.88f+(float)((facadeHash>>3)&7u)*0.055f;
           float ridge=H+pitch, midz=(z0+z1)*0.5f;
           uint32_t nearc=shc(roofcol[rf],0.96f*roofTone,tr,tg,tb);
           uint32_t farc=shc(roofcol[rf],0.78f*roofTone,tr,tg,tb);
