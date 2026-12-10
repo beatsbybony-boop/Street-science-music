@@ -409,10 +409,19 @@ def main():
     # spawn anchor to each landmark's nearest graph node. These are graph path
     # lengths, not straight-line proximity estimates.
     landmark_nearest_node = {}
+    landmark_access_distance = {}
     for name, (lx, ly) in zip(landmark_names, spots):
-        landmark_nearest_node[name] = min(
+        nearest = min(
             range(len(nodes)),
             key=lambda i: math.hypot(nodes[i][0] / SUB - lx, nodes[i][1] / SUB - ly)
+        )
+        landmark_nearest_node[name] = nearest
+        # Include the off-network connector from the landmark coordinate to
+        # its nearest drivable graph node. Without this access leg, comparing
+        # graph-node-to-graph-node distance against landmark-to-landmark
+        # straight-line distance can produce an impossible short route.
+        landmark_access_distance[name] = math.hypot(
+            nodes[nearest][0] / SUB - lx, nodes[nearest][1] / SUB - ly
         )
     spawn_node = landmark_nearest_node["Monument Square"]
     route_distance = {spawn_node: 0.0}
@@ -431,7 +440,11 @@ def main():
                 route_distance[v] = candidate_distance
                 heapq.heappush(queue, (candidate_distance, v))
     landmark_route_distance = {
-        name: round(route_distance[node_id], 2)
+        name: round(
+            landmark_access_distance["Monument Square"]
+            + route_distance[node_id]
+            + landmark_access_distance[name], 2
+        )
         for name, node_id in landmark_nearest_node.items()
         if node_id in route_distance
     }
@@ -456,7 +469,11 @@ def main():
                     distances[v] = candidate_distance
                     heapq.heappush(pending, (candidate_distance, v))
         landmark_pairwise_route_distance[source_name] = {
-            target_name: round(distances[target_node], 2)
+            target_name: round(
+                landmark_access_distance[source_name]
+                + distances[target_node]
+                + landmark_access_distance[target_name], 2
+            )
             for target_name, target_node in landmark_nearest_node.items()
             if target_node in distances
         }
