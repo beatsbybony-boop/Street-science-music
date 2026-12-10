@@ -54,12 +54,12 @@ def esri_geometry_to_geojson(geometry):
     return None
 
 
-def query(layer_id, bbox):
+def query(layer_id, bbox, service_root=ROOT, input_wkid=4269):
     params={"where":"1=1",
-            "geometry":json.dumps({"xmin":bbox[0],"ymin":bbox[1],"xmax":bbox[2],"ymax":bbox[3],"spatialReference":{"wkid":4269}}),
-            "geometryType":"esriGeometryEnvelope","inSR":4269,"spatialRel":"esriSpatialRelIntersects",
+            "geometry":json.dumps({"xmin":bbox[0],"ymin":bbox[1],"xmax":bbox[2],"ymax":bbox[3],"spatialReference":{"wkid":input_wkid}}),
+            "geometryType":"esriGeometryEnvelope","inSR":input_wkid,"spatialRel":"esriSpatialRelIntersects",
             "outFields":"*","returnGeometry":"true","returnTrueCurves":"false","outSR":3857,"f":"json"}
-    url=f"{ROOT}/{layer_id}/query?"+urllib.parse.urlencode(params)
+    url=f"{service_root}/{layer_id}/query?"+urllib.parse.urlencode(params)
     req=urllib.request.Request(url,headers={"User-Agent":"StreetSciencePSP-map-builder/1.0"})
     # PASDA's public ArcGIS service occasionally returns transient HTTP 5xx
     # responses. Retry those failures with bounded backoff; fail loudly on
@@ -100,7 +100,7 @@ def query(layer_id, bbox):
             "outSR": 3857,
             "f": "json",
         }
-        fallback_url = f"{ROOT}/{layer_id}/query?" + urllib.parse.urlencode(fallback_params)
+        fallback_url = f"{service_root}/{layer_id}/query?" + urllib.parse.urlencode(fallback_params)
         fallback_req = urllib.request.Request(
             fallback_url, headers={"User-Agent": "StreetSciencePSP-map-builder/1.0"}
         )
@@ -153,11 +153,30 @@ def main():
     a=p.parse_args()
     if a.bbox[0]>=a.bbox[2] or a.bbox[1]>=a.bbox[3]: p.error("bbox must have positive area")
     layers={name:query(layer,a.bbox) for name,layer in LAYERS.items()}
-    result={"metadata":{"source":ROOT,"query_crs":"EPSG:4269","output_crs":"EPSG:3857","bbox":a.bbox,
+    provenance={name:"PA Atlas 2011" for name in LAYERS}
+    # Use current official services when the legacy atlas is absent or returns
+    # records without geometry. Both fallbacks return ArcGIS JSON coordinates.
+    if not any(feature.get("geometry") for feature in layers["active_rail"] + layers["inactive_rail"]):
+        rail_root="https://apps.pasda.psu.edu/arcgis/rest/services/pasda/PennDOT/MapServer"
+        rail=query(22,a.bbox,rail_root,4269)
+        for feature in rail:
+            props=feature.setdefault("properties",{})
+            props["source"]="PennDOT Pa Rail Lines 2026_07"
+            props["operational_status"]="unknown"
+        layers["rail_unknown"]=rail
+        provenance["rail_unknown"]="PennDOT Pa Rail Lines 2026_07"
+    if not any(feature.get("geometry") for feature in layers["flowline"]):
+        hydro_root="https://gis.dep.pa.gov/depgisprd/rest/services/DepBaseLayers/NHD_DEP_STREAMS/MapServer"
+        streams=query(0,a.bbox,hydro_root,4326)
+        for feature in streams:
+            feature.setdefault("properties",{})["source"]="Pennsylvania DEP NHD Streams"
+        layers["flowline"]=streams
+        provenance["flowline"]="Pennsylvania DEP NHD Streams"
+    result={"metadata":{"source":ROOT,"fallback_sources":provenance,"query_crs":"EPSG:4269; DEP stream fallback EPSG:4326","output_crs":"EPSG:3857","bbox":a.bbox,
                         "counts":{name:len(items) for name,items in layers.items()},
-                        "geometry_counts":{name:sum(1 for item in items if item["geometry"]) for name,items in layers.items()},
-                        "missing_geometry_counts":{name:sum(1 for item in items if not item["geometry"]) for name,items in layers.items()},
-                        "note":"PA Atlas 2011 layer vintage; use County imagery and field checks for current rail status."},
+                        "geometry_counts":{name:sum(1 for item in items if item.get("geometry")) for name,items in layers.items()},
+                        "missing_geometry_counts":{name:sum(1 for item in items if not item.get("geometry")) for name,items in layers.items()},
+                        "note":"PennDOT fallback rail status is unknown; do not label active/inactive without verification."},
             "layers":layers}
     out=Path(a.out);out.parent.mkdir(parents=True,exist_ok=True)
     out.write_text(json.dumps(result,separators=(",",":"))+"\n",encoding="utf-8")
