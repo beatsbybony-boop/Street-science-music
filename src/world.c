@@ -317,16 +317,38 @@ static void make_facade(uint32_t*p,int style,int night,int gf,int house){
   } else if(!house){ /* shopfront: big glass window, door, awning */
     uint8_t aw[3]={(uint8_t)(style*53%200+40),(uint8_t)(style*91%200+40),(uint8_t)(style*29%200+40)};
     for(int y=0;y<64;y++)for(int x=0;x<64;x++){ if(y>=40&&y<46){ int s=((x/6)&1); p[y*64+x]=s?PX(aw[0],aw[1],aw[2]):PX(235,235,230); if(y>=44)p[y*64+x]=PX(aw[0]*60/100,aw[1]*60/100,aw[2]*60/100);} }
-    for(int y=14;y<40;y++)for(int x=4;x<62;x++){ int door=x>=40&&x<54; if(door){ p[y*64+x]=PX(70,48,36); if(y>=20&&y<34&&x>=43&&x<51)p[y*64+x]=night?PX(255,214,130):PX(110,130,150); if(y==28&&x==51)p[y*64+x]=PX(220,200,80);} else if(x<38){ int g=(y-14)*40/26; int lit=night; p[y*64+x]=lit?PX(255,clampi(226-g),clampi(160-g)):PX(clampi(100+(40-g)),clampi(124+(40-g)),clampi(150+(30-g))); if(x==20||y==14)p[y*64+x]=PX(40,40,46);} }
+    /* Vary the entrance bay by storefront style: older narrow shops keep a
+     * side door, while wider plate-glass fronts shift it toward the center. */
+    int doorL=(style%3==0)?40:((style%3==1)?46:34), doorR=doorL+14;
+    int glassR=doorL-2;
+    for(int y=14;y<40;y++)for(int x=4;x<62;x++){
+      int door=x>=doorL&&x<doorR;
+      if(door){
+        p[y*64+x]=PX(70,48,36);
+        if(y>=20&&y<34&&x>=doorL+3&&x<doorR-3)
+          p[y*64+x]=night?PX(255,214,130):PX(110,130,150);
+        if(y==28&&x==doorR-4)p[y*64+x]=PX(220,200,80);
+      }else if(x<glassR){
+        int g=(y-14)*40/26, lit=night;
+        p[y*64+x]=lit?PX(255,clampi(226-g),clampi(160-g)):
+          PX(clampi(100+(40-g)),clampi(124+(40-g)),clampi(150+(30-g)));
+        if(x==20||y==14)p[y*64+x]=PX(40,40,46);
+      }
+    }
     /* Give the ground-floor shopfront a believable masonry frame:
      * heavier end piers, a shallow lintel, and finer transom/mullion lines.
      * These stay in the existing facade texture and preserve the same UVs. */
     for(int y=14;y<62;y++) for(int x=0;x<4;x++) p[y*64+x]=PX(clampi(w[0]*72/100),clampi(w[1]*72/100),clampi(w[2]*72/100));
     for(int y=14;y<62;y++) for(int x=60;x<64;x++) p[y*64+x]=PX(clampi(w[0]*72/100),clampi(w[1]*72/100),clampi(w[2]*72/100));
     for(int x=4;x<60;x++){ p[14*64+x]=PX(clampi(w[0]*58/100),clampi(w[1]*58/100),clampi(w[2]*58/100)); p[15*64+x]=PX(clampi(w[0]+34),clampi(w[1]+34),clampi(w[2]+34)); }
-    for(int x=6;x<38;x+=8) for(int y=16;y<39;y++) p[y*64+x]=PX(42,48,54);
-    for(int x=6;x<38;x++) p[20*64+x]=PX(42,48,54);
-    for(int y=16;y<39;y++) p[y*64+38]=PX(clampi(w[0]*55/100),clampi(w[1]*55/100),clampi(w[2]*55/100));
+    for(int x=6;x<glassR;x+=((style%2)?7:9))
+      for(int y=16;y<39;y++) p[y*64+x]=PX(42,48,54);
+    for(int x=6;x<glassR;x++) p[20*64+x]=PX(42,48,54);
+    for(int y=16;y<39;y++) p[y*64+glassR]=PX(clampi(w[0]*55/100),clampi(w[1]*55/100),clampi(w[2]*55/100));
+    /* Door jamb, threshold and a small transom distinguish the entry bay. */
+    for(int y=16;y<40;y++) { p[y*64+doorL-1]=PX(clampi(w[0]*58/100),clampi(w[1]*58/100),clampi(w[2]*58/100)); p[y*64+doorR]=PX(clampi(w[0]*58/100),clampi(w[1]*58/100),clampi(w[2]*58/100)); }
+    for(int x=doorL;x<doorR;x++) p[16*64+x]=PX(48,44,40);
+    for(int x=doorL;x<doorR;x++) p[39*64+x]=PX(58,54,48);
     for(int y=46;y<64;y++)for(int x=0;x<64;x++) if(y>=62) p[y*64+x]=PX(70,70,76);
   } else { /* house ground floor: window + door */
     for(int y=12;y<48;y++)for(int x=8;x<22;x++) p[y*64+x]=night?PX(255,216,140):PX(100,126,150);
