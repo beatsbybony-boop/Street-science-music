@@ -11,6 +11,47 @@ int tex_shadow, tex_font, tex_glow; float daylight=0.75f; int world_R=40;
 static int tex_ground[8], tex_roof, tex_curb, tex_fac[18][2][2]; /* style,night,gf */
 static unsigned rs=12345; static unsigned rnd(void){ rs=rs*1664525u+1013904223u; return rs>>8; }
 static unsigned hash2(int x,int y){ unsigned h=x*374761393u+y*668265263u; h=(h^(h>>13))*1274126177u; return h^(h>>16); }
+static void make_asphalt(uint32_t *p){
+  /* Seamless, low-contrast asphalt: aggregate grain, broad worn patches and
+   * hairline repairs. Periodic coordinates keep the 64px tile clean at edges. */
+  for(int y=0;y<64;y++) for(int x=0;x<64;x++){
+    float a=sinf((float)x*0.19635f)*sinf((float)y*0.19635f);
+    float b=sinf((float)(x+y)*0.09817f)*sinf((float)(x-y)*0.13090f);
+    unsigned h=hash2(x,y);
+    int grain=(int)(h%11u)-5;
+    int worn=(int)(a*3.0f+b*2.0f);
+    int shade=grain+worn;
+    p[y*64+x]=PX(clampi(65+shade),clampi(65+shade),clampi(70+shade));
+  }
+  /* A few subtle repaired areas with feathered edges; toroidal distance
+   * makes every patch repeat seamlessly instead of creating tile borders. */
+  for(int n=0;n<5;n++){
+    unsigned h=hash2(n*19+7,n*31+13);
+    int cx=(int)(h%64u),cy=(int)((h>>8)%64u),rx=5+(int)((h>>16)%8u),ry=3+(int)((h>>24)%5u);
+    for(int y=0;y<64;y++)for(int x=0;x<64;x++){
+      int dx=abs(x-cx); if(dx>32)dx=64-dx;
+      int dy=abs(y-cy); if(dy>32)dy=64-dy;
+      float q=(float)(dx*dx)/(rx*rx)+(float)(dy*dy)/(ry*ry);
+      if(q<1.0f){
+        int edge=(int)((1.0f-q)*5.0f);
+        uint32_t *c=&p[y*64+x];
+        int r=(*c)&255,g=(*c>>8)&255,b=(*c>>16)&255;
+        *c=PX(clampi(r-2+edge),clampi(g-2+edge),clampi(b-2+edge));
+      }
+    }
+  }
+  /* Fine sealed cracks, with endpoints wrapped at the tile boundary. */
+  for(int n=0;n<7;n++){
+    unsigned h=hash2(n*43+5,n*17+29);
+    int x=(int)(h%64u),y=(int)((h>>8)%64u);
+    int dx=(h&0x10000u)?1:0,dy=dx?0:1,len=5+(int)((h>>20)%13u);
+    for(int k=0;k<len;k++){
+      int xx=(x+dx*k)&63,yy=(y+dy*k)&63;
+      uint32_t *c=&p[yy*64+xx];
+      *c=PX(((*c)&255)-8,((*c>>8)&255)-8,((*c>>16)&255)-8);
+    }
+  }
+}
 /* Pick a neighboring façade treatment from the same material family. This
  * reuses the existing PSP texture set while preventing long blocks of mapped
  * buildings from sharing identical window and storefront layouts. */
@@ -113,7 +154,7 @@ static void facade_post(uint32_t*p,int style,int night,int gf,int house){
 }
 void world_init(void){
   uint32_t buf[64*64]; int n=64;
-  rs=1; noise_tex(buf,n,66,66,72,8,1); for(int y=0;y<64;y++)for(int x=0;x<64;x++){ float w=sinf(x*0.2f)*sinf(y*0.17f)*7+((x%32)<9?-6:0); int d=(int)w; buf[y*64+x]=PX(clampi((buf[y*64+x]&255)+d+6),clampi(((buf[y*64+x]>>8)&255)+d+4),clampi(((buf[y*64+x]>>16)&255)+d)); } for(int i=0;i<30;i++){ int x=rnd()%64,y=rnd()%64,l=4+rnd()%10; for(int k=0;k<l&&x+k<64;k++)buf[y*64+x+k]=PX(46,46,50); } tex_ground[0]=gfx_tex_create(n,n,buf,1);                      /* asphalt */
+  make_asphalt(buf); tex_ground[0]=gfx_tex_create(n,n,buf,1); /* seamless worn asphalt */
   noise_tex(buf,n,178,176,170,5,1);
   /* Fine, staggered concrete joints instead of oversized square slabs.
    * The previous 32px grid repeated at the map tile scale and made every
