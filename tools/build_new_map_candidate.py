@@ -186,7 +186,7 @@ def build(source, anchor, buildings=None, hydro_rail=None):
     hydro_missing_geometry_counts = {}
     if hydro_rail:
         for layer_name, target in (("waterbody", water_grid), ("active_rail", rail_grid),
-                                   ("inactive_rail", rail_grid), ("flowline", stream_grid)):
+                                   ("inactive_rail", rail_grid), ("rail_unknown", rail_grid), ("flowline", stream_grid)):
             features = hydro_rail.get("layers", {}).get(layer_name, [])
             hydro_source_counts[layer_name] = len(features)
             hydro_geometry_counts[layer_name] = sum(1 for feature in features if feature.get("geometry"))
