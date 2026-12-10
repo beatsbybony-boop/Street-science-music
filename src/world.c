@@ -776,6 +776,14 @@ void world_draw(V3 eye,V3 fwd,float tm){
           uint32_t timber=C3(104*tr,72*tg,48*tb);
           uint32_t steel=C3(154*tr,158*tg,164*tb);
           if(along_x){
+            /* Continuous crushed-stone ballast keeps the two rails visually tied
+             * together across tile seams. Keep it just above the terrain. */
+            uint32_t ballast=C3(112*tr,108*tg,101*tb);
+            bk_quad(&rail_b,v3(ax,ground_y(ax,az+2.30f)+0.022f,az+2.30f),
+              v3(ax+TS,ground_y(ax+TS,az+2.30f)+0.022f,az+2.30f),
+              v3(ax+TS,ground_y(ax+TS,az+0.10f)+0.022f,az+0.10f),
+              v3(ax,ground_y(ax,az+0.10f)+0.022f,az+0.10f),0,0,1,1,
+              ballast,ballast,ballast,ballast);
             for(float sx=0.34f;sx<TS;sx+=0.78f){
               float x=ax+sx, half=0.12f;
               float za=az+0.24f, zb=az+2.16f;
@@ -792,6 +800,12 @@ void world_draw(V3 eye,V3 fwd,float tm){
             bk_quad(&rail_b,v3(ax,ground_y(ax,zB)+0.105f,zB),v3(ax+TS,ground_y(ax+TS,zB)+0.105f,zB),
               v3(ax+TS,ground_y(ax+TS,zA)+0.105f,zA),v3(ax,ground_y(ax,zA)+0.105f,zA),0,0,1,1,steel,steel,steel,steel);
           }else{
+            uint32_t ballast=C3(112*tr,108*tg,101*tb);
+            bk_quad(&rail_b,v3(ax+2.30f,ground_y(ax+2.30f,az)+0.022f,az),
+              v3(ax+0.10f,ground_y(ax+0.10f,az)+0.022f,az),
+              v3(ax+0.10f,ground_y(ax+0.10f,az+TS)+0.022f,az+TS),
+              v3(ax+2.30f,ground_y(ax+2.30f,az+TS)+0.022f,az+TS),0,0,1,1,
+              ballast,ballast,ballast,ballast);
             for(float sz=0.34f;sz<TS;sz+=0.78f){
               float z=az+sz, half=0.12f;
               float xa=ax+0.24f, xb=ax+2.16f;
