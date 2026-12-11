@@ -29,6 +29,12 @@ def main():
     assert "for nx,ny,ni in road_node_tiles" in SOURCE
     assert "connect_graph(entry_idx,access_graph_node)" in SOURCE
     assert "connect_graph(loop_indices[k],loop_indices[(k+1)%8])" in SOURCE
+    assert "sector_samples = []" in SOURCE
+    assert "for sy in range(4):" in SOURCE
+    assert "for sx in range(4):" in SOURCE
+    assert "full-map road movement coverage too sparse" in SOURCE
+    assert 'manifest["full_map_drive_smoke_sectors"] = sector_samples' in SOURCE
+    assert '"mark-position", "run 30 0 0 1", "expect-moved 0.75"' in SOURCE
     assert "links.extend([[-1]*6 for _ in range(9)])" in SOURCE
     print("Fresh-map Speedway coordinate guard passed.")
 
