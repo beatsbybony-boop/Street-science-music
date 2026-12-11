@@ -23,9 +23,9 @@ run 12 0 -1 1
 expect 0 1228.8 0 1228.8
 
 # Speedway venue views: inspect the actual synthetic oval center, grandstand and paddock.
-tp 80.5 408.5 3.1415927
+tp 80.5 399.5 3.1415927
 shot artifacts/15-speedway-grandstand.ppm
-tp 80.5 422.0 0
+tp 80.5 417.5 0
 shot artifacts/16-speedway-paddock.ppm
 
 # Speedway access road: verify the remote venue remains connected to the rural town-road network.
