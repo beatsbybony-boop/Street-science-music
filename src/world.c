@@ -501,11 +501,12 @@ static void road_patch(Bk *b,float x0,float x1,float z0,float z1,
     for(int k=1;k<n-1;k++){
       RoadPt p[3]={out[0],out[k],out[k+1]}; Vtx *v=bk_add(b,3);
       for(int j=0;j<3;j++){
-        float t=p[j].cov;
-        int ar=asphalt&255,ag=(asphalt>>8)&255,ab=(asphalt>>16)&255;
-        int sr=shoulder&255,sg=(shoulder>>8)&255,sb=(shoulder>>16)&255;
-        uint32_t col=RGBA((int)(sr+(ar-sr)*t),(int)(sg+(ag-sg)*t),(int)(sb+(ab-sb)*t),255);
-        v[j]=(Vtx){p[j].u,p[j].v,col,p[j].x,ground_y(p[j].x,p[j].z)+0.012f,p[j].z};
+        /* Coverage controls the clipped road silhouette only.  Once a
+         * vertex is inside that silhouette it must carry the asphalt
+         * material; blending it back toward the concrete shoulder paints
+         * broad tan seams across narrow roads and junction corners. */
+        v[j]=(Vtx){p[j].u,p[j].v,asphalt,p[j].x,
+                   ground_y(p[j].x,p[j].z)+0.012f,p[j].z};
       }
     }
   }
