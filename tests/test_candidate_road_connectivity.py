@@ -59,6 +59,34 @@ def nearest_road_distance(road, point):
     return best
 
 
+def validate_drive_sector_coverage(manifest, minimum_sectors=12):
+    """Require broad spatial coverage by real-edge driving smoke checks."""
+    samples = manifest.get("full_map_drive_smoke_sectors")
+    if not isinstance(samples, list):
+        raise AssertionError("manifest has no full-map driving sector samples")
+    sectors = []
+    for sample in samples:
+        sector = sample.get("sector") if isinstance(sample, dict) else None
+        if (not isinstance(sector, list) or len(sector) != 2
+                or any(not isinstance(v, int) or v < 0 or v > 3 for v in sector)):
+            raise AssertionError(f"invalid full-map driving sector sample: {sample!r}")
+        if not isinstance(sample.get("node"), int) or not isinstance(sample.get("neighbor"), int):
+            raise AssertionError(f"sector {sector} has no real graph edge")
+        if sample["node"] == sample["neighbor"]:
+            raise AssertionError(f"sector {sector} has a self-linked driving edge")
+        sectors.append(tuple(sector))
+    if len(sectors) != len(set(sectors)):
+        raise AssertionError("full-map driving sector samples contain duplicates")
+    if len(sectors) < minimum_sectors:
+        raise AssertionError(
+            f"full-map driving coverage is too sparse: {len(sectors)} of 16 sectors"
+        )
+    declared = manifest.get("full_map_drive_smoke_sector_count")
+    if declared is not None and declared != len(sectors):
+        raise AssertionError("declared full-map driving sector count does not match samples")
+    return len(sectors)
+
+
 def validate(candidate_path, manifest_path, max_landmark_distance=12.0):
     candidate = load(candidate_path)
     manifest = load(manifest_path)
@@ -67,6 +95,7 @@ def validate(candidate_path, manifest_path, max_landmark_distance=12.0):
     landmarks = manifest.get("landmarks", {})
     if not landmarks:
         raise AssertionError("runtime manifest has no landmark coordinates")
+    drive_sector_count = validate_drive_sector_coverage(manifest)
     graph_nodes = manifest.get("road_graph_nodes")
     graph_connected = manifest.get("road_graph_connected_nodes")
     if not isinstance(graph_nodes, int) or graph_nodes <= 0:
@@ -124,6 +153,7 @@ def validate(candidate_path, manifest_path, max_landmark_distance=12.0):
         "ai_road_graph_nodes": graph_nodes,
         "ai_road_graph_connected_nodes": graph_connected,
         "ai_road_graph_connected": True,
+        "full_map_drive_smoke_sector_count": drive_sector_count,
         "landmark_nearest_graph_node_distance_tiles": graph_distances,
         "landmark_route_distance_from_monument_tiles": route_distances,
         "landmark_nearest_road_distance_tiles": distances,
@@ -131,11 +161,37 @@ def validate(candidate_path, manifest_path, max_landmark_distance=12.0):
     }
 
 
+def test_drive_sector_coverage():
+    manifest = {"full_map_drive_smoke_sectors": [
+        {"sector": [i % 4, i // 4], "node": i, "neighbor": i + 1}
+        for i in range(12)
+    ]}
+    assert validate_drive_sector_coverage(manifest) == 12
+    manifest["full_map_drive_smoke_sectors"].append(
+        {"sector": [0, 0], "node": 20, "neighbor": 21}
+    )
+    try:
+        validate_drive_sector_coverage(manifest)
+    except AssertionError as exc:
+        assert "duplicates" in str(exc)
+    else:
+        raise AssertionError("duplicate sectors were accepted")
+    try:
+        validate_drive_sector_coverage({"full_map_drive_smoke_sectors": [
+            {"sector": [0, 0], "node": 0, "neighbor": 1}
+        ]})
+    except AssertionError as exc:
+        assert "too sparse" in str(exc)
+    else:
+        raise AssertionError("sparse sector coverage was accepted")
+
+
 def main():
     if len(sys.argv) != 3:
         raise SystemExit(
             "usage: test_candidate_road_connectivity.py CANDIDATE_JSON MANIFEST_JSON"
         )
+    test_drive_sector_coverage()
     result = validate(sys.argv[1], sys.argv[2])
     print(json.dumps(result, indent=2))
     print("fresh-map AI road connectivity and landmark access passed")
