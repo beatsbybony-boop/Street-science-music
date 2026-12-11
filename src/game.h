@@ -13,6 +13,7 @@ void game_debug_host_car_at(float tx,float ty,float yaw);
 int game_debug_traffic_audit(void);
 int game_debug_traffic_spawn(int target);
 int game_debug_traffic_check(void);
+int game_debug_car_collision_test(void);
 #endif
 void game_debug_set_time(float hour);
 void game_debug_open_trade(void);
