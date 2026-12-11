@@ -644,9 +644,19 @@ extern const int16_t parked_pos[N_PARKED][4];
                     f"carat {px/(SUB*1.0):.4f} {py/(SUB*1.0):.4f} {yaw:.5f}",
                     "mark-position", "run 30 0 0 1", "expect-moved 0.75",
                 ])
-    if len(sector_samples) < 8:
-        raise ValueError(f"full-map road movement coverage too sparse: {len(sector_samples)} sectors")
+    sector_ids = [tuple(sample["sector"]) for sample in sector_samples]
+    if len(sector_ids) != len(set(sector_ids)):
+        raise ValueError("full-map road movement coverage contains duplicate sectors")
+    # A connected graph alone does not prove that the whole 5 km map can be
+    # driven. Require at least 12 of the 16 sectors to have a real road edge
+    # exercised by the host smoke script; remaining sectors may be road-free.
+    if len(sector_samples) < 12:
+        raise ValueError(
+            f"full-map road movement coverage too sparse: {len(sector_samples)} of 16 sectors"
+        )
     manifest["full_map_drive_smoke_sectors"] = sector_samples
+    manifest["full_map_drive_smoke_sector_count"] = len(sector_samples)
+    manifest["full_map_drive_smoke_sector_grid"] = [4, 4]
     for name,(lx,ly) in zip(landmark_scene_names,spots):
         # Find a clear south-side observation tile. A fixed offset can still
         # land inside a neighboring building, water channel, or rail corridor.
