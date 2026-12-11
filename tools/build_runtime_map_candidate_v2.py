@@ -69,37 +69,32 @@ def grid_rows(grid, fn):
     return "{\n"+",\n".join("{"+",".join(fn(v) for v in row)+"}" for row in grid)+"\n}"
 
 def build_frontage_walk_grid(road, building, water, rail, speedway_track):
-    """Add restrained sidewalk aprons beside mapped buildings near streets.
+    """Pave only the road-facing cell between a building and a nearby road.
 
-    At this map scale a single tile is about 9.77 m, so only footprint-edge
-    cells are paved; open yards and parks remain grass rather than filling
-    every empty parcel with concrete.
+    The 9.765625 m candidate raster is too coarse for a full sidewalk apron:
+    dilating every footprint by a 3x3 block made concrete yards nearly 20 m
+    deep. A frontage cell must touch a building on one side and a road on
+    another, leaving yards and non-street-facing sides as their original land.
     """
     walk = [[0] * SIZE for _ in range(SIZE)]
+    directions = ((0, -1), (1, 0), (0, 1), (-1, 0))
     for y in range(SIZE):
         for x in range(SIZE):
             if not building[y][x]:
                 continue
-            near_road = False
-            for oy in range(-2, 3):
-                for ox in range(-2, 3):
-                    if abs(ox) + abs(oy) > 2:
-                        continue
-                    xx, yy = x + ox, y + oy
-                    if 0 <= xx < SIZE and 0 <= yy < SIZE and road[yy][xx]:
-                        near_road = True
-                        break
-                if near_road:
-                    break
-            if not near_road:
-                continue
-            for oy in (-1, 0, 1):
-                for ox in (-1, 0, 1):
-                    xx, yy = x + ox, y + oy
-                    if not (0 <= xx < SIZE and 0 <= yy < SIZE):
-                        continue
-                    if building[yy][xx] or road[yy][xx] or water[yy][xx] or rail[yy][xx] or speedway_track[yy][xx]:
-                        continue
+            for bx, by in directions:
+                xx, yy = x + bx, y + by
+                if not (0 <= xx < SIZE and 0 <= yy < SIZE):
+                    continue
+                if (building[yy][xx] or road[yy][xx] or water[yy][xx]
+                        or rail[yy][xx] or speedway_track[yy][xx]):
+                    continue
+                road_facing = any(
+                    0 <= xx + rx < SIZE and 0 <= yy + ry < SIZE
+                    and road[yy + ry][xx + rx]
+                    for rx, ry in directions
+                )
+                if road_facing:
                     walk[yy][xx] = 1
     return walk
 
