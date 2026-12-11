@@ -57,7 +57,7 @@ Do not use those marks as accepted fit or holdout points yet.
 
 The runtime candidate builder previously merged every OSM flowline cell into the
 full-tile water raster. This made 3,360 narrow-stream cells render as approximately
-9.77 m square water tiles. Commit `6e1e854c4246618cc7254315825cba5a04f00da7`
+9.77 m square water tiles. The stream/waterbody separation fix (commit `be67b2f3be724d4069d3f902f25a007509375f71`)
 separates the stream and waterbody rasters; regression tests passed in host-code smoke
 and host-preview workflows. Streams remain available as a separate layer for later
 narrow-channel rendering. This is a visual/data classification correction, not a
@@ -76,3 +76,40 @@ georeference change.
    Keep the current origin and runtime rollback path unchanged until then.
 
 Current gates: `alignment_verified=false`; terrain baking remains unauthorized.
+
+
+## Additional authoritative-source search (2026-12-11)
+
+A further search identified two useful official resources, but neither has yet supplied
+accepted control coordinates for this map:
+
+- PennDOT's Surveying and Mapping Manual describes passive control marks and explicitly
+  identifies PennDOT PAMS alongside NGS Data Explorer and NGS datasheets as a resource
+  for locating survey-control marks. The current PAMS site exposes a Survey Control
+  search by station name, project SR, and NGS PID. This is the next source to query for
+  Mifflin County / Lewistown marks; merely finding the portal does not establish that
+  any suitable marks exist in the 5 km map extent.
+- PASDA lists a 2025 Mifflin County parcel dataset and links its ArcGIS REST service.
+  Mifflin County also publishes its own GIS web mapping viewer and parcel viewer. These
+  may help identify the parcel/building footprint corresponding to the Embassy Theatre's
+  confirmed 6 South Main Street address. Parcel geometry is useful for resolving which
+  building the address refers to, but parcel boundaries are assessment mapping and are
+  not survey-control points.
+
+The County's GIS data agreement explicitly says its data is representative and not for
+legal use, and disclaims accuracy warranties. Treat parcel/footprint geometry as a
+feature-identification aid, not a geodetic checkpoint.
+
+Sources:
+- PennDOT Surveying and Mapping Manual: https://www.pa.gov/content/dam/copapwp-pagov/en/penndot/documents/public/pubsforms/publications/pub%20122.pdf
+- PennDOT PAMS Survey Control portal: https://www.surveycontrol.penndot.pa.gov/m.home.html
+- PASDA 2025 Mifflin County parcels: https://www.pasda.psu.edu/uci/DataSummary.aspx?dataset=1791
+- Mifflin County GIS web mapping: https://www.mifflincountypa.gov/gis/gis-web-mapping-e6e7ebd4f48c759be2a76b51e7892840
+- Mifflin County GIS data agreement: https://www.mifflincountypa.gov/gis/gis-data-agreement
+
+Next technical action: query PAMS for control stations in Mifflin County, then obtain
+datasheets and check coordinate datum, survey method, recovery date, condition, and
+distribution before considering any point for fit or holdout. In parallel, identify the
+Embassy parcel/building footprint from County GIS and compare its actual footprint with
+the two conflicting public map coordinates. Do not move the candidate origin based on
+either unverified source.
