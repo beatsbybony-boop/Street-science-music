@@ -203,6 +203,24 @@ int game_debug_traffic_check(void){
   fprintf(stderr,"traffic simulation: spawned=%d alive=%d moved=%d min_displacement=%.2f max_displacement=%.2f\\n",traffic_test_count,alive,moved,minmove,maxmove);
   return alive==traffic_test_count&&moved==traffic_test_count?traffic_test_count:-1;
 }
+int game_debug_car_collision_test(void){
+  memset(cars,0,sizeof cars);
+  memset(peds,0,sizeof peds);
+  V3 origin=tilev(100.0f,100.0f);
+  Car*a=&cars[0],*b=&cars[1];
+  a->used=b->used=1; a->ai=AI_PLAYER; b->ai=AI_PARKED;
+  a->kind=b->kind=CK_SEDAN; a->p=origin;
+  b->p=v3add(origin,v3(2.2f,0,0));
+  a->yaw=b->yaw=1.5707963f; a->v=12.0f; b->v=0.0f;
+  a->hp=b->hp=100.0f;
+  car_collisions(0.0f);
+  float dx=b->p.x-a->p.x,dz=b->p.z-a->p.z;
+  float distance=sqrtf(dx*dx+dz*dz);
+  if(distance<3.29f||a->hp>=100.0f||b->hp>=100.0f||
+     a->v>=12.0f||b->v<=0.0f) return -1;
+  fprintf(stderr,"vehicle collision passed: separation=%.2f m player_hp=%.1f other_hp=%.1f\n",distance,a->hp,b->hp);
+  return 1;
+}
 #endif
 static void car_ai(Car*c,float dt){
   if(c->ai==AI_TRAFFIC){ V3 a=tilev(node_pos[c->na][0]/64.0f,node_pos[c->na][1]/64.0f),b=tilev(node_pos[c->nb][0]/64.0f,node_pos[c->nb][1]/64.0f); V3 ab=v3sub(b,a); float len=v3len(ab)+0.01f; V3 dir=v3mul(ab,1/len);
