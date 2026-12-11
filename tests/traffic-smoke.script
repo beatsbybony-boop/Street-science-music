@@ -3,3 +3,4 @@ traffic-audit
 traffic-spawn 5
 run 90 0 0 0
 traffic-check
+collision-check
