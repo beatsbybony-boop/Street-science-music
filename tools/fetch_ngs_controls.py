@@ -148,8 +148,6 @@ def collect_controls(bbox, noaa_fetcher=fetch_noaa_controls, pasda_fetcher=fetch
             attempts.append({"source": label, "status": "success", "raw_count": len(raw),
                              "usable_coordinate_count": len(rows)})
             all_controls.extend(rows)
-            if rows:
-                break
         except Exception as exc:
             attempts.append({"source": label, "status": "unavailable", "error": str(exc)})
     # Deduplicate repeated marks while retaining the best first-seen provenance.
@@ -169,14 +167,14 @@ def audit(candidate_path, output_path, opener=urllib.request.urlopen):
     def noaa(b): return fetch_noaa_controls(b, opener=opener)
     def pasda(b): return fetch_pasda_controls(b, opener=opener)
     controls, attempts = collect_controls(bbox, noaa_fetcher=noaa, pasda_fetcher=pasda)
-    report = {"source": "NOAA NGS Data Explorer with PASDA NGS monumentation fallback",
+    report = {"source": "NOAA NGS Data Explorer and PASDA NGS monumentation layer (queried independently)",
               "service_urls": [NOAA_SERVICE, PASDA_SERVICE],
               "candidate": str(candidate_path), "candidate_bbox_wgs84": bbox,
               "source_attempts": attempts,
               "raw_feature_count": sum(x.get("raw_count", 0) for x in attempts),
               "usable_coordinate_count": len(controls), "controls": controls,
               "alignment_verified": False, "runtime_integration_authorized": False,
-              "scope_note": "This is an authoritative control-mark inventory, not a surveyed alignment solution. NOAA NGS is queried directly first; the PASDA NGS layer is a fallback. Only explicitly ADJUSTED positions with a populated order are provisionally eligible for checkpoint review; all other position sources require datasheet review. SCALED/map-scaled positions are ineligible. The API provides limited attributes; consult each full datasheet for recovery history and complete accuracy metadata. A mark inventory alone does not prove County road or orthophoto alignment; independent checkpoints and residual analysis are still required."}
+              "scope_note": "This is an authoritative control-mark inventory, not a surveyed alignment solution. NOAA NGS and the PASDA NGS monumentation layer are queried independently and their results are deduplicated by PID. Only explicitly ADJUSTED positions with a populated order are provisionally eligible for checkpoint review; all other position sources require datasheet review. SCALED/map-scaled positions are ineligible. The API provides limited attributes; consult each full datasheet for recovery history and complete accuracy metadata. A mark inventory alone does not prove County road or orthophoto alignment; independent checkpoints and residual analysis are still required."}
     out = Path(output_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
