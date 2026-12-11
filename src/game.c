@@ -378,7 +378,7 @@ void game_frame(const Pad*p,float dt){
     if(daylight<0.5f){ float k=(0.5f-daylight)*2; gfx_blend(1); glow_quad(v3(lamps[i].x+sinf(ang+1.5708f)*0.95f,ground_y(lamps[i].x,lamps[i].z)+5.7f,lamps[i].z+cosf(ang+1.5708f)*0.95f),1.4f,RGBA(255,230,160,(int)(200*k))); Vtx*v=gfx_alloc(6); uint32_t gc=RGBA(255,220,140,(int)(90*k)); float y=ground_y(lamps[i].x,lamps[i].z)+0.05f; V3 c=v3(lamps[i].x+sinf(ang+1.5708f)*2,y,lamps[i].z+cosf(ang+1.5708f)*2); float r=5; v[0]=(Vtx){0,0,gc,c.x-r,y,c.z-r};v[1]=(Vtx){1,0,gc,c.x+r,y,c.z-r};v[2]=(Vtx){1,1,gc,c.x+r,y,c.z+r};v[3]=v[0];v[4]=v[2];v[5]=(Vtx){0,1,gc,c.x-r,y,c.z+r}; gfx_tex(tex_glow); gfx_tris(v,6); gfx_blend(0); } }
   }
   /* Speedway paddock, grandstand, race-control tower and perimeter lights. */
-  for(int si=0;si<6;si++) if(spot_name[si]&&!strcmp(spot_name[si],"Middle Road Speedway")){
+  for(int si=0;si<6;si++) if(spot_name[si]&&!strcmp(spot_name[si],"MIDDLE ROAD SPEEDWAY")){
     float sx=(spot_pos[si][0]+0.5f)*TS,sz=(spot_pos[si][1]+0.5f)*TS;
     float dx=sx-eye.x,dz=sz-eye.z;
     if(dx*dx+dz*dz<360.0f*360.0f){
