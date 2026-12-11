@@ -45,6 +45,22 @@ def runtime_street_labels(candidate):
     return names, grid
 
 
+def hydro_grids(candidate):
+    """Keep polygon waterbodies and line waterways as separate raster layers.
+
+    The runtime ground map has one full-tile water class. Promoting a one-cell
+    OSM flowline to that class paints an entire ~9.77 m tile as water and can
+    turn narrow streams into a checkerboard of blue terrain. Flowlines remain
+    available for a later narrow-channel renderer and are not waterbody cells.
+    """
+    water = candidate["water_grid"]
+    streams = candidate.get("stream_grid", [[0] * SIZE for _ in range(SIZE)])
+    for name, grid in (("water_grid", water), ("stream_grid", streams)):
+        if len(grid) != SIZE or any(len(row) != SIZE for row in grid):
+            raise ValueError(f"{name} must be a 512x512 raster")
+    return water, streams
+
+
 def world_scale_define():
     """Emit the physical tile scale consumed by the runtime world layer."""
     return f"#define MAP_METRES_PER_TILE {MPT:.9f}f"
@@ -220,13 +236,9 @@ def main():
         links.append(nbr+[-1]*(6-len(nbr)))
     if len(nodes)>30000: raise ValueError("road graph exceeds PSP node-index limit")
     gis_core_nodes=len(nodes)
-    road=cand["road_grid"]; building=cand["building_grid"]; water=cand["water_grid"]; rail=cand["rail_grid"]
+    road=cand["road_grid"]; building=cand["building_grid"]; rail=cand["rail_grid"]
+    water, streams = hydro_grids(cand)
     street_names, street_grid = runtime_street_labels(cand)
-    # OSM flowlines are rasterized separately so they can be audited; render them as narrow water channels in the candidate.
-    streams=cand.get("stream_grid", [[0]*SIZE for _ in range(SIZE)])
-    for yy in range(SIZE):
-        for xx in range(SIZE):
-            if streams[yy][xx]: water[yy][xx]=1
     # Mark graph nodes on the raster so map validation can verify road access.
     for sx,sy in nodes:
         x=min(SIZE-1,sx//SUB); y=min(SIZE-1,sy//SUB); road[y][x]=1
