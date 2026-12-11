@@ -24,7 +24,7 @@ candidate-map residuals and must not be interpreted as alignment error.
 | Landmark | Existing candidate reference | Additional published reference | Difference | Interpretation |
 |---|---|---|---:|---|
 | Monument Square | 40.59761, -77.57488 | PA historical-marker listing gives 40.59761, -77.57488 | 0 m | Corroborates the origin coordinate; it is the anchor, not a holdout. |
-| Embassy Theatre | Mapcarta/OSM point 40.59696, -77.57429 | National Register listing coordinate 40.596944, -77.576111 | about 154 m | Material disagreement. Do not average these values or use the NRHP listing coordinate as a surveyed point without checking the nomination map/building location. |
+| Embassy Theatre | Mapcarta/OSM point 40.59696, -77.57429 | coordinate published in the National Register listing index 40.596944, -77.576111 | about 154 m | Material disagreement. The NPS asset record confirms the address (6 S. Main St.) but its nomination PDF is not digitized; the indexed coordinate is not verified as a surveyed building point. Do not average the values or use it as a control. |
 | Lewistown Station | 40.58820, -77.58030 | Mapcarta/OSM point 40.58819, -77.58010; Amtrak confirms the station address is 150 Helen Street | about 17 m between coordinate pairs | Plausible corroboration, but the Mapcarta point is OSM-derived and Amtrak's page supplies an address rather than an independent surveyed coordinate. |
 | Mitchell Field | 40.59113, -77.56368 | Mapcarta/OSM point 40.59113, -77.56368 | 0 m | Same mapped point repeated; not an independent holdout. |
 | Old Stone Arch Bridge | 40.58454, -77.55650 | National Register listing coordinate 40.58444, -77.55639 | about 14.5 m | Close cross-source agreement, but the published coordinate is rounded and not a survey monument coordinate. |
@@ -38,7 +38,7 @@ Sources:
 - Lewistown Amtrak station address: https://www.amtrak.com/stations/lew.html
 - Lewistown Station public map point: https://mapcarta.com/N7024572469
 - Mitchell Field public map point: https://mapcarta.com/W119971834
-- Old Stone Arch Bridge National Register coordinate: https://en.wikipedia.org/wiki/Old_Stone_Arch_Bridge_(Lewistown,_Pennsylvania)
+- Old Stone Arch Bridge National Register coordinate as published in the listing: https://en.wikipedia.org/wiki/Old_Stone_Arch_Bridge_(Lewistown,_Pennsylvania)
 - Old Stone Arch Bridge marker: https://www.hmdb.org/m.asp?m=24239
 
 ## NOAA NGS control screening
