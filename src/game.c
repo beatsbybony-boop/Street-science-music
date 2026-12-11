@@ -141,6 +141,7 @@ static void step_car(Car*c,float dt,float thr,float brk,float steer_in,float hb)
   if(car_hits_solid(c)){ c->p=old; if(fabsf(c->v)>6){ c->hp-=fabsf(c->v)*0.6f; shake=0.3f; if(c->ai==AI_PLAYER){ pl.hp-=fabsf(c->v)*0.35f; } } c->v*=-0.25f; }
   c->p.y=ground_y(c->p.x,c->p.z);
   c->spin+=c->v*dt/0.42f; c->roll+=((-yr*sp*0.012f)-c->roll)*dt*6; c->pitch+=((thr>0?-0.02f:brk>0?0.03f:0)-c->pitch)*dt*5; }
+static void car_collisions(float dt);
 static int traffic_choose_next(int junction,int previous,V3 incoming){
   int links=0; while(links<6&&node_link[junction][links]>=0)links++;
   int next=-1; float best=-2.0f;
