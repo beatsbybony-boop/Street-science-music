@@ -252,3 +252,12 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - Several of the most extreme multi-scale readings are reported on US Highway 322. These values are not accepted as verified road grades: the map alignment remains provisional, and the 9.77 m terrain grid may alias bridges, cuts, embankments, or local DEM features.
 - Decision: do not flatten terrain, adjust road heights, or promote the LiDAR candidate into a verified terrain surface from these diagnostics alone. Keep the current alignment frozen. The next terrain task is to visually inspect the worst multi-scale road segments against county orthophoto and elevation contours, then distinguish real slopes from road/DEM sampling mismatches.
 - The diagnostic report is from the successful host-preview run for code commit `f3f94a7ceecaada2a88caef5f035ede028398848`; no runtime map or terrain data was modified by this QA review.
+
+
+## LiDAR road-grade hotspot overlay review (2026-12-11)
+
+- Overlaid the highest 10 m, 30 m, and 100 m road-centerline grade samples from the host-preview audit onto the county orthophoto/alignment overlay. This is a visual diagnostic only; no map geometry, terrain heights, or runtime data were changed.
+- The short-interval outliers cluster along the western US 322 corridor and near the southern/eastern highway/river crossing area. The orthophoto shows these points in a mix of wooded hillside, highway embankment/interchange, and river-crossing context rather than a uniform downtown street grid.
+- The persistent 100 m US 322 outliers (approximately 25–28%) remain a concern because they span longer distances; they cannot be dismissed as single-cell noise. However, the overlay is not sufficient to distinguish a real steep grade from a horizontal road/DEM registration offset or bridge/embankment sampling mismatch.
+- Decision: keep the LiDAR terrain candidate diagnostic-only and do not flatten or bake it into runtime. Next validation must compare the DEM hillshade/contours and road centerline alignment at these exact corridors, then inspect a longitudinal elevation profile before any terrain correction.
+- The map alignment remains provisional. This review does not certify the 5 km map georeference or terrain elevations.
