@@ -15,7 +15,7 @@ static const int glo[N_GOODS]={15000,1500,1000,600,300,10,5000}, ghi[N_GOODS]={2
 static const uint8_t gbias[6][N_GOODS]={{100,100,100,100,100,100,100},{105,135,90,100,95,100,115},{95,100,100,110,125,90,90},{125,90,130,100,100,100,105},{80,95,95,90,85,130,125},{100,85,90,75,80,80,80}};
 #define N_MODELS 12
 static CarModel models[N_MODELS]; static Humanoid bony, npc[6];
-static Mesh tree_m, lamp_m, hydrant_m;
+static Mesh tree_m, lamp_m, hydrant_m, speedway_m;
 static Car cars[N_CARS]; static Ped peds[N_PEDS];
 static struct { V3 p; float yaw, hp; int car; float punch; int dead; float dead_t; float walk; } pl;
 static struct { int cash, debt, day, inv[N_GOODS], price[6][N_GOODS], last_spot, space, ended; } G;
@@ -53,6 +53,44 @@ static void build_props(void){
   m_tube(&tree_m,v3(0,0,0),v3(0,2.6f,0),0.18f,0.12f,RGBA(86,60,40,255),6,1);
   m_blob(&tree_m,v3(0,3.8f,0),v3(1.7f,1.6f,1.7f),RGBA(56,110,46,255),5,8); m_blob(&tree_m,v3(0.6f,4.6f,0.3f),v3(1.2f,1.1f,1.2f),RGBA(70,128,56,255),4,8); m_blob(&tree_m,v3(-0.7f,4.3f,-0.4f),v3(1.1f,1.0f,1.1f),RGBA(48,98,42,255),4,8);
   m_tube(&lamp_m,v3(0,0,0),v3(0,5.6f,0),0.06f,0.045f,RGBA(50,52,58,255),6,1); m_tube(&lamp_m,v3(0,5.6f,0),v3(0.9f,5.9f,0),0.04f,0.04f,RGBA(50,52,58,255),5,1); m_box(&lamp_m,v3(0.95f,5.82f,0),v3(0.5f,0.1f,0.22f),RGBA(70,72,80,255)); m_box(&lamp_m,v3(0.95f,5.74f,0),v3(0.4f,0.04f,0.16f),RGBA(255,236,170,255));
+  /* Synthetic short-track venue dressing, positioned around the Speedway
+   * landmark rather than baked into the road/terrain raster. All dimensions
+   * are metres; keep the oval itself and its access spur unobstructed. */
+  {
+    uint32_t steel=RGBA(58,64,72,255), roof=RGBA(76,82,88,255);
+    uint32_t concrete=RGBA(112,112,108,255), red=RGBA(150,48,38,255);
+    uint32_t seat=RGBA(190,72,42,255), white=RGBA(205,205,194,255);
+    /* Raised grandstand: stepped seating, rear concourse and canopy. */
+    m_box(&speedway_m,v3(0,5.0f,-132),v3(58,1.2f,8),concrete);
+    for(int row=0;row<5;row++)
+      m_box(&speedway_m,v3(0,7.0f+row*1.45f,-125.0f-row*2.2f),
+            v3(54,0.55f,1.25f),row&1?white:seat);
+    m_box(&speedway_m,v3(0,15.0f,-136),v3(60,0.8f,2.0f),steel);
+    for(int col=-5;col<=5;col++)
+      m_box(&speedway_m,v3(col*10.0f,11.0f,-134),v3(0.35f,5.0f,0.35f),steel);
+    /* Pit/paddock garages along the southern apron. */
+    m_box(&speedway_m,v3(0,3.2f,132),v3(48,3.2f,9),concrete);
+    for(int bay=0;bay<6;bay++){
+      float x=-40.0f+bay*16.0f;
+      m_box(&speedway_m,v3(x,3.0f,122.7f),v3(6.4f,2.5f,0.22f),steel);
+      m_box(&speedway_m,v3(x,2.1f,122.35f),v3(4.8f,1.45f,0.12f),red);
+      m_box(&speedway_m,v3(x,5.9f,132),v3(7.4f,0.35f,9.4f),roof);
+    }
+    /* Race-control / timing tower beside the grandstand. */
+    m_box(&speedway_m,v3(65,8,-130),v3(6,8,6),concrete);
+    m_box(&speedway_m,v3(65,17,-130),v3(7,1,7),roof);
+    m_box(&speedway_m,v3(65,11,-123.7f),v3(4.8f,2.0f,0.18f),white);
+    /* Outer safety fence and light standards. */
+    m_box(&speedway_m,v3(-65,2.2f,0),v3(0.35f,2.2f,92),steel);
+    m_box(&speedway_m,v3(65,2.2f,0),v3(0.35f,2.2f,92),steel);
+    m_box(&speedway_m,v3(0,2.2f,-112),v3(66,2.2f,0.35f),steel);
+    m_box(&speedway_m,v3(0,2.2f,112),v3(66,2.2f,0.35f),steel);
+    for(int lx=-1;lx<=1;lx+=2)for(int lz=-1;lz<=1;lz+=2){
+      float x=lx*72.0f,z=lz*112.0f;
+      m_tube(&speedway_m,v3(x,0,z),v3(x,25,z),0.38f,0.22f,steel,6,1);
+      m_box(&speedway_m,v3(x,25.5f,z),v3(3.0f,0.45f,1.0f),white);
+    }
+  }
 }
 /* ---------- cars ---------- */
 static const uint32_t carcol[]={RGBA(190,40,40,255),RGBA(40,70,160,255),RGBA(230,230,230,255),RGBA(30,30,34,255),RGBA(60,120,70,255),RGBA(220,190,60,255),RGBA(120,120,128,255),RGBA(150,90,40,255)};
@@ -338,6 +376,16 @@ void game_frame(const Pad*p,float dt){
     if(bx0<0)bx0=0;if(by0<0)by0=0;if(bx1>=prop_bw)bx1=prop_bw-1;if(by1>=prop_bh)by1=prop_bh-1;
     for(int by=by0;by<=by1;by++)for(int bx=bx0;bx<=bx1;bx++)for(int i=lamp_heads[by*prop_bw+bx];i>=0;i=lamp_next[i]){float dx=lamps[i].x-eye.x,dz=lamps[i].z-eye.z;if(dx*dx+dz*dz>90*90||dx*fw.x+dz*fw.z<-5)continue;float M[16],Rr[16],T[16];int ty=(int)(lamps[i].z/TS),tx=(int)(lamps[i].x/TS);float ang=tile_road(tx+1,ty)?-1.5708f:tile_road(tx-1,ty)?1.5708f:tile_road(tx,ty+1)?3.14159f*0:0;mat_trans(T,lamps[i].x,ground_y(lamps[i].x,lamps[i].z),lamps[i].z);mat_roty(Rr,ang+1.5708f);mat_mul(M,T,Rr);mesh_draw(&lamp_m,M,amb,1,1,1);
     if(daylight<0.5f){ float k=(0.5f-daylight)*2; gfx_blend(1); glow_quad(v3(lamps[i].x+sinf(ang+1.5708f)*0.95f,ground_y(lamps[i].x,lamps[i].z)+5.7f,lamps[i].z+cosf(ang+1.5708f)*0.95f),1.4f,RGBA(255,230,160,(int)(200*k))); Vtx*v=gfx_alloc(6); uint32_t gc=RGBA(255,220,140,(int)(90*k)); float y=ground_y(lamps[i].x,lamps[i].z)+0.05f; V3 c=v3(lamps[i].x+sinf(ang+1.5708f)*2,y,lamps[i].z+cosf(ang+1.5708f)*2); float r=5; v[0]=(Vtx){0,0,gc,c.x-r,y,c.z-r};v[1]=(Vtx){1,0,gc,c.x+r,y,c.z-r};v[2]=(Vtx){1,1,gc,c.x+r,y,c.z+r};v[3]=v[0];v[4]=v[2];v[5]=(Vtx){0,1,gc,c.x-r,y,c.z+r}; gfx_tex(tex_glow); gfx_tris(v,6); gfx_blend(0); } }
+  }
+  /* Speedway paddock, grandstand, race-control tower and perimeter lights. */
+  for(int si=0;si<6;si++) if(spot_name[si]&&!strcmp(spot_name[si],"Middle Road Speedway")){
+    float sx=(spot_pos[si][0]+0.5f)*TS,sz=(spot_pos[si][1]+0.5f)*TS;
+    float dx=sx-eye.x,dz=sz-eye.z;
+    if(dx*dx+dz*dz<360.0f*360.0f){
+      float M[16]; mat_trans(M,sx,ground_y(sx,sz),sz);
+      mesh_draw(&speedway_m,M,amb,1,1,1);
+    }
+    break;
   }
   /* markers */ for(int s=0;s<6;s++){ float mx=(spot_pos[s][0]+0.5f)*TS,mz=(spot_pos[s][1]+0.5f)*TS; V3 mp=v3(mx,ground_y(mx,mz)+0.1f,mz); if(v3len(v3sub(mp,eye))<200) draw_marker(mp,tm,RGBA(255,210,40,255)); }
   float hx=(svc_pos[3][0]+0.5f)*TS,hz=(svc_pos[3][1]+0.5f)*TS; V3 hp_=v3(hx,ground_y(hx,hz)+0.1f,hz); draw_marker(hp_,tm,RGBA(60,230,120,255));
