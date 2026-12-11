@@ -244,3 +244,11 @@ Establish a repeatable visual test scene in the existing real Lewistown map: one
 - Added a small brick chimney, contrasting side faces, stone cap and dark flue opening to a deterministic subset of mapped residential roof footprints. Boundary checks limit placement to the leading corner of a footprint rather than repeating the feature on every roof tile.
 - Geometry is batched with existing roof/detail geometry; no texture slots, image assets, or extra draw calls were added.
 - Code commit: `1263d9f4aee5cf8cdab88e292c3c0b01595d38f3`.
+
+## Terrain road-grade QA hold (2026-12-11)
+
+- Reviewed the latest host-preview terrain diagnostics for the 5 km provisional Lewistown candidate. The isolated LiDAR surface is a 513 x 513 grid at approximately 9.77 m spacing, in EPSG:32618 with NAVD88 (GEOID12B) elevations.
+- County road-centerline sampling covers 757 line parts and approximately 118.271 km of road. Grade percentiles at 10 m intervals are 2.03% median, 11.64% at the 95th percentile, and 72.30% maximum. At 30 m intervals the maximum remains 48.22%; at 100 m intervals it remains 28.35%.
+- Several of the most extreme multi-scale readings are reported on US Highway 322. These values are not accepted as verified road grades: the map alignment remains provisional, and the 9.77 m terrain grid may alias bridges, cuts, embankments, or local DEM features.
+- Decision: do not flatten terrain, adjust road heights, or promote the LiDAR candidate into a verified terrain surface from these diagnostics alone. Keep the current alignment frozen. The next terrain task is to visually inspect the worst multi-scale road segments against county orthophoto and elevation contours, then distinguish real slopes from road/DEM sampling mismatches.
+- The diagnostic report is from the successful host-preview run for code commit `f3f94a7ceecaada2a88caef5f035ede028398848`; no runtime map or terrain data was modified by this QA review.
