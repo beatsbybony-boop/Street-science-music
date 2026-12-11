@@ -596,6 +596,45 @@ extern const int16_t parked_pos[N_PARKED][4];
             "mark-position", "run 30 0 0 1", "expect-moved 0.75",
             f"shot artifacts/candidate-{scene_key}-driving.ppm"
         ])
+    # Sample real connected-road edges across a 4x4 grid of the complete
+    # runtime extent. Landmark checks alone can miss a broken outer sector;
+    # these deterministic samples exercise ordinary rural and suburban roads.
+    sector_samples = []
+    sector_w = SIZE / 4.0
+    for sy in range(4):
+        for sx in range(4):
+            cx = (sx + 0.5) * sector_w
+            cy = (sy + 0.5) * sector_w
+            candidates = []
+            for ni, (px, py) in enumerate(nodes):
+                if not links[ni] or all(v < 0 for v in links[ni]):
+                    continue
+                tx, ty = px / SUB, py / SUB
+                if sx * sector_w <= tx < (sx + 1) * sector_w and sy * sector_w <= ty < (sy + 1) * sector_w:
+                    degree = sum(v >= 0 for v in links[ni])
+                    # Prefer junctions with multiple connected choices, then
+                    # choose the node nearest the centre of its map sector.
+                    candidates.append((-degree, math.hypot(tx-cx, ty-cy), ni))
+            if candidates:
+                _, _, ni = min(candidates)
+                px, py = nodes[ni]
+                neighbor = next((v for v in links[ni] if v >= 0), None)
+                if neighbor is None:
+                    continue
+                qx, qy = nodes[neighbor]
+                yaw = math.atan2(qx-px, qy-py)
+                sector_samples.append({
+                    "sector": [sx, sy], "node": ni,
+                    "tile": [round(px/SUB, 3), round(py/SUB, 3)],
+                    "neighbor": neighbor,
+                })
+                smoke_lines.extend([
+                    f"carat {px/(SUB*1.0):.4f} {py/(SUB*1.0):.4f} {yaw:.5f}",
+                    "mark-position", "run 30 0 0 1", "expect-moved 0.75",
+                ])
+    if len(sector_samples) < 8:
+        raise ValueError(f"full-map road movement coverage too sparse: {len(sector_samples)} sectors")
+    manifest["full_map_drive_smoke_sectors"] = sector_samples
     for name,(lx,ly) in zip(landmark_scene_names,spots):
         # Find a clear south-side observation tile. A fixed offset can still
         # land inside a neighboring building, water channel, or rail corridor.
