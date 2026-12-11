@@ -78,6 +78,28 @@ class NgsControlTests(unittest.TestCase):
         self.assertEqual(offsets, [0, 2])
         self.assertEqual(len(rows), 3)
 
+    def test_queries_both_sources_and_deduplicates_by_pid(self):
+        calls = []
+        def noaa(_bbox):
+            calls.append("noaa")
+            return [{"pid": "AB1234", "name": "NOAA copy", "lon": -77.57, "lat": 40.60}]
+        def pasda(_bbox):
+            calls.append("pasda")
+            return [
+                {"attributes": {"PID": "AB1234", "NAME": "PASDA duplicate"},
+                 "geometry": {"x": -77.57, "y": 40.60}},
+                {"attributes": {"PID": "CD5678", "NAME": "PASDA unique"},
+                 "geometry": {"x": -77.58, "y": 40.61}},
+            ]
+        rows, attempts = ngs.collect_controls([0, 0, 1, 1],
+                                               noaa_fetcher=noaa, pasda_fetcher=pasda)
+        self.assertEqual(calls, ["noaa", "pasda"])
+        self.assertEqual({row["pid"] for row in rows}, {"AB1234", "CD5678"})
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]["source"], "NOAA NGS Data Explorer")
+        self.assertEqual(rows[1]["source"], "PASDA NGS monumentation layer")
+        self.assertEqual([a["status"] for a in attempts], ["success", "success"])
+
     def test_rejects_wrong_candidate_scale(self):
         self.candidate["metadata"]["bounds_local_m"] = [-1200.0, -1200.0, 1200.0, 1200.0]
         with self.assertRaises(ValueError):
