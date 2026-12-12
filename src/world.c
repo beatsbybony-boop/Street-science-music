@@ -876,13 +876,13 @@ void world_draw(V3 eye,V3 fwd,float tm){
       uint32_t c=gcol; if(cl==2||cl==7){ int hsh=hash2(tx,ty)%24; int r=255-hsh,gg=255-hsh/2; c=C3(r*tr,gg*tg,255*tb);}
       float y00=ground_y(x0,z0), y10=ground_y(x1,z0), y11=ground_y(x1,z1), y01=ground_y(x0,z1);
       if(cl==0){
-        uint32_t shoulder=C3(154*tr,153*tg,151*tb);
-        /* Keep a concrete shoulder beneath the clipped asphalt. */
-        bk_quad(&gb[1],v3(x0,y01,z1),v3(x1,y11,z1),v3(x1,y10,z0),v3(x0,y00,z0),
-                tx*0.5f,ty*0.5f,(tx+1)*0.5f,(ty+1)*0.5f,
-                shoulder,shoulder,shoulder,shoulder);
-        road_patch(&gb[0],x0,x1,z0,z1,tx*rep+uo,(tx+1)*rep+uo,
-                   ty*rep,(ty+1)*rep,c,shoulder);
+        /* The road raster already identifies asphalt cells. Filling each cell
+         * with the asphalt base prevents the concrete underlay from showing
+         * through as broad tan islands where the center-sampled contour is
+         * narrower than a raster cell. Sidewalk and curb tiles remain separate. */
+        bk_quad(&gb[0],v3(x0,y01,z1),v3(x1,y11,z1),v3(x1,y10,z0),v3(x0,y00,z0),
+                tx*rep+uo,ty*rep,(tx+1)*rep+uo,(ty+1)*rep,
+                c,c,c,c);
       } else {
         bk_quad(&gb[cl],v3(x0,y01,z1),v3(x1,y11,z1),v3(x1,y10,z0),v3(x0,y00,z0),tx*rep+uo,ty*rep,(tx+1)*rep+uo,(ty+1)*rep,c,c,c,c);
         /* Road centerlines are rasterized at tile centers. At diagonal joins,
