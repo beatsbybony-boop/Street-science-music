@@ -440,7 +440,7 @@ void sky_color(uint32_t*top,uint32_t*hor){ float d=daylight; uint32_t nt=RGBA(10
   if(d>0.7f){ float t=(d-0.7f)/0.3f; *top=lerpc(st,dt,t); *hor=lerpc(sh,dh,t);} else if(d>0.3f){ float t=(d-0.3f)/0.4f; *top=lerpc(nt,st,t); *hor=lerpc(nh,sh,t);} else { *top=nt; *hor=nh; } }
 /* ---- buckets ---- */
 typedef struct { Vtx*v; int n,cap; } Bk;
-static Bk gb[8], curb, roofb, facb[18][2], decal_y, decal_w, rail_b;
+static Bk gb[8], curb, roofb, facb[18][2], decal_y, decal_w, rail_b, road_overlay;
 static void bk_reset(Bk*b){ b->n=0; }
 static Vtx* bk_add(Bk*b,int k){ if(b->n+k>b->cap){ b->cap=b->cap?b->cap*2:2048; while(b->cap<b->n+k)b->cap*=2; b->v=realloc(b->v,b->cap*sizeof(Vtx)); } Vtx*r=b->v+b->n; b->n+=k; return r; }
 static void bk_quad(Bk*b,V3 a,V3 bb,V3 c,V3 d,float u0,float v0,float u1,float v1,uint32_t ca,uint32_t cb,uint32_t cc,uint32_t cd){
@@ -540,7 +540,7 @@ void world_draw(V3 eye,V3 fwd,float tm){
   if(!mm_init) calc_marks();
   float dl=daylight; float tr=0.62f+0.5f*dl,tg=0.56f+0.44f*dl,tb=0.70f+0.20f*dl; tr+=0.06f; tb-=0.06f; if(dl>0.45f&&dl<0.85f){ tr+=0.12f; tb-=0.08f; }
   float amb=0.55f+0.45f*dl; (void)amb;
-  for(int i=0;i<8;i++)bk_reset(&gb[i]); bk_reset(&curb); bk_reset(&roofb); for(int s=0;s<18;s++)for(int g=0;g<2;g++)bk_reset(&facb[s][g]); bk_reset(&decal_y); bk_reset(&decal_w); bk_reset(&rail_b);
+  for(int i=0;i<8;i++)bk_reset(&gb[i]); bk_reset(&road_overlay); bk_reset(&curb); bk_reset(&roofb); for(int s=0;s<18;s++)for(int g=0;g<2;g++)bk_reset(&facb[s][g]); bk_reset(&decal_y); bk_reset(&decal_w); bk_reset(&rail_b);
   int R=world_R; int cx=(int)floorf(eye.x/TS),cy=(int)floorf(eye.z/TS);
   uint32_t white=0; (void)white; int night=dl<0.45f;
   uint32_t gcol=C3(255*tr,255*tg,255*tb);
@@ -883,7 +883,16 @@ void world_draw(V3 eye,V3 fwd,float tm){
                 shoulder,shoulder,shoulder,shoulder);
         road_patch(&gb[0],x0,x1,z0,z1,tx*rep+uo,(tx+1)*rep+uo,
                    ty*rep,(ty+1)*rep,c,shoulder);
-      } else bk_quad(&gb[cl],v3(x0,y01,z1),v3(x1,y11,z1),v3(x1,y10,z0),v3(x0,y00,z0),tx*rep+uo,ty*rep,(tx+1)*rep+uo,(ty+1)*rep,c,c,c,c);
+      } else {
+        bk_quad(&gb[cl],v3(x0,y01,z1),v3(x1,y11,z1),v3(x1,y10,z0),v3(x0,y00,z0),tx*rep+uo,ty*rep,(tx+1)*rep+uo,(ty+1)*rep,c,c,c,c);
+        /* Road centerlines are rasterized at tile centers. At diagonal joins,
+         * bilinear coverage can extend the asphalt contour into a neighboring
+         * grass/sidewalk tile. Draw that fractional edge in a late overlay
+         * batch so the underlying ground batch cannot paint over the seam. */
+        if(cl!=3 && cl!=5 && cl!=4)
+          road_patch(&road_overlay,x0,x1,z0,z1,tx*rep+uo,(tx+1)*rep+uo,
+                     ty*rep,(ty+1)*rep,C3(255*tr,255*tg,255*tb),C3(154*tr,153*tg,151*tb));
+      }
       /* Round exposed outside corners of asphalt runs.  A six-segment
        * concrete return is cheap on PSP and removes the square pixel-step
        * silhouette where a street turns into a sidewalk or plaza. */
@@ -975,6 +984,8 @@ void world_draw(V3 eye,V3 fwd,float tm){
   /* Draw the concrete shoulder underlay before the clipped asphalt patches. */
   if(gb[1].n){ gfx_tex(tex_ground[1]); gfx_tris(gb[1].v,gb[1].n); }
   for(int i=0;i<8;i++) if(i!=1&&gb[i].n){ gfx_tex(tex_ground[i]); gfx_tris(gb[i].v,gb[i].n); }
+  /* Fractional road-edge asphalt must sit above grass/walk ground, but below curbs and markings. */
+  if(road_overlay.n){ gfx_tex(tex_ground[0]); gfx_tris(road_overlay.v,road_overlay.n); }
   gfx_tex(tex_curb); gfx_tris(curb.v,curb.n);
   gfx_tex(-1); gfx_tris(decal_y.v,decal_y.n); gfx_tris(decal_w.v,decal_w.n); gfx_tris(rail_b.v,rail_b.n);
   gfx_tex(tex_roof); gfx_tris(roofb.v,roofb.n);
