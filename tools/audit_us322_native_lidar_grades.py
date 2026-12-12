@@ -105,6 +105,7 @@ def audit(roads, candidate, source_crs="EPSG:3857", offsets=(0, 5, -5, 10, -10, 
     for offset, segments in profiles.items():
         grades = []
         missing = 0
+        multi_scale = {str(w): [] for w in (1, 5, 10, 20)}
         for segment in segments:
             ids = segment["point_indices"]
             for a, b in zip(ids, ids[1:]):
@@ -120,12 +121,42 @@ def audit(roads, candidate, source_crs="EPSG:3857", offsets=(0, 5, -5, 10, -10, 
                                "start_utm": [round(points[a][0], 2), round(points[a][1], 2)],
                                "end_utm": [round(points[b][0], 2), round(points[b][1], 2)],
                                "road": segment["road"]})
+            # Adjacent 1 m cells can contain normal LiDAR surface roughness or
+            # cut-slope edges. Compare longer baselines before interpreting
+            # these as actual highway grades.
+            for window_m in (1, 5, 10, 20):
+                step = max(1, int(round(window_m / interval_m)))
+                for start in range(0, max(0, len(ids) - step)):
+                    a, b = ids[start], ids[start + step]
+                    if not np.isfinite(elevations[a]) or not np.isfinite(elevations[b]):
+                        continue
+                    distance = np.hypot(points[b][0] - points[a][0], points[b][1] - points[a][1])
+                    if distance <= 0:
+                        continue
+                    delta = float(elevations[b] - elevations[a])
+                    multi_scale[str(window_m)].append({
+                        "grade_pct": abs(delta) / distance * 100.0,
+                        "elevation_delta_m": delta,
+                        "start_utm": [round(points[a][0], 2), round(points[a][1], 2)],
+                        "end_utm": [round(points[b][0], 2), round(points[b][1], 2)],
+                        "road": segment["road"],
+                    })
         vals = [g["grade_pct"] for g in grades]
+        window_reports = {}
+        for window_m, samples in multi_scale.items():
+            window_values = [g["grade_pct"] for g in samples]
+            window_reports[window_m] = {
+                "sample_count": len(samples),
+                "grade_percentiles": {str(p): percentile(window_values, p) for p in (50, 75, 90, 95, 99, 100)},
+                "intervals_over_pct": {str(t): int(sum(v > t for v in window_values)) for t in (8, 12, 16, 20, 25, 30, 40)},
+                "worst_segments": sorted(samples, key=lambda g: g["grade_pct"], reverse=True)[:20],
+            }
         output[offset] = {
             "sample_count": len(vals), "missing_intervals": missing,
             "grade_percentiles": {str(p): percentile(vals, p) for p in (50, 75, 90, 95, 99, 100)},
             "intervals_over_pct": {str(t): int(sum(v > t for v in vals)) for t in (8, 12, 16, 20, 25, 30, 40)},
             "worst_segments": sorted(grades, key=lambda g: g["grade_pct"], reverse=True)[:20],
+            "multi_scale_windows_m": window_reports,
         }
     return {
         "status": "native_1m_lidar_diagnostic_only",
