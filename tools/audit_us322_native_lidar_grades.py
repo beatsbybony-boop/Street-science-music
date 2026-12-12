@@ -145,11 +145,34 @@ def audit(roads, candidate, source_crs="EPSG:3857", offsets=(0, 5, -5, 10, -10, 
         window_reports = {}
         for window_m, samples in multi_scale.items():
             window_values = [g["grade_pct"] for g in samples]
+            # Group persistent steep intervals into 100 m UTM cells so
+            # inspection can focus on a few geographic hotspots rather than
+            # treating every overlapping 20 m window as an independent event.
+            hotspots = {}
+            for sample in samples:
+                if sample["grade_pct"] <= 20:
+                    continue
+                mx = (sample["start_utm"][0] + sample["end_utm"][0]) / 2
+                my = (sample["start_utm"][1] + sample["end_utm"][1]) / 2
+                key = (int(mx // 100), int(my // 100))
+                cell = hotspots.setdefault(key, {"count": 0, "max_grade_pct": 0.0,
+                                                  "max_abs_delta_m": 0.0})
+                cell["count"] += 1
+                cell["max_grade_pct"] = max(cell["max_grade_pct"], sample["grade_pct"])
+                cell["max_abs_delta_m"] = max(cell["max_abs_delta_m"], abs(sample["elevation_delta_m"]))
+            hotspot_rows = [
+                {"utm_100m_cell": [key[0], key[1]], "center_utm": [key[0] * 100 + 50, key[1] * 100 + 50],
+                 "count_over_20pct": value["count"],
+                 "max_grade_pct": round(value["max_grade_pct"], 2),
+                 "max_abs_delta_m": round(value["max_abs_delta_m"], 2)}
+                for key, value in hotspots.items()
+            ]
             window_reports[window_m] = {
                 "sample_count": len(samples),
                 "grade_percentiles": {str(p): percentile(window_values, p) for p in (50, 75, 90, 95, 99, 100)},
                 "intervals_over_pct": {str(t): int(sum(v > t for v in window_values)) for t in (8, 12, 16, 20, 25, 30, 40)},
                 "worst_segments": sorted(samples, key=lambda g: g["grade_pct"], reverse=True)[:20],
+                "hotspots_100m_over_20pct": sorted(hotspot_rows, key=lambda h: h["count_over_20pct"], reverse=True)[:30],
             }
         output[offset] = {
             "sample_count": len(vals), "missing_intervals": missing,
