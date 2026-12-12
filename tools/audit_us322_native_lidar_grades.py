@@ -124,7 +124,7 @@ def audit(roads, candidate, source_crs="EPSG:3857", offsets=(0, 5, -5, 10, -10, 
         output[offset] = {
             "sample_count": len(vals), "missing_intervals": missing,
             "grade_percentiles": {str(p): percentile(vals, p) for p in (50, 75, 90, 95, 99, 100)},
-            "intervals_over_pct": {str(t): sum(v > t for v in vals) for t in (8, 12, 16, 20, 25, 30, 40)},
+            "intervals_over_pct": {str(t): int(sum(v > t for v in vals)) for t in (8, 12, 16, 20, 25, 30, 40)},
             "worst_segments": sorted(grades, key=lambda g: g["grade_pct"], reverse=True)[:20],
         }
     return {
