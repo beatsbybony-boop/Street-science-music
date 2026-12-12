@@ -253,6 +253,15 @@ jobs:
           else
             echo 'Centerline grade audit skipped: source road or terrain candidate unavailable.'
           fi
+      - name: Test lateral road-grade diagnostic
+        run: python3 tests/test_candidate_road_lateral_grades.py
+      - name: Audit LiDAR grades beside source road centerlines
+        run: |
+          if [ -s build/lewistown_combined_roads.geojson ] && [ -s build/lewistown_terrain_candidate.json ]; then
+            python3 tools/audit_candidate_road_lateral_grades.py --roads build/lewistown_combined_roads.geojson --terrain build/lewistown_terrain_candidate.json --out build/candidate_road_lateral_grade_audit.json
+          else
+            echo 'Lateral grade audit skipped: source road or terrain candidate unavailable.'
+          fi
       - name: Compile isolated full-scale runtime map candidate
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: |
