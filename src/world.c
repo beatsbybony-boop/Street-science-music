@@ -873,7 +873,9 @@ void world_draw(V3 eye,V3 fwd,float tm){
       /* ground run */
       int g=MAP_GROUND(tx,ty); int cl=gclass(g); float gy=smooth_tile_base((tx+0.5f)*TS,(ty+0.5f)*TS); int e=tx;
       float x0=tx*TS,x1=(tx+1)*TS,z0=ty*TS,z1=(ty+1)*TS; float rep=cl==3?0.25f:0.5f; float uo=cl==3?tm*0.03f:0;
-      uint32_t c=gcol; if(cl==2||cl==7){ int hsh=hash2(tx,ty)%24; int r=255-hsh,gg=255-hsh/2; c=C3(r*tr,gg*tg,255*tb);}
+      /* Grass textures already contain restrained natural variation. A per-tile
+       * blue-biased vertex tint made large open fields look like a cyan checkerboard. */
+      uint32_t c=gcol;
       float y00=ground_y(x0,z0), y10=ground_y(x1,z0), y11=ground_y(x1,z1), y01=ground_y(x0,z1);
       if(cl==0){
         /* The road raster already identifies asphalt cells. Filling each cell
