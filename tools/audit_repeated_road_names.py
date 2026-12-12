@@ -112,7 +112,7 @@ def main():
     parser.add_argument("--connection-tolerance-m", type=float, default=1.0)
     args = parser.parse_args()
     report = audit(json.loads(Path(args.roads).read_text()), args.connection_tolerance_m)
-    Path(args.out).write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
+    Path(args.out).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: v for k, v in report.items() if k not in ("all_names", "repeated_names")}, indent=2))
 
 
