@@ -69,7 +69,7 @@ def build_profiles(roads, bounds, source_crs, offsets, interval):
     return profiles, points
 
 
-def audit(roads, candidate, source_crs="EPSG:3857", offsets=(0, 5, -5, 10, -10, 15, -15), interval_m=5.0):
+def audit(roads, candidate, source_crs="EPSG:3857", offsets=(0, 5, -5, 10, -10, 15, -15), interval_m=1.0):
     bounds, _ = candidate_bounds(candidate["metadata"])
     profiles, points = build_profiles(roads, bounds, source_crs, offsets, interval_m)
     if not points:
@@ -149,7 +149,7 @@ def main():
     ap.add_argument("--candidate", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--source-crs", default="EPSG:3857")
-    ap.add_argument("--interval-m", type=float, default=5.0)
+    ap.add_argument("--interval-m", type=float, default=1.0)
     args = ap.parse_args()
     roads = json.loads(Path(args.roads).read_text(encoding="utf-8"))
     candidate = json.loads(Path(args.candidate).read_text(encoding="utf-8"))
