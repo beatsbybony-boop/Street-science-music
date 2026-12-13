@@ -201,6 +201,32 @@ int game_debug_traffic_audit(void){
   }
   return tested;
 }
+int game_debug_terrain_attitude_audit(void){
+  int tested=0,sloped=0; float max_pitch=0.0f,max_roll=0.0f;
+  for(int n=0;n<N_NODES;n++){
+    V3 p=tilev(node_pos[n][0]/64.0f,node_pos[n][1]/64.0f);
+    for(int k=0;k<6&&node_link[n][k]>=0;k++){
+      int next=node_link[n][k];
+      V3 q=tilev(node_pos[next][0]/64.0f,node_pos[next][1]/64.0f);
+      V3 d=v3sub(q,p); float len=v3len(d);
+      if(len<0.1f) continue;
+      Car sample; memset(&sample,0,sizeof sample); sample.p=p;
+      sample.yaw=atan2f(d.x,d.z);
+      float pitch=0.0f,roll=0.0f;
+      car_surface_attitude(&sample,&pitch,&roll);
+      if(!isfinite(pitch)||!isfinite(roll)||fabsf(pitch)>0.3001f||fabsf(roll)>0.3001f) return -1;
+      if(fabsf(pitch)>0.002f||fabsf(roll)>0.002f) sloped++;
+      if(fabsf(pitch)>max_pitch) max_pitch=fabsf(pitch);
+      if(fabsf(roll)>max_roll) max_roll=fabsf(roll);
+      tested++;
+    }
+  }
+#ifdef FRESH_MAP_CANDIDATE
+  if(sloped==0) return -2;
+#endif
+  fprintf(stderr,"terrain vehicle-attitude audit passed: edges=%d sloped=%d max_pitch=%.3f rad max_roll=%.3f rad\n",tested,sloped,max_pitch,max_roll);
+  return tested>0?tested:-1;
+}
 static int traffic_test_ids[8],traffic_test_count;
 static V3 traffic_test_start[8];
 int game_debug_traffic_spawn(int target){
