@@ -18,6 +18,8 @@ jobs:
         with:
           path: build
           key: lewistown-gis-v2-${{ runner.os }}-${{ hashFiles('tools/**', 'data/**') }}-${{ github.sha }}
+          restore-keys: |
+            lewistown-gis-v2-${{ runner.os }}-${{ hashFiles('tools/**', 'data/**') }}-
       - name: Install GIS validation dependencies
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 -m pip install --user numpy pyproj rasterio pillow shapely
@@ -201,8 +203,12 @@ jobs:
           path: |
             build/mifflin_reference_roads.geojson
             build/lewistown_osm_roads.geojson
+            build/lewistown_osm_audit.json
+            build/lewistown_osm_merge_audit.json
+            build/osm_county_road_alignment_audit.json
             build/lewistown_combined_roads.geojson
             build/lewistown_combined_hydro_rail.json
+            build/lewistown_hydro_rail_audit.json
             build/lewistown_buildings.geojson
             build/lewistown_county_orthophoto.jpg
             build/lewistown_alignment_overlay.png
