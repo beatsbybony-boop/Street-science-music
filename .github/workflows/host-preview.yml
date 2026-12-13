@@ -82,9 +82,6 @@ jobs:
       - name: Export independent USDA NAIP 2022 imagery for alignment cross-check
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tools/fetch_naip_2022_orthophoto.py --bbox -8638896.14 4949869.19 -8632296.14 4956469.19 --size 2048 --out build/lewistown_naip_2022.jpg
-      - name: Render candidate against independent NAIP 2022 imagery
-        if: steps.gis-cache.outputs.cache-hit != 'true'
-        run: python3 tools/render_new_map_overlay.py --candidate build/lewistown_new_map_candidate.json --orthophoto build/lewistown_naip_2022.jpg --bbox -8638896.14 4949869.19 -8632296.14 4956469.19 --out build/lewistown_naip_alignment_overlay.png
       - name: Fetch PA Atlas water and railroad vectors
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tools/fetch_hydro_rail_layers.py --bbox -77.605 40.575 -77.545 40.620 --out build/lewistown_hydro_rail.json
@@ -182,6 +179,9 @@ jobs:
       - name: Build isolated fresh Lewistown road-map candidate
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tools/build_new_map_candidate.py --roads build/lewistown_combined_roads.geojson --buildings build/lewistown_buildings.geojson --hydro-rail build/lewistown_combined_hydro_rail.json --out build/lewistown_new_map_candidate.json
+      - name: Render candidate against independent NAIP 2022 imagery
+        if: steps.gis-cache.outputs.cache-hit != 'true'
+        run: python3 tools/render_new_map_overlay.py --candidate build/lewistown_new_map_candidate.json --orthophoto build/lewistown_naip_2022.jpg --bbox -8638896.14 4949869.19 -8632296.14 4956469.19 --out build/lewistown_naip_alignment_overlay.png
       # NGS inventory tests run even on a GIS cache hit; install their runtime dependency separately.
       - name: Install NGS control-review dependency
         run: python3 -m pip install --user pyproj
