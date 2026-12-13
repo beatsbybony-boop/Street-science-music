@@ -121,6 +121,25 @@ static void spawn_traffic(V3 around){
 static void spawn_cop(V3 around){ for(int tries=0;tries<30;tries++){ int n=R()%N_NODES; V3 np=tilev(node_pos[n][0]/64.0f,node_pos[n][1]/64.0f); float d=v3len(v3sub(np,around)); if(d<50||d>95) continue; Car*c=car_new(CK_POLICE,AI_COP,np,0,RGBA(24,26,34,255)); if(c){ c->mdl=8; c->v=10; return; } } }
 static int near_car(V3 p,float r){ int b=-1; float bd=r; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai!=AI_PLAYER&&cars[i].ai!=AI_WRECK){ float d=v3len(v3sub(cars[i].p,p)); if(d<bd){bd=d;b=i;} } return b; }
 static int car_hits_solid(const Car*c){ float s=sinf(c->yaw),co=cosf(c->yaw); float L[3]={-1.7f,0,1.7f}; for(int k=0;k<3;k++){ for(int sx=-1;sx<=1;sx+=2){ float x=c->p.x+s*L[k]+co*sx*0.85f, z=c->p.z+co*L[k]-s*sx*0.85f; if(solid_at(x,z)) return 1; } } return 0; }
+/* Read the four tyre contact heights so cars follow the LiDAR road surface
+ * instead of remaining visually level while their centre moves over hills.
+ * Keep the response bounded: isolated DEM spikes should not flip a vehicle. */
+static void car_surface_attitude(const Car*c,float*pitch,float*roll){
+  float sn=sinf(c->yaw),cs=cosf(c->yaw);
+  float front_x=c->p.x+sn*2.05f,front_z=c->p.z+cs*2.05f;
+  float rear_x=c->p.x-sn*2.05f,rear_z=c->p.z-cs*2.05f;
+  float side_x=cs*0.82f,side_z=-sn*0.82f;
+  float fl=ground_y(front_x+side_x,front_z+side_z);
+  float fr=ground_y(front_x-side_x,front_z-side_z);
+  float rl=ground_y(rear_x+side_x,rear_z+side_z);
+  float rr=ground_y(rear_x-side_x,rear_z-side_z);
+  float front=(fl+fr)*0.5f,rear=(rl+rr)*0.5f;
+  float left=(fl+rl)*0.5f,right=(fr+rr)*0.5f;
+  *pitch=-atan2f(front-rear,4.1f);
+  *roll=atan2f(right-left,1.64f);
+  if(*pitch>0.30f)*pitch=0.30f; if(*pitch< -0.30f)*pitch=-0.30f;
+  if(*roll>0.30f)*roll=0.30f; if(*roll< -0.30f)*roll=-0.30f;
+}
 static void ped_hit_by_car(Ped*p,Car*c);
 static void step_car(Car*c,float dt,float thr,float brk,float steer_in,float hb){
   float vmax=kind_vmax(c->kind); float sp=fabsf(c->v);
@@ -140,7 +159,13 @@ static void step_car(Car*c,float dt,float thr,float brk,float steer_in,float hb)
   V3 old=c->p; c->p.x+=sinf(c->yaw)*c->v*dt; c->p.z+=cosf(c->yaw)*c->v*dt;
   if(car_hits_solid(c)){ c->p=old; if(fabsf(c->v)>6){ c->hp-=fabsf(c->v)*0.6f; shake=0.3f; if(c->ai==AI_PLAYER){ pl.hp-=fabsf(c->v)*0.35f; } } c->v*=-0.25f; }
   c->p.y=ground_y(c->p.x,c->p.z);
-  c->spin+=c->v*dt/0.42f; c->roll+=((-yr*sp*0.012f)-c->roll)*dt*6; c->pitch+=((thr>0?-0.02f:brk>0?0.03f:0)-c->pitch)*dt*5; }
+  float terrain_pitch=0.0f,terrain_roll=0.0f;
+  car_surface_attitude(c,&terrain_pitch,&terrain_roll);
+  c->spin+=c->v*dt/0.42f;
+  float roll_target=terrain_roll-yr*sp*0.012f;
+  float pitch_target=terrain_pitch+(thr>0?-0.02f:brk>0?0.03f:0.0f);
+  c->roll+=(roll_target-c->roll)*fminf(1.0f,dt*7.0f);
+  c->pitch+=(pitch_target-c->pitch)*fminf(1.0f,dt*6.0f); }
 static void car_collisions(float dt);
 static int traffic_choose_next(int junction,int previous,V3 incoming){
   int links=0; while(links<6&&node_link[junction][links]>=0)links++;
