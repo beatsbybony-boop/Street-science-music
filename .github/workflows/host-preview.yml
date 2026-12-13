@@ -86,6 +86,7 @@ jobs:
         id: naip-image
         if: steps.gis-cache.outputs.cache-hit != 'true'
         continue-on-error: true
+        timeout-minutes: 2
         run: timeout 90s python3 tools/fetch_naip_2022_orthophoto.py --bbox -8638896.14 4949869.19 -8632296.14 4956469.19 --size 2048 --out build/lewistown_naip_2022.jpg
       - name: Record County-orthophoto-only fallback when NAIP is unavailable
         if: steps.gis-cache.outputs.cache-hit != 'true' && steps.naip-image.outcome != 'success'
