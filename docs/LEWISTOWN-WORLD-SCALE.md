@@ -1,6 +1,6 @@
 # Lewistown real-world map scale contract
 
-Status: **5 km candidate specification and historical generated data exist; current runtime remains on the legacy map until independent alignment validation passes**
+Status: **estimated 5 km game-scale alignment accepted for gameplay; formal survey certification remains pending**
 
 ## Target world
 
