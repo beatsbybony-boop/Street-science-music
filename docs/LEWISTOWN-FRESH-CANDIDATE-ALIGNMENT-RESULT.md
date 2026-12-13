@@ -5,7 +5,7 @@ Branch: `chatgpt-psp-map-integration`
 
 ## Decision
 
-**NOT VERIFIED — runtime integration remains blocked.**
+**NOT VERIFIED — production map promotion remains blocked.** The candidate is compiled in the development/preview branch so it can be exercised, with `make LEGACY_MAP=1` available as a rollback. That preview build is not acceptance of the map georeference.
 
 The fresh 5 km candidate has a coherent, explicit geographic coordinate contract and its County-road overlay broadly follows the County orthophoto. That is useful progress, but it is not yet an independent checkpoint validation. Do not set `alignment_verified=true`, bake terrain, or replace the current runtime map on this evidence alone.
 
@@ -27,7 +27,7 @@ The coordinate contract fixes the projection, origin, orientation, extent, and s
 
 ## Independent visual comparison
 
-The workflow exported a County orthophoto and overlaid the candidate County road centerlines and building footprints. Visual inspection shows broad correspondence between the red road lines, the visible road corridors, and the yellow building footprints. This supports the source geometry's local placement.
+The workflow exported a County orthophoto and overlaid the candidate County road centerlines and building footprints. The PSP preview build currently compiles this candidate by default when its generated header is present; `make LEGACY_MAP=1` selects the legacy map. Visual inspection shows broad correspondence between the red road lines, the visible road corridors, and the yellow building footprints. This supports the source geometry's local placement.
 
 Limit: the road centerlines and building footprints are County GIS products, and the overlay is a visual comparison rather than surveyed checkpoint residuals. It cannot independently certify the origin coordinate or every part of the candidate.
 
@@ -54,12 +54,14 @@ These are candidate controls only. Their datasheets, datum/epoch compatibility, 
 2. Identify at least three well-distributed accepted marks or unmistakable surveyed landmarks in the County orthophoto, recording their image/map coordinates independently of the candidate road raster.
 3. Hold back at least two geographically separated checkpoints from any fit.
 4. Compute residuals in metres and report fit/check RMS and maximum error, scale, rotation, and axis direction. Use the fresh candidate's 9.765625 m grid, not the legacy 2.4 m runtime scale.
-5. Only after the independent checks pass, update the candidate georeference manifest and reconsider runtime integration. Keep terrain baking gated until then.
+5. Only after the independent checks pass, update the candidate georeference manifest and reconsider production map promotion. Keep terrain baking gated until then.
 
 ## Current gate state
 
 - `alignment_verified`: false
-- `runtime_integration_authorized`: false
+- `runtime_integration_authorized`: false (production promotion)
+- `preview_build_enabled`: true (development branch only; legacy rollback available)
+- `production_promotion_authorized`: false
 - `terrain_baking_authorized`: false
 
 This is a deliberate hold, not a failed map build. The fresh candidate's coordinate contract and visual overlay are useful progress; the missing piece is independent, geographically distributed checkpoint evidence.
