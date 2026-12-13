@@ -83,8 +83,24 @@ jobs:
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tests/test_fetch_naip_2022_orthophoto.py
       - name: Export independent USDA NAIP 2022 imagery for alignment cross-check
+        id: naip-image
         if: steps.gis-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
         run: python3 tools/fetch_naip_2022_orthophoto.py --bbox -8638896.14 4949869.19 -8632296.14 4956469.19 --size 2048 --out build/lewistown_naip_2022.jpg
+      - name: Record County-orthophoto-only fallback when NAIP is unavailable
+        if: steps.gis-cache.outputs.cache-hit != 'true' && steps.naip-image.outcome != 'success'
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          Path("build/lewistown_naip_2022.json").write_text(json.dumps({
+              "source": "USDA NAIP 2022",
+              "fetch_status": "unavailable_fallback_to_county_orthophoto",
+              "independent_crosscheck_available": False,
+              "runtime_map_modified": False,
+              "warning": "Independent NAIP service was unavailable; County orthophoto remains the only imagery reference for this run."
+          }, indent=2) + "\\n")
+          PY
       - name: Fetch PA Atlas water and railroad vectors
         id: hydro-rail
         if: steps.gis-cache.outputs.cache-hit != 'true'
@@ -208,7 +224,7 @@ jobs:
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tools/build_new_map_candidate.py --roads build/lewistown_combined_roads.geojson --buildings build/lewistown_buildings.geojson --hydro-rail build/lewistown_combined_hydro_rail.json --out build/lewistown_new_map_candidate.json
       - name: Render candidate against independent NAIP 2022 imagery
-        if: steps.gis-cache.outputs.cache-hit != 'true'
+        if: steps.gis-cache.outputs.cache-hit != 'true' && steps.naip-image.outcome == 'success'
         run: python3 tools/render_new_map_overlay.py --candidate build/lewistown_new_map_candidate.json --orthophoto build/lewistown_naip_2022.jpg --bbox -8638896.14 4949869.19 -8632296.14 4956469.19 --out build/lewistown_naip_alignment_overlay.png
       # NGS inventory tests run even on a GIS cache hit; install their runtime dependency separately.
       - name: Install NGS control-review dependency
