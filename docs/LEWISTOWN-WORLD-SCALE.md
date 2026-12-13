@@ -14,7 +14,13 @@ The intended Street Science world covers a 5,000 m x 5,000 m square centered on 
 
 The legacy map uses a smaller 2.4-unit-per-cell footprint. Keep it available as the rollback until the new map is independently aligned and tested.
 
-## Historical candidate evidence
+## Current alignment decision (2026-12-13)
+
+The full 5 km candidate was compared against Mifflin County orthophoto and a separate USDA NAIP 2022 imagery export. The major street grid, highway and bridge corridors, river bends, and building clusters broadly correspond at the game's 9.765625 m cell scale. No consistent translation, rotation, or scale drift large enough to justify changing the transform was apparent. The current Monument Square anchor, EPSG:32618 projection, north-up orientation, and tile scale are frozen as the best practical estimate.
+
+This is a gameplay acceptance, not survey-grade certification. The NAIP program's nominal horizontal accuracy is about +/-5 m, and the visual comparison is not a surveyed checkpoint residual analysis. `alignment_verified=false` remains the explicit geodetic-certification flag; runtime integration, gameplay promotion, and terrain baking are authorized using the estimate. Keep `make LEGACY_MAP=1` as rollback. Do not hold up game development solely for historical survey-mark recovery.
+
+## Current candidate evidence
 
 A successful historical workflow artifact (commit `43b552d`, run `48333875242`) contains the isolated 5 km road/building candidate, a County orthophoto overlay, a 513 x 513 LiDAR terrain candidate, and renderer preview images. It is useful for continued QA but is not a fresh build of the current branch head.
 
