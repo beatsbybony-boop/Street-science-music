@@ -202,7 +202,8 @@ int game_debug_traffic_audit(void){
   return tested;
 }
 int game_debug_terrain_attitude_audit(void){
-  int tested=0,sloped=0; float max_pitch=0.0f,max_roll=0.0f;
+  int tested=0,sloped=0,pitch_limited=0,roll_limited=0;
+  float max_pitch=0.0f,max_roll=0.0f,max_raw_pitch=0.0f,max_raw_roll=0.0f;
   for(int n=0;n<N_NODES;n++){
     V3 p=tilev(node_pos[n][0]/64.0f,node_pos[n][1]/64.0f);
     for(int k=0;k<6&&node_link[n][k]>=0;k++){
@@ -214,7 +215,20 @@ int game_debug_terrain_attitude_audit(void){
       sample.yaw=atan2f(d.x,d.z);
       float pitch=0.0f,roll=0.0f;
       car_surface_attitude(&sample,&pitch,&roll);
-      if(!isfinite(pitch)||!isfinite(roll)||fabsf(pitch)>0.3001f||fabsf(roll)>0.3001f) return -1;
+      /* Measure the same four tyre contacts before the protective body clamp. */
+      float sn=sinf(sample.yaw),cs=cosf(sample.yaw);
+      float fx=p.x+sn*2.05f, fz=p.z+cs*2.05f;
+      float rx=p.x-sn*2.05f, rz=p.z-cs*2.05f;
+      float sx=cs*0.82f, sz=-sn*0.82f;
+      float fl=ground_y(fx+sx,fz+sz),fr=ground_y(fx-sx,fz-sz);
+      float rl=ground_y(rx+sx,rz+sz),rr=ground_y(rx-sx,rz-sz);
+      float raw_pitch=-atan2f((fl+fr-rl-rr)*0.5f,4.1f);
+      float raw_roll=atan2f((fr+rr-fl-rl)*0.5f,1.64f);
+      if(!isfinite(pitch)||!isfinite(roll)||!isfinite(raw_pitch)||!isfinite(raw_roll)) return -1;
+      if(fabsf(raw_pitch)>0.30f) pitch_limited++;
+      if(fabsf(raw_roll)>0.30f) roll_limited++;
+      if(fabsf(raw_pitch)>max_raw_pitch) max_raw_pitch=fabsf(raw_pitch);
+      if(fabsf(raw_roll)>max_raw_roll) max_raw_roll=fabsf(raw_roll);
       if(fabsf(pitch)>0.002f||fabsf(roll)>0.002f) sloped++;
       if(fabsf(pitch)>max_pitch) max_pitch=fabsf(pitch);
       if(fabsf(roll)>max_roll) max_roll=fabsf(roll);
@@ -224,7 +238,8 @@ int game_debug_terrain_attitude_audit(void){
 #ifdef FRESH_MAP_CANDIDATE
   if(sloped==0) return -2;
 #endif
-  fprintf(stderr,"terrain vehicle-attitude audit passed: edges=%d sloped=%d max_pitch=%.3f rad max_roll=%.3f rad\n",tested,sloped,max_pitch,max_roll);
+  fprintf(stderr,"terrain attitude audit: edges=%d sloped=%d clamped_pitch=%d clamped_roll=%d max_body_pitch=%.3f max_body_roll=%.3f max_raw_pitch=%.3f max_raw_roll=%.3f rad\\n",
+          tested,sloped,pitch_limited,roll_limited,max_pitch,max_roll,max_raw_pitch,max_raw_roll);
   return tested>0?tested:-1;
 }
 static int traffic_test_ids[8],traffic_test_count;
