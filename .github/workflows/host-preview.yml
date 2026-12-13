@@ -83,8 +83,33 @@ jobs:
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tools/fetch_naip_2022_orthophoto.py --bbox -8638896.14 4949869.19 -8632296.14 4956469.19 --size 2048 --out build/lewistown_naip_2022.jpg
       - name: Fetch PA Atlas water and railroad vectors
+        id: hydro-rail
         if: steps.gis-cache.outputs.cache-hit != 'true'
-        run: python3 tools/fetch_hydro_rail_layers.py --bbox -77.605 40.575 -77.545 40.620 --out build/lewistown_hydro_rail.json
+        continue-on-error: true
+        run: timeout 45s python3 tools/fetch_hydro_rail_layers.py --bbox -77.605 40.575 -77.545 40.620 --out build/lewistown_hydro_rail.json
+      - name: Fall back to explicit empty hydro and rail layers when PA Atlas is unavailable
+        if: steps.gis-cache.outputs.cache-hit != 'true' && steps.hydro-rail.outcome != 'success'
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          payload = {
+              "metadata": {
+                  "source": "PA Atlas 2011",
+                  "fetch_status": "unavailable_fallback_empty_layers",
+                  "warning": "PA Atlas and fallback services were unreachable during this build; no water or rail geometry is asserted.",
+                  "query_crs": "EPSG:4269",
+                  "output_crs": "EPSG:3857",
+                  "counts": {"active_rail": 0, "inactive_rail": 0, "waterbody": 0, "flowline": 0},
+                  "geometry_counts": {"active_rail": 0, "inactive_rail": 0, "waterbody": 0, "flowline": 0},
+                  "missing_geometry_counts": {"active_rail": 0, "inactive_rail": 0, "waterbody": 0, "flowline": 0}
+              },
+              "layers": {"active_rail": [], "inactive_rail": [], "waterbody": [], "flowline": []}
+          }
+          out = Path("build/lewistown_hydro_rail.json")
+          out.parent.mkdir(parents=True, exist_ok=True)
+          out.write_text(json.dumps(payload, indent=2) + "\\n")
+          PY
       - name: Merge OSM reference geometry with County GIS
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tools/merge_osm_candidate_sources.py --county-roads build/mifflin_reference_roads.geojson --osm-roads build/lewistown_osm_roads.geojson --county-hydro build/lewistown_hydro_rail.json --osm-hydro build/lewistown_osm_hydro_rail.json --roads-out build/lewistown_combined_roads.geojson --hydro-out build/lewistown_combined_hydro_rail.json --audit-out build/lewistown_osm_merge_audit.json
