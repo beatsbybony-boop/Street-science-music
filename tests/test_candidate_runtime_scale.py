@@ -39,6 +39,11 @@ def main():
     test_runtime_street_label_grid_rejects_unknown_name_id()
     builder = (ROOT / "tools" / "build_runtime_map_candidate_v2.py").read_text()
     assert "{world_scale_define()}" in builder
+    # Preview builds may compile the candidate, but survey alignment is not accepted.
+    assert '"runtime_integration_authorized":False' in builder
+    assert '"preview_build_enabled":True' in builder
+    assert '"production_promotion_authorized":False' in builder
+    assert '"runtime_integration_gate":"preview_only_pending_independent_control_validation"' in builder
     makefile = (ROOT / "Makefile").read_text()
     assert "ifeq ($(FRESH_MAP_CANDIDATE),1)" in makefile
     assert "build/map_data_candidate.o" in makefile
