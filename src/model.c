@@ -141,7 +141,21 @@ void build_car(CarModel*c,int kind,uint32_t col,uint32_t trim){
   Mesh*W=&c->wheel; /* wheel axis along x, centred at origin */
   m_tube(W,v3(-0.15f,0,0),v3(0.15f,0,0),wr,wr,RGBA(18,18,22,255),14,1); m_tube(W,v3(0.13f,0,0),v3(0.17f,0,0),wr*0.7f,wr*0.7f,RGBA(214,216,224,255),14,1); m_tube(W,v3(0.16f,0,0),v3(0.19f,0,0),wr*0.25f,wr*0.25f,RGBA(255,255,255,255),8,1);
   m_tube(W,v3(-0.17f,0,0),v3(-0.13f,0,0),wr*0.7f,wr*0.7f,RGBA(214,216,224,255),14,1); /* spokes */ for(int k=0;k<5;k++){ float a=k*6.2831853f/5; m_box(W,v3(0.175f,sinf(a)*wr*0.35f-0.01f,cosf(a)*wr*0.35f),v3(0.01f,0.02f,wr*0.5f),RGBA(120,124,134,255)); m_blob(W,v3(0.185f,sinf(a)*wr*0.23f,cosf(a)*wr*0.23f),v3(0.018f,0.025f,0.025f),RGBA(205,208,214,255),4,6); }
-  /* Wheel-arch lips follow the tyre radius instead of leaving a hard,\n   * rectangular body edge above each wheel. A thin dark inner return reads\n   * as the shadowed wheel well; the outer lip catches a restrained highlight. */\n  for(int sx=-1;sx<=1;sx+=2) for(int wi=0;wi<2;wi++){\n    float wz0=wi? -wz:wz;\n    for(int k=0;k<12;k++){\n      float a0=3.14159265f*k/12.0f, a1=3.14159265f*(k+1)/12.0f;\n      V3 p0=v3(sx*1.005f,wr+0.015f+sinf(a0)*0.445f,wz0+cosf(a0)*0.445f);\n      V3 p1=v3(sx*1.005f,wr+0.015f+sinf(a1)*0.445f,wz0+cosf(a1)*0.445f);\n      m_tube(B,p0,p1,0.035f,0.035f,dk,6,1.0f);\n      V3 q0=v3(sx*1.012f,p0.y+0.025f,p0.z),q1=v3(sx*1.012f,p1.y+0.025f,p1.z);\n      m_tube(B,q0,q1,0.012f,0.012f,chrome,5,1.0f);\n    }\n  }\n}
+  /* Wheel-arch lips follow the tyre radius instead of leaving a hard,
+   * rectangular body edge above each wheel. A thin dark inner return reads
+   * as the shadowed wheel well; the outer lip catches a restrained highlight. */
+  for(int sx=-1;sx<=1;sx+=2) for(int wi=0;wi<2;wi++){
+    float wz0=wi? -wz:wz;
+    for(int k=0;k<12;k++){
+      float a0=3.14159265f*k/12.0f, a1=3.14159265f*(k+1)/12.0f;
+      V3 p0=v3(sx*1.005f,wr+0.015f+sinf(a0)*0.445f,wz0+cosf(a0)*0.445f);
+      V3 p1=v3(sx*1.005f,wr+0.015f+sinf(a1)*0.445f,wz0+cosf(a1)*0.445f);
+      m_tube(B,p0,p1,0.035f,0.035f,dk,6,1.0f);
+      V3 q0=v3(sx*1.012f,p0.y+0.025f,p0.z),q1=v3(sx*1.012f,p1.y+0.025f,p1.z);
+      m_tube(B,q0,q1,0.012f,0.012f,chrome,5,1.0f);
+    }
+  }
+}
 void draw_car(const CarModel*c,V3 pos,float yaw,float roll,float pitch,float spin,float steer,float amb,int lights,float glow){
   float T[16],R[16],Rr[16],Rp[16],M0[16],M[16]; mat_trans(T,pos.x,pos.y,pos.z); mat_roty(R,yaw); mat_rotz(Rr,roll); mat_rotx(Rp,pitch);
   mat_mul(M0,T,R); mat_mul(M0,M0,Rp); mat_mul(M0,M0,Rr);
