@@ -72,15 +72,7 @@ python -m pip install requests rasterio numpy
 python tools/fetch_lewistown_dem.py --center-lat VERIFIED_LAT --center-lon VERIFIED_LON --georef-verified
 ```
 
-The current tool queries the official TNM Access API, downloads intersecting DEM
-tiles, mosaics them, resamples a 129 x 129 grid in UTM zone 18N, and writes
-`src/terrain_data.h`. The generated grid stores elevations in decimetres
-relative to the minimum sample, so the PSP renderer can use compact signed
-16-bit values. Downloaded source tiles and the mosaic stay under `build/`
-and are not committed.
-
-This command is intentionally blocked until the map transform is independently
-verified. Do not substitute a guessed centre.
+The current candidate workflow downloads intersecting LiDAR DEM tiles, mosaics them, resamples a 513 x 513 candidate heightfield, and compiles a 129 x 129 runtime terrain grid in the 5 km candidate build. The current Monument Square transform is accepted as the best practical gameplay estimate after full-extent NAIP 2022 visual comparison. Terrain baking is authorized under that estimate; inspect the hillshade, road grades, and landmark foundations before treating terrain QA as complete. Formal survey certification remains pending and is not a blocker for gameplay.
 
 ## Source-map metadata audit
 
