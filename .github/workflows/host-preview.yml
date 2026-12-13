@@ -364,7 +364,11 @@ jobs:
       - name: Compile isolated full-scale runtime map candidate
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: |
-          python3 tools/build_runtime_map_candidate_v2.py --roads build/lewistown_combined_roads.geojson --candidate build/lewistown_new_map_candidate.json --terrain build/lewistown_terrain_candidate.json --out-dir build
+          imagery_source="Mifflin County GIS orthophoto"
+          if [ -s build/lewistown_naip_2022.jpg ]; then
+            imagery_source="Mifflin County GIS orthophoto plus independent USDA NAIP 2022 visual cross-check"
+          fi
+          python3 tools/build_runtime_map_candidate_v2.py --roads build/lewistown_combined_roads.geojson --candidate build/lewistown_new_map_candidate.json --terrain build/lewistown_terrain_candidate.json --out-dir build --imagery-source "$imagery_source"
       - name: Test candidate scale contract and opt-in PSP target
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: python3 tests/test_candidate_runtime_scale.py
