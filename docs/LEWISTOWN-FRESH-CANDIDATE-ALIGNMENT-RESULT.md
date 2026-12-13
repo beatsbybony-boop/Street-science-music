@@ -1,13 +1,13 @@
 # Lewistown fresh-map alignment verification
 
-Audit date: 2026-12-09
+Audit date: 2026-12-13
 Branch: `chatgpt-psp-map-integration`
 
 ## Decision
 
-**NOT VERIFIED — production map promotion remains blocked.** The candidate is compiled in the development/preview branch so it can be exercised, with `make LEGACY_MAP=1` available as a rollback. That preview build is not acceptance of the map georeference.
+**GAME-SCALE VISUAL CHECK PASSED; SURVEY/GEODETIC VERIFICATION REMAINS OPEN.** The 2026-12-13 NAIP 2022 overlay was reviewed across the full 5 km extent and at a downtown detail scale. The major road corridors, town street grids, river bends, and building clusters show broad spatial correspondence. No consistent translation, rotation, or scale drift is apparent at the candidate's 9.765625 m cell scale. There is no evidence-based reason to alter the current transform, so freeze the candidate coordinate contract for development/gameplay preview work.
 
-The fresh 5 km candidate has a coherent, explicit geographic coordinate contract and its County-road overlay broadly follows the County orthophoto. That is useful progress, but it is not yet an independent checkpoint validation. Do not set `alignment_verified=true`, bake terrain, or replace the current runtime map on this evidence alone.
+This is a practical game-scale acceptance, not survey-grade certification. The imagery's published horizontal accuracy is approximately +/-5 m, the visual review is not a surveyed checkpoint residual analysis, and some local road features need separate content/topology review. Keep `alignment_verified=false`, `production_promotion_authorized=false`, and `terrain_baking_authorized=false` until geographically distributed independent controls are recovered and checked. The candidate remains available in the development/preview branch, with `make LEGACY_MAP=1` as rollback.
 
 ## Fresh candidate coordinate contract
 
@@ -66,22 +66,15 @@ These are candidate controls only. Their datasheets, datum/epoch compatibility, 
 
 This is a deliberate hold, not a failed map build. The fresh candidate's coordinate contract and visual overlay are useful progress; the missing piece is independent, geographically distributed checkpoint evidence.
 
-## Independent imagery cross-check added (2026-12-13)
+## Independent imagery cross-check reviewed (2026-12-13)
 
-The preview workflow now fetches USDA NAIP 2022 imagery for the exact candidate extent
-and renders a second road/building overlay against it, separate from the County's own
-orthophoto. This reduces the risk of mistaking a same-provider road/imagery coincidence
-for independent confirmation. The NAIP service describes 0.3-0.6 m imagery and the
-program's nominal horizontal accuracy as approximately +/-5 m relative to reference
-DOQQs. This is useful for a game-map visual cross-check, but it is not survey control
-and does not prove a sub-metre absolute position.
+The preview workflow fetched USDA NAIP 2022 imagery for the exact candidate extent and rendered a second road/building overlay. The successful evidence run is host-preview `49097930861` on commit `eefe06ee3df8716d740044bb67775b76150c948a`; its `StreetScience-map-alignment-evidence` artifact includes `lewistown_naip_2022.jpg`, its metadata sidecar, and `lewistown_naip_alignment_overlay.png`. The separate host-code smoke run `49097930873` also passed. The full preview workflow, including the opt-in 5 km PSP EBOOT build, completed successfully.
 
-The two overlays should be reviewed for systematic translation, rotation, scale drift,
-and local mismatches across the full 5 km extent. The candidate's EPSG:32618 projection,
-Monument Square origin, north-up orientation, and 9.765625 m cells remain unchanged
-unless the independent imagery shows a consistent error. Do not fit an affine correction
-to noisy visual features or count County road/orthophoto coincidence as independent
-survey validation.
+Visual review of the full overlay and a downtown detail shows the central street grid, the principal highway/bridge corridors, the Juniata river bends, and dense building blocks broadly occupy their expected aerial locations. Across the extent there is no obvious consistent shift, rotation, or scale drift large enough to justify changing the coordinate transform. At local detail, some road traces in wooded/rural areas do not correspond to clearly visible paved corridors; treat these as source-feature/content classification issues, not grounds for a global georeference correction. Building-footprint outlines generally track the visible structures, though individual footprint precision is limited by source data and image resolution.
+
+The NAIP service describes 0.3-0.6 m imagery and the program's nominal horizontal accuracy as approximately +/-5 m relative to reference DOQQs. The image is a distinct imagery export from the County orthophoto, useful as an independent visual cross-check, but it is not survey control and does not prove sub-metre absolute position. No affine correction was applied. The candidate's EPSG:32618 projection, Monument Square origin, north-up orientation, and 9.765625 m cells are frozen for development/preview use.
+
+**Practical disposition:** accept the current transform for game-scale preview and continue map/gameplay work on this basis. Do not represent the map as survey-verified or promote it as a final production georeference until the distributed-control workflow below is completed.
 
 Source: USDA NAIP 2022 ImageServer metadata:
 https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2022_CONUS/ImageServer
