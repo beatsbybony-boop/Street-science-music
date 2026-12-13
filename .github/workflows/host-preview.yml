@@ -327,7 +327,7 @@ jobs:
         if: steps.gis-cache.outputs.cache-hit != 'true' && (steps.build-terrain.outcome == 'success' || steps.historical-terrain.outcome == 'success')
         continue-on-error: true
         run: |
-          python3 tools/audit_us322_native_lidar_grades.py --roads build/lewistown_combined_roads.geojson --candidate build/lewistown_new_map_candidate.json --road-name "STATE ROUTE 103 NORTH" --road-name "US HIGHWAY 22" --out build/vehicle_attitude_native_lidar_grade_audit.json
+          python3 tools/audit_us322_native_lidar_grades.py --roads build/lewistown_combined_roads.geojson --candidate build/lewistown_new_map_candidate.json --road-name "STATE ROUTE 103 NORTH" --road-name "US HIGHWAY 322" --out build/vehicle_attitude_native_lidar_grade_audit.json
       - name: Compile isolated full-scale runtime map candidate
         if: steps.gis-cache.outputs.cache-hit != 'true'
         run: |
