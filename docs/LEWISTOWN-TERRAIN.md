@@ -1,6 +1,6 @@
 # Lewistown elevation-data pipeline
 
-The PSP map is 512 x 512 game tiles, each 2.4 m wide (1,228.8 m square).
+The active PSP candidate is 512 x 512 game tiles over 5,000 m x 5,000 m (9.765625 m per tile), centered on Monument Square in Lewistown. The legacy 2.4 m-per-tile map remains available only as a rollback.
 The runtime terrain grid is 129 x 129 and is sampled bilinearly. The best local
 reference found so far is Mifflin County's official 10-foot contour feature
 service; a 3 m Pennsylvania lidar-derived DEM is also catalogued by PASDA.
