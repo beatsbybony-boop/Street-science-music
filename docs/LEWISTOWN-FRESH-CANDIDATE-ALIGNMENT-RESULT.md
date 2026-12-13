@@ -65,3 +65,23 @@ These are candidate controls only. Their datasheets, datum/epoch compatibility, 
 - `terrain_baking_authorized`: false
 
 This is a deliberate hold, not a failed map build. The fresh candidate's coordinate contract and visual overlay are useful progress; the missing piece is independent, geographically distributed checkpoint evidence.
+
+## Independent imagery cross-check added (2026-12-13)
+
+The preview workflow now fetches USDA NAIP 2022 imagery for the exact candidate extent
+and renders a second road/building overlay against it, separate from the County's own
+orthophoto. This reduces the risk of mistaking a same-provider road/imagery coincidence
+for independent confirmation. The NAIP service describes 0.3-0.6 m imagery and the
+program's nominal horizontal accuracy as approximately +/-5 m relative to reference
+DOQQs. This is useful for a game-map visual cross-check, but it is not survey control
+and does not prove a sub-metre absolute position.
+
+The two overlays should be reviewed for systematic translation, rotation, scale drift,
+and local mismatches across the full 5 km extent. The candidate's EPSG:32618 projection,
+Monument Square origin, north-up orientation, and 9.765625 m cells remain unchanged
+unless the independent imagery shows a consistent error. Do not fit an affine correction
+to noisy visual features or count County road/orthophoto coincidence as independent
+survey validation.
+
+Source: USDA NAIP 2022 ImageServer metadata:
+https://imagery.geoplatform.gov/iipp/rest/services/NAIP/NAIP2022_CONUS/ImageServer
