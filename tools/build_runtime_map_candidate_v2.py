@@ -563,7 +563,7 @@ extern const int16_t parked_pos[N_PARKED][4];
     # georeferencing accuracy or authorize runtime-map promotion.
     landmark_scene_names=["monument-square","middle-road-speedway","mitchell-field","embassy-theatre","lewistown-station","old-stone-arch-bridge"]
     landmark_scene_checks=[]
-    smoke_lines=["traffic-audit","traffic-spawn 5","run 90 0 0 0","traffic-check",
+    smoke_lines=["terrain-attitude-audit","traffic-audit","traffic-spawn 5","run 90 0 0 0","traffic-check",
                  "carat 256.5 259.5 3.14159","mark-position","run 120 0 0 1",
                  "expect-moved 5","time 12","shot artifacts/candidate-overview.ppm"]
     # Exercise actual player-car movement on the County road graph near
