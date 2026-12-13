@@ -10,6 +10,7 @@ import argparse
 import json
 import urllib.parse
 import urllib.request
+import time
 from pathlib import Path
 
 SERVICE = ("https://imagery.geoplatform.gov/iipp/rest/services/"
@@ -32,9 +33,20 @@ def export_image(bbox, size, opener=urllib.request.urlopen):
         SERVICE + "?" + urllib.parse.urlencode(params),
         headers={"User-Agent": "StreetScience-Lewistown-Independent-Imagery-QA/1.0"},
     )
-    with opener(request, timeout=120) as response:
-        payload = response.read()
-        content_type = response.headers.get("Content-Type", "")
+    last_error = None
+    for attempt in range(3):
+        try:
+            with opener(request, timeout=120) as response:
+                payload = response.read()
+                content_type = response.headers.get("Content-Type", "")
+            break
+        except (urllib.error.URLError, TimeoutError) as exc:
+            last_error = exc
+            if attempt == 2:
+                raise
+            time.sleep(5 * (attempt + 1))
+    else:
+        raise RuntimeError("NAIP imagery export failed after retries") from last_error
     if not payload.startswith(b"\xff\xd8") and "image/jpeg" not in content_type.lower():
         raise RuntimeError("NAIP export did not return a JPEG image")
     return payload
