@@ -11,6 +11,7 @@ void game_debug_enter_car(void);
 void game_debug_host_car_at(float tx,float ty,float yaw);
 #ifdef HOSTDBG
 int game_debug_traffic_audit(void);
+int game_debug_terrain_attitude_audit(void);
 int game_debug_traffic_spawn(int target);
 int game_debug_traffic_check(void);
 int game_debug_car_collision_test(void);
