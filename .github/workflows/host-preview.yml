@@ -208,7 +208,7 @@ jobs:
             build/osm_county_road_alignment_audit.json
             build/lewistown_combined_roads.geojson
             build/lewistown_combined_hydro_rail.json
-            build/lewistown_hydro_rail_audit.json
+            build/lewistown_hydro_rail.json
             build/lewistown_buildings.geojson
             build/lewistown_county_orthophoto.jpg
             build/lewistown_alignment_overlay.png
