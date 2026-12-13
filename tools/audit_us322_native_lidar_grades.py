@@ -35,7 +35,7 @@ def percentile(values, p):
     return round(float(values[round((len(values) - 1) * p / 100)]), 2) if values else None
 
 
-def build_profiles(roads, bounds, source_crs, offsets, interval):
+def build_profiles(roads, bounds, source_crs, offsets, interval, road_names=None):
     to_utm = Transformer.from_crs(source_crs, "EPSG:32618", always_xy=True).transform
     extent = box(*bounds)
     profiles = {str(offset): [] for offset in offsets}
@@ -46,7 +46,8 @@ def build_profiles(roads, bounds, source_crs, offsets, interval):
             continue
         props = feature.get("properties", {})
         name = str(props.get("feat_name") or props.get("name") or "")
-        if "322" not in name.upper():
+        wanted = road_names if road_names else ["322"]
+        if not any(token.upper() in name.upper() for token in wanted):
             continue
         projected = transform(to_utm, shape(geom)).intersection(extent)
         for line in line_parts(projected):
@@ -69,9 +70,9 @@ def build_profiles(roads, bounds, source_crs, offsets, interval):
     return profiles, points
 
 
-def audit(roads, candidate, source_crs="EPSG:3857", offsets=(0, 5, -5, 10, -10, 15, -15), interval_m=1.0):
+def audit(roads, candidate, source_crs="EPSG:3857", offsets=(0, 5, -5, 10, -10, 15, -15), interval_m=1.0, road_names=None):
     bounds, _ = candidate_bounds(candidate["metadata"])
-    profiles, points = build_profiles(roads, bounds, source_crs, offsets, interval_m)
+    profiles, points = build_profiles(roads, bounds, source_crs, offsets, interval_m, road_names)
     if not points:
         raise RuntimeError("No US 322 centerline geometry intersects the terrain extent.")
     to_dem = Transformer.from_crs("EPSG:32618", "EPSG:6347", always_xy=True)
@@ -183,7 +184,7 @@ def audit(roads, candidate, source_crs="EPSG:3857", offsets=(0, 5, -5, 10, -10, 
         }
     return {
         "status": "native_1m_lidar_diagnostic_only",
-        "scope": "US 322 and named 322 ramps, source road centerlines and parallel offsets",
+        "scope": ("source road centerlines and parallel offsets matching " + ", ".join(road_names)) if road_names else "US 322 and named 322 ramps, source road centerlines and parallel offsets",
         "source": "PASDA USGS LiDAR 2017 Bare Earth DEM",
         "native_cell_size_m": 1.0,
         "horizontal_crs": "EPSG:6347 (NAD83 2011 UTM 18N)",
@@ -204,10 +205,11 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--source-crs", default="EPSG:3857")
     ap.add_argument("--interval-m", type=float, default=1.0)
+    ap.add_argument("--road-name", action="append", dest="road_names", help="case-insensitive road-name substring; repeat to audit multiple roads (default: US 322)")
     args = ap.parse_args()
     roads = json.loads(Path(args.roads).read_text(encoding="utf-8"))
     candidate = json.loads(Path(args.candidate).read_text(encoding="utf-8"))
-    result = audit(roads, candidate, args.source_crs, interval_m=args.interval_m)
+    result = audit(roads, candidate, args.source_crs, interval_m=args.interval_m, road_names=args.road_names)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
