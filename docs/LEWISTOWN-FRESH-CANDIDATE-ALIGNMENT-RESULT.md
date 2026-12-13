@@ -5,9 +5,9 @@ Branch: `chatgpt-psp-map-integration`
 
 ## Decision
 
-**GAME-SCALE VISUAL CHECK PASSED; SURVEY/GEODETIC VERIFICATION REMAINS OPEN.** The 2026-12-13 NAIP 2022 overlay was reviewed across the full 5 km extent and at a downtown detail scale. The major road corridors, town street grids, river bends, and building clusters show broad spatial correspondence. No consistent translation, rotation, or scale drift is apparent at the candidate's 9.765625 m cell scale. There is no evidence-based reason to alter the current transform, so freeze the candidate coordinate contract for development/gameplay preview work.
+**GAME-SCALE VISUAL CHECK PASSED; USER-APPROVED ESTIMATE ACCEPTED FOR GAMEPLAY.** The 2026-12-13 NAIP 2022 overlay was reviewed across the full 5 km extent and at a downtown detail scale. The major road corridors, town street grids, river bends, and building clusters show broad spatial correspondence. No consistent translation, rotation, or scale drift is apparent at the candidate's 9.765625 m cell scale. There is no evidence-based reason to alter the current transform, so freeze it as the best practical estimate and proceed with gameplay and terrain integration.
 
-This is a practical game-scale acceptance, not survey-grade certification. The imagery's published horizontal accuracy is approximately +/-5 m, the visual review is not a surveyed checkpoint residual analysis, and some local road features need separate content/topology review. Keep `alignment_verified=false`, `production_promotion_authorized=false`, and `terrain_baking_authorized=false` until geographically distributed independent controls are recovered and checked. The candidate remains available in the development/preview branch, with `make LEGACY_MAP=1` as rollback.
+This is not survey-grade certification. The imagery's published horizontal accuracy is approximately +/-5 m, and the visual review is not a surveyed checkpoint residual analysis. Keep `alignment_verified=false` to distinguish pending geodetic certification from the now-authorized game map. Set runtime integration, gameplay promotion, and terrain baking to authorized under the estimated transform, retain `make LEGACY_MAP=1` as rollback, and correct only if later evidence reveals a systematic mismatch.
 
 ## Fresh candidate coordinate contract
 
@@ -59,10 +59,11 @@ These are candidate controls only. Their datasheets, datum/epoch compatibility, 
 ## Current gate state
 
 - `alignment_verified`: false
-- `runtime_integration_authorized`: false (production promotion)
-- `preview_build_enabled`: true (development branch only; legacy rollback available)
-- `production_promotion_authorized`: false
-- `terrain_baking_authorized`: false
+- `runtime_integration_authorized`: true (estimated game-scale transform)
+- `preview_build_enabled`: true
+- `production_promotion_authorized`: true (gameplay map; not survey certification)
+- `terrain_baking_authorized`: true
+- `geodetic_certification`: pending independent survey controls
 
 This is a deliberate hold, not a failed map build. The fresh candidate's coordinate contract and visual overlay are useful progress; the missing piece is independent, geographically distributed checkpoint evidence.
 
