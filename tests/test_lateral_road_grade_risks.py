@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Tests for conservative lateral-profile road-grade classification."""
+import sys
+from pathlib import Path
 import unittest
-from tools.classify_lateral_road_grade_risks import classify
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from classify_lateral_road_grade_risks import classify
 
 
 class LateralRoadGradeRiskTests(unittest.TestCase):
