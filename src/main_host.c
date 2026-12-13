@@ -15,6 +15,7 @@ int main(int argc,char**argv){
     else if(!strcmp(cmd,"shot")){ char fn[128]; sscanf(line,"shot %127s",fn); Pad p={0,0,0,0}; game_frame(&p,0.0f); host_save_ppm(fn); }
     else if(!strcmp(cmd,"tp")){ float x,y,yw; sscanf(line,"tp %f %f %f",&x,&y,&yw); game_debug_teleport(x,y,yw); }
     else if(!strcmp(cmd,"car")) game_debug_enter_car();
+    else if(!strcmp(cmd,"terrain-attitude-audit")){ int n=game_debug_terrain_attitude_audit(); if(n<0){fprintf(stderr,"terrain vehicle-attitude audit FAILED (%d)\n",n);return 9;} }
     else if(!strcmp(cmd,"traffic-audit")){ int n=game_debug_traffic_audit(); if(n<0){fprintf(stderr,"traffic junction audit FAILED\\n");return 4;} fprintf(stderr,"traffic junction audit passed: %d incoming junction approaches checked\\n",n); }
     else if(!strcmp(cmd,"traffic-spawn")){ int n=0;if(sscanf(line,"traffic-spawn %d",&n)!=1||game_debug_traffic_spawn(n)!=n){fprintf(stderr,"traffic spawn FAILED\\n");return 5;}fprintf(stderr,"traffic spawn passed: %d vehicles\\n",n); }
     else if(!strcmp(cmd,"traffic-check")){ int n=game_debug_traffic_check();if(n<0){fprintf(stderr,"traffic simulation FAILED (%d)\\n",n);return 6;}fprintf(stderr,"traffic simulation passed: %d vehicles advanced\\n",n); }
