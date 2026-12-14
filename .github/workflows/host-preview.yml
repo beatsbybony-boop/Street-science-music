@@ -128,7 +128,7 @@ jobs:
           }
           out = Path("build/lewistown_hydro_rail.json")
           out.parent.mkdir(parents=True, exist_ok=True)
-          out.write_text(json.dumps(payload, indent=2) + "\\n")
+          out.write_text(json.dumps(payload, indent=2) + "\n")
           PY
       - name: Merge OSM reference geometry with County GIS
         if: steps.gis-cache.outputs.cache-hit != 'true'
