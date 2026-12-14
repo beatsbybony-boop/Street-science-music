@@ -1,4 +1,6 @@
 /* generated */
+#ifndef TILES_H
+#define TILES_H
 enum {
   T_ROAD,
   T_RD_N,
@@ -57,3 +59,4 @@ enum {
   T_DIRT_TRACK,
   T_COUNT
 };
+#endif
