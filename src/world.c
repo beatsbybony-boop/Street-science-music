@@ -378,7 +378,7 @@ static void facade_post(uint32_t*p,int style,int night,int gf,int house){
 }
 void world_init(void){
   uint32_t buf[64*64]; int n=64;
-  for(int i=0;i<64*64;i++){ const uint8_t *q=asphalt_tile_palette_rgb[asphalt_tile_index[i]&15]; buf[i]=PX(q[0],q[1],q[2]); } tex_ground[0]=gfx_tex_create(64,64,buf,1); /* generated, seamless photo-derived asphalt */
+  for(int i=0;i<64*64;i++){ int x=i&63,y=i>>6; const uint8_t *q=asphalt_tile_palette_rgb[asphalt_tile_index[(y>>1)*32+(x>>1)]&15]; buf[i]=PX(q[0],q[1],q[2]); } tex_ground[0]=gfx_tex_create(64,64,buf,1); /* generated, seamless photo-derived asphalt */
   make_concrete(buf);
   tex_ground[1]=gfx_tex_create(n,n,buf,1); /* weathered staggered concrete */
   make_grass(buf); tex_ground[2]=gfx_tex_create(n,n,buf,1); /* seamless natural grass */
