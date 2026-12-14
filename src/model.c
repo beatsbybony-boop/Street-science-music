@@ -135,6 +135,18 @@ void build_car(CarModel*c,int kind,uint32_t col,uint32_t trim){
   m_box(B,v3(0,0.47f,-2.438f),v3(0.40f,0.075f,0.012f),RGBA(210,214,205,255));
   m_box(B,v3(0,0.47f,2.405f),v3(0.48f,0.12f,0.018f),RGBA(32,34,38,255));
 
+  /* Hood character lines, recessed front corner lamps and low-profile
+   * windshield wipers add readable close-range detail without new textures.
+   * Their placement follows the existing sloped bonnet and cab geometry. */
+  for(int sx=-1;sx<=1;sx+=2){
+    m_tube(B,v3(sx*0.58f,0.875f,1.55f),v3(sx*0.58f,0.785f,2.13f),0.018f,0.012f,dk,5,1.0f);
+    m_box(B,v3(sx*0.72f,0.49f,2.355f),v3(0.22f,0.10f,0.025f),RGBA(236,224,184,255));
+    m_box(B,v3(sx*0.72f,0.49f,2.372f),v3(0.12f,0.045f,0.012f),RGBA(248,246,220,255));
+  }
+  for(int sx=-1;sx<=1;sx+=2){
+    m_tube(B,v3(sx*0.10f,1.255f,1.105f),v3(sx*0.56f,1.255f,1.105f),0.018f,0.012f,RGBA(24,28,34,255),5,1.0f);
+    m_tube(B,v3(sx*0.10f,1.265f,1.095f),v3(sx*0.10f,1.285f,1.12f),0.014f,0.014f,chrome,5,1.0f);
+  }
   /* trim stripe */
   if(trim){ m_box(B,v3(0,0.97f,1.0f),v3(0.5f,0.02f,1.0f),trim); }
   c->wheel_x=wx; c->wheel_zf=wz; c->wheel_zr=-wz; c->wheel_r=wr; c->wid=2.0f;
