@@ -25,8 +25,6 @@ static inline void map_set(int x, int y, int v) { uint8_t *p = &map_g[y][x >> 1]
 #define MAP_HT(x, y) (map_nib((x), (y)) >> 3)
 #define COVER_N 1024
 extern const uint8_t cover_paved[COVER_N*COVER_N/8];
-#define MAP_GROUND(x, y) (map_g[y][x] & 63)
-#define MAP_HT(x, y) (map_g[y][x] >> 7)
 #define N_NODES 4252
 #define GIS_CORE_NODES 4252
 extern const uint16_t node_pos[N_NODES][2];
