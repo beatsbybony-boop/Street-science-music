@@ -26,7 +26,11 @@ static uint32_t surface_pixel(int tile,int x,int y){
   static const char *rgb[8]={tile_asphalt_rgb_hex,tile_concrete_rgb_hex,tile_brick_rgb_hex,tile_stone_rgb_hex,tile_siding_rgb_hex,tile_roof_rgb_hex,tile_grass_rgb_hex,tile_dirt_rgb_hex};
   static const char *idx[8]={tile_asphalt_idx_hex,tile_concrete_idx_hex,tile_brick_idx_hex,tile_stone_idx_hex,tile_siding_idx_hex,tile_roof_idx_hex,tile_grass_idx_hex,tile_dirt_idx_hex};
   if(tile<0||tile>7)tile=1;
-  int n=hexval(idx[tile][((y&15)*16)+(x&15)])*6;
+  /* The source tile is a 16x16 material sample. Expand each source texel
+   * across a 4x4 block in the 64px PSP texture so the material detail reads
+   * at driving distance instead of repeating four times in every tile. */
+  int sx=(x>>2)&15, sy=(y>>2)&15;
+  int n=hexval(idx[tile][sy*16+sx])*6;
   int r=hexval(rgb[tile][n])*16+hexval(rgb[tile][n+1]);
   int g=hexval(rgb[tile][n+2])*16+hexval(rgb[tile][n+3]);
   int b=hexval(rgb[tile][n+4])*16+hexval(rgb[tile][n+5]);
