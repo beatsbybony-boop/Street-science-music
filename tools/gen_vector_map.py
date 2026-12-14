@@ -1,0 +1,301 @@
+#!/usr/bin/env python3
+"""Turn real Lewistown vector data into the PSP map: src/map_vec_data.c and src/map_vec.h.
+
+Buildings: Mifflin County GIS footprints. Streets, rail, water: (c) OpenStreetMap contributors (ODbL).
+Roof colours are sampled from USDA NAIP 2022 aerial imagery.
+usage: gen_vector_map.py DATA_DIR   (the folder the fetch-map-data workflow publishes, gunzipped)
+"""
+import json, math, random, sys, collections
+from pathlib import Path
+import numpy as np
+from PIL import Image, ImageDraw
+
+D = Path(sys.argv[1]); SRC = Path(__file__).resolve().parent.parent / "src"
+R = 6378137.0
+def merc(lon, lat): return (math.radians(lon)*R, R*math.log(math.tan(math.pi/4+math.radians(lat)/2)))
+MX, MY = merc(-77.57488, 40.59761); K = math.cos(math.radians(40.59761))
+TS, N = 2.5, 2048; SIZE = TS*N; HALF = SIZE/2
+U = SIZE/65536.0                      # stored coordinate unit, metres
+NODE_SUB = 16
+def local(p): return ((p[0]-MX)*K+HALF, HALF-(p[1]-MY)*K)
+def q(v): return max(0, min(65535, int(round(v/U))))
+def inside(p, m=0): return m <= p[0] < SIZE-m and m <= p[1] < SIZE-m
+def lines(g): return [g["coordinates"]] if g["type"] == "LineString" else g["coordinates"]
+def polys(g): return [g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]
+
+def simplify(pts, tol):
+    if len(pts) < 3: return pts
+    a, b = np.array(pts[0]), np.array(pts[-1]); ab = b-a; L = np.hypot(*ab)
+    d = [abs(ab[0]*(p[1]-a[1])-ab[1]*(p[0]-a[0]))/L if L > 1e-6 else math.dist(p, pts[0]) for p in pts[1:-1]]
+    i = int(np.argmax(d))+1
+    if d[i-1] <= tol: return [pts[0], pts[-1]]
+    return simplify(pts[:i+1], tol)[:-1] + simplify(pts[i:], tol)
+def area(r): return 0.5*sum(a[0]*b[1]-b[0]*a[1] for a, b in zip(r, r[1:]+r[:1]))
+
+def ear_clip(r):
+    """triangulate a simple ring; returns index triples"""
+    idx = list(range(len(r))); out = []
+    s = 1 if area(r) > 0 else -1
+    def cross(a, b, c): return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+    guard = 0
+    while len(idx) > 3 and guard < 2000:
+        guard += 1
+        for k in range(len(idx)):
+            i, j, l = idx[k-1], idx[k], idx[(k+1) % len(idx)]
+            if s*cross(r[i], r[j], r[l]) <= 0: continue
+            if any(s*cross(r[i], r[j], r[m]) >= 0 and s*cross(r[j], r[l], r[m]) >= 0 and s*cross(r[l], r[i], r[m]) >= 0
+                   for m in idx if m not in (i, j, l)): continue
+            out.append((i, j, l)); idx.pop(k); break
+        else:
+            break
+    if len(idx) == 3: out.append(tuple(idx))
+    return out
+
+# ---------------- streets ----------------
+WIDTH = {"motorway": 11, "trunk": 11, "primary": 11, "secondary": 10, "tertiary": 9.5, "residential": 8,
+         "unclassified": 7, "service": 4}
+roads, names = [], [""]
+for f in json.load(open(D/"roads.geojson"))["features"]:
+    p = f["properties"]; cls = p["highway"].replace("_link", "")
+    if cls not in WIDTH: continue
+    name = str(p.get("name") or "").upper().encode("ascii", "ignore").decode()[:40]
+    if name and name not in names: names.append(name)
+    for l in lines(f["geometry"]):
+        pts = simplify([local(c) for c in l], 0.4)
+        if not any(inside(c) for c in pts): continue
+        w = WIDTH[cls] * (0.7 if p["highway"].endswith("_link") else 1.0)
+        walk = cls in ("primary", "secondary", "tertiary", "residential")
+        roads.append(dict(pts=pts, w=w, walk=walk, cls=cls, name=names.index(name) if name else 0))
+
+# ---------------- buildings ----------------
+naip = np.asarray(Image.open(D/"naip.jpg").convert("RGB"), dtype=np.float32)
+BOX = (-8638896.14, 4949869.19, -8632296.14, 4956469.19); PPM = naip.shape[1]/(BOX[2]-BOX[0])
+def aerial(x, z):
+    X = (x-HALF)/K+MX; Y = MY-(z-HALF)/K
+    px, py = int((X-BOX[0])*PPM), int((BOX[3]-Y)*PPM)
+    if not (1 <= px < naip.shape[1]-1 and 1 <= py < naip.shape[0]-1): return (120, 110, 105)
+    c = naip[py-1:py+2, px-1:px+2].reshape(-1, 3).mean(0)
+    g = c.mean(); c = np.clip((g + (c-g)*1.35)*0.95, 40, 225)   # punch up the washed-out photo
+    return tuple(int(v) for v in c)
+
+buildings = []
+mon = (HALF, HALF)
+rng = random.Random(7)
+for f in json.load(open(D/"buildings.geojson"))["features"]:
+    for poly in polys(f["geometry"]):
+        ring = [local(c) for c in poly[0]]
+        if len(ring) > 1 and math.dist(ring[0], ring[-1]) < 0.05: ring = ring[:-1]
+        if len(ring) < 3 or not all(inside(c, 2) for c in ring): continue
+        ring = simplify(ring+[ring[0]], 0.35)[:-1]
+        if len(ring) < 3 or len(ring) > 60: ring = ring[:60]
+        a = area(ring)
+        if abs(a) < 12: continue
+        if a < 0: ring = ring[::-1]; a = -a
+        tris = ear_clip(ring)
+        if not tris: continue
+        cx = sum(p[0] for p in ring)/len(ring); cz = sum(p[1] for p in ring)/len(ring)
+        downtown = math.dist((cx, cz), mon) < 330
+        if a < 55: kind, floors, style = 2, 1, rng.choice([16, 17, 8])            # garage / shed
+        elif downtown and a > 90: kind, floors, style = 1, rng.choice([2, 3, 3, 4]), rng.choice([0, 1, 2, 3, 4, 5, 9, 10, 11, 12])
+        elif a > 700: kind, floors, style = 1, rng.choice([1, 2]), rng.choice([2, 3, 4, 5, 13, 14])
+        else: kind, floors, style = 0, 2, rng.choice([6, 7, 8, 16, 17, 0])         # house
+        buildings.append(dict(ring=ring, tris=tris, floors=floors, style=style, kind=kind,
+                              roof=aerial(cx, cz), cx=cx, cz=cz))
+
+# ---------------- water & rail ----------------
+hydro = json.load(open(D/"hydro.json"))["layers"]
+water_polys, water_lines, rails = [], [], []
+for f in hydro.get("waterbody", []):
+    if not f.get("geometry") or f["geometry"]["type"] not in ("Polygon", "MultiPolygon"): continue
+    for p in polys(f["geometry"]): water_polys.append([local(c) for c in p[0]])
+for f in hydro.get("flowline", []):
+    if not f.get("geometry"): continue
+    tags = f.get("properties") or {}
+    nm = json.dumps(tags).lower()
+    w = 55 if "juniata" in nm else 14 if "kishacoquillas" in nm else 4
+    for l in lines(f["geometry"]): water_lines.append((simplify([local(c) for c in l], 0.8), w))
+for key in ("active_rail",):
+    for f in hydro.get(key, []):
+        if f.get("geometry"):
+            for l in lines(f["geometry"]): rails.append(simplify([local(c) for c in l], 0.3))
+
+# ---------------- places, carried over from the PS1-derived map ----------------
+ctrl = [(216,128,-77.57488,40.59761),(211,140,-77.57429,40.59696),(34,221,-77.5803,40.5882),(265,318,-77.56368,40.59113),(279,493,-77.55650,40.58454)]
+A = np.array([[c[0], c[1], 1] for c in ctrl]); B = np.array([local(merc(c[2], c[3])) for c in ctrl])
+M = np.linalg.lstsq(A, B, rcond=None)[0]
+def legacy(tx, ty): return tuple(np.array([tx, ty, 1]) @ M)
+resid = [math.dist(legacy(c[0], c[1]), B[i]) for i, c in enumerate(ctrl)]
+print("legacy->real fit residual (m):", [round(r, 1) for r in resid])
+
+# ---------------- collision/ground raster (same rules the game builds at load) ----------------
+occ = Image.new("L", (N, N), 0); d = ImageDraw.Draw(occ)
+def tp(p): return (p[0]/TS, p[1]/TS)
+for p in water_polys: d.polygon([tp(c) for c in p], fill=1)
+for l, w in water_lines: d.line([tp(c) for c in l], fill=1, width=max(1, int(w/TS)))
+for b in buildings: d.polygon([tp(c) for c in b["ring"]], fill=2)
+for r in roads: d.line([tp(c) for c in r["pts"]], fill=3, width=max(2, int(round(r["w"]/TS))))
+occ = np.asarray(occ)
+free = np.argwhere(occ == 3)[:, ::-1]           # road tiles (x, y)
+def snap(p):
+    t = np.array([p[0]/TS, p[1]/TS]); i = int(np.argmin(((free-t)**2).sum(1))); return (int(free[i][0]), int(free[i][1]))
+
+# speedway: nearest big open field to the south-west corner
+blocked = (occ != 0).astype(np.int32); integ = np.zeros((N+1, N+1), np.int64); integ[1:, 1:] = blocked.cumsum(0).cumsum(1)
+hw, hh = int(85/TS), int(145/TS); best = None
+for cy in range(hh+4, N-hh-4, 8):
+    for cx in range(hw+4, N-hw-4, 8):
+        n = integ[cy+hh, cx+hw]-integ[cy-hh, cx+hw]-integ[cy+hh, cx-hw]+integ[cy-hh, cx-hw]
+        if n: continue
+        score = math.dist((cx, cy), (N*0.2, N*0.8))
+        if best is None or score < best[0]: best = (score, cx, cy)
+if not best: raise SystemExit("no open field for the speedway")
+spw = (best[1], best[2])
+rx, rz = 60.0, 100.0
+oval = [(spw[0]*TS+math.cos(t)*rx*0.7, spw[1]*TS+math.sin(t)*rz*0.8) for t in np.linspace(0, 2*math.pi, 33)]
+access_to = snap((spw[0]*TS, spw[1]*TS))
+access = [(spw[0]*TS+rx*0.7, spw[1]*TS), ((access_to[0]+0.5)*TS, (access_to[1]+0.5)*TS)]
+roads.append(dict(pts=oval, w=14, walk=False, cls="dirt", name=0))
+roads.append(dict(pts=access, w=7, walk=False, cls="dirt", name=0))
+
+# ---------------- traffic graph ----------------
+node_id, pos, adj = {}, [], collections.defaultdict(set)
+def node(p):
+    k = (round(p[0]/1.5), round(p[1]/1.5))
+    if k not in node_id: node_id[k] = len(pos); pos.append(p)
+    return node_id[k]
+for r in roads:
+    if r["cls"] == "service": continue
+    for a, b in zip(r["pts"], r["pts"][1:]):
+        if not (inside(a, 6) and inside(b, 6)): continue
+        n = max(1, int(math.ceil(math.dist(a, b)/45.0)))
+        prev = node(a)
+        for i in range(1, n+1):
+            cur = node((a[0]+(b[0]-a[0])*i/n, a[1]+(b[1]-a[1])*i/n))
+            if cur != prev and (cur in adj[prev] or (len(adj[prev]) < 6 and len(adj[cur]) < 6)):
+                adj[prev].add(cur); adj[cur].add(prev)
+            prev = cur
+seen, comps = set(), []
+for s in list(adj):
+    if s in seen: continue
+    seen.add(s); st = [s]; comp = []
+    while st:
+        v = st.pop(); comp.append(v)
+        for w in adj[v]:
+            if w not in seen: seen.add(w); st.append(w)
+    comps.append(comp)
+keep = sorted(max(comps, key=len)); ren = {o: i for i, o in enumerate(keep)}
+nodes = [pos[o] for o in keep]; links = [sorted(ren[w] for w in adj[o]) for o in keep]
+
+# ---------------- paved or green, per 5 m cell, from the aerial ----------------
+CN = int(SIZE/5)
+xs = (np.arange(CN)+0.5)*5.0
+px = np.clip(((((xs-HALF)/K+MX)-BOX[0])*PPM).astype(int), 0, naip.shape[1]-1)
+py = np.clip(((BOX[3]-(MY-(xs-HALF)/K))*PPM).astype(int), 0, naip.shape[0]-1)
+s = naip[py][:, px]
+exg = 2*s[..., 1]-s[..., 0]-s[..., 2]
+dt = np.hypot(*np.meshgrid(xs-HALF, xs-HALF)) < 320
+paved = ((exg < 17) & (s.mean(2) > 70)) | (dt & (exg < 30))
+paved = np.asarray(Image.fromarray((paved*255).astype(np.uint8)).filter(__import__("PIL.ImageFilter", fromlist=["x"]).MedianFilter(3))) > 127
+cover = np.packbits(paved, axis=1, bitorder="little").flatten().tolist()
+print("paved share %.2f" % paved.mean())
+
+# ---------------- emit ----------------
+def arr(vals, per=16): return "{\n" + ",\n".join(",".join(map(str, vals[i:i+per])) for i in range(0, len(vals), per)) + "}"
+xy, bl, tri = [], [], []
+for b in buildings:
+    bl.append("{%d,%d,%d,%d,%d,%d,%d,0x%06x}" % (len(xy)//2, len(tri)//3, len(b["ring"]), len(b["tris"]), b["floors"], b["style"], b["kind"],
+              b["roof"][0] | b["roof"][1] << 8 | b["roof"][2] << 16))
+    for p in b["ring"]: xy += [q(p[0]), q(p[1])]
+    for t in b["tris"]: tri += list(t)
+lxy, ln = [], []
+def add_line(pts, w, kind, name=0):
+    ln.append("{%d,%d,%d,%d,%d}" % (len(lxy)//2, len(pts), int(w*10), name, kind))
+    for p in pts: lxy.extend([q(min(max(p[0], 0), SIZE-U)), q(min(max(p[1], 0), SIZE-U))])
+# kinds (draw order): 0 sidewalk+road street, 1 alley, 2 dirt, 3 water, 4 rail
+for r in roads: add_line(r["pts"], r["w"], 2 if r["cls"] == "dirt" else 1 if not r["walk"] and r["cls"] == "service" else 0 if r["walk"] else 5, r["name"])
+for l, w in water_lines: add_line(l, w, 3)
+for l in rails: add_line(l, 3.2, 4)
+wp, wxy = [], []
+for p in water_polys:
+    if len(p) > 1 and math.dist(p[0], p[-1]) < 0.05: p = p[:-1]
+    p = simplify(p+[p[0]], 2.0)[:-1]
+    if len(p) < 3 or len(p) > 1500: continue
+    wp.append((len(wxy)//2, len(p)))
+    for c in p: wxy += [q(min(max(c[0], 0), SIZE-U)), q(min(max(c[1], 0), SIZE-U))]
+
+spot_names = ["MONUMENT SQUARE", "MIDDLE ROAD SPEEDWAY", "MITCHELL FIELD", "EMBASSY THEATRE", "TRAIN STATION", "STONE ARCH BRIDGE"]
+spots = [snap(legacy(216,128)), spw, snap(legacy(265,318)), snap(legacy(211,140)), snap(legacy(34,221)), snap(legacy(279,493))]
+svcs = [snap(legacy(*p)) for p in [(157,102),(271,147),(229,72),(190,260),(196,261)]]
+picks = [snap(legacy(x, y))+(k,) for x, y, k in [(238,124,1),(228,156,2),(188,156,3),(174,102,7),(223,73,8),(287,113,4),(259,195,5),(164,198,6),(123,96,0),(214,22,0),(329,81,1),(306,218,2),(156,252,0),(79,102,3),(179,15,7),(361,33,4)]]
+parked = [(k,)+snap(legacy(x, y))+(h,) for k, x, y, h in [(0,223,125,0),(2,215,140,0),(5,253,318,0),(7,161,102,0),(6,42,220,1024),(0,278,483,0)]]
+places = [(n, snap(legacy(x, y)), r) for n, x, y, r in [("MONUMENT SQUARE",218,127,12),("DOWNTOWN",218,127,60),("EMBASSY THEATER",211,137,5),("MIFFLIN COUNTY COURTHOUSE",184,131,5),("DOWNTOWN OIP AND GRILLE",233,134,5),("CVS PHARMACY",232,118,5),("D AND E TOYS AND COLLECTABLES",256,138,5),("MILLER CINEMAS 6",194,131,5),("MIFFLIN COUNTY LIBRARY",193,83,5),("MITCHELL FIELD",265,318,28),("TRAIN STATION",34,221,24),("STONE ARCH PARK",279,493,24)]]
+places.append(("SPEEDWAY", spw, 40))
+start = snap((HALF-25, HALF+18))
+
+def cstr(l): return "{" + ",".join('"%s"' % s for s in l) + "}"
+def tup(t): return "{" + ",".join(map(str, t)) + "}"
+H = f"""/* generated by tools/gen_vector_map.py - buildings: Mifflin County GIS; streets (c) OpenStreetMap contributors */
+#ifndef MAP_VEC_H
+#define MAP_VEC_H
+#include <stdint.h>
+#define MAP_W {N}
+#define MAP_H {N}
+#define MAP_METRES_PER_TILE {TS}f
+#define MAP_U {U:.10f}f
+#define NODE_SUB {NODE_SUB}.0f
+typedef struct {{ uint32_t v; uint32_t t; uint8_t nv, nt, floors, style, kind; uint32_t roof; }} VBld;
+typedef struct {{ uint32_t v; uint16_t n, w_dm, name; uint8_t kind; }} VLine;
+#define N_BLD {len(bl)}
+#define N_LINES {len(ln)}
+#define N_WPOLY {len(wp)}
+extern const VBld vbld[N_BLD]; extern const uint16_t vbld_xy[]; extern const uint8_t vbld_tri[];
+extern const VLine vline[N_LINES]; extern const uint16_t vline_xy[];
+extern const uint32_t wpoly[][2]; extern const uint16_t wpoly_xy[];
+extern uint8_t map_g[MAP_H][MAP_W];          /* ground class | 0x80 building; filled by world_init */
+#define COVER_N {CN}
+extern const uint8_t cover_paved[COVER_N*COVER_N/8];
+#define MAP_GROUND(x, y) (map_g[y][x] & 63)
+#define MAP_HT(x, y) (map_g[y][x] >> 7)
+#define N_NODES {len(nodes)}
+#define GIS_CORE_NODES {len(nodes)}
+extern const uint16_t node_pos[N_NODES][2];
+extern const int16_t node_link[N_NODES][6];
+extern const char *const street_name[{len(names)}];
+#define N_STREETS {len(names)}
+extern const char *const spot_name[6]; extern const uint16_t spot_pos[6][2];
+extern const char *const svc_name[5]; extern const uint16_t svc_pos[5][2];
+#define N_PICKUPS {len(picks)}
+extern const uint16_t pickup_pos[N_PICKUPS][3];
+#define N_PARKED {len(parked)}
+extern const int16_t parked_pos[N_PARKED][4];
+#define N_PLACES {len(places)}
+extern const char *const place_name[N_PLACES]; extern const uint16_t place_pos[N_PLACES][3];
+#define MON_X {int(HALF/TS)}
+#define MON_Y {int(HALF/TS)}
+#define COURT_X {places[3][1][0]}
+#define COURT_Y {places[3][1][1]}
+#define START_X {start[0]}
+#define START_Y {start[1]}
+#define SPW_X {spw[0]}
+#define SPW_Y {spw[1]}
+#define SPW_RX {int(rx*16)}
+#define SPW_RY {int(rz*16)}
+#endif
+"""
+C = ['/* generated by tools/gen_vector_map.py */', '#include "map_vec.h"',
+     "const VBld vbld[N_BLD] = " + arr(bl, 4) + ";", "const uint16_t vbld_xy[] = " + arr(xy) + ";", "const uint8_t vbld_tri[] = " + arr(tri, 30) + ";",
+     "const VLine vline[N_LINES] = " + arr(ln, 6) + ";", "const uint16_t vline_xy[] = " + arr(lxy) + ";",
+     "const uint32_t wpoly[][2] = " + arr([tup(t) for t in wp] or ["{0,0}"], 6) + ";", "const uint16_t wpoly_xy[] = " + arr(wxy or [0]) + ";",
+     "const uint8_t cover_paved[COVER_N*COVER_N/8] = " + arr(cover, 32) + ";",
+     "const uint16_t node_pos[N_NODES][2] = " + arr([tup((int(p[0]/TS*NODE_SUB), int(p[1]/TS*NODE_SUB))) for p in nodes], 8) + ";",
+     "const int16_t node_link[N_NODES][6] = " + arr([tup((l+[-1]*6)[:6]) for l in links], 4) + ";",
+     f"const char *const street_name[{len(names)}] = " + cstr(names) + ";",
+     "const char *const spot_name[6] = " + cstr(spot_names) + ";", "const uint16_t spot_pos[6][2] = " + arr([tup(s) for s in spots], 6) + ";",
+     'const char *const svc_name[5] = ' + cstr(["SURPLUS GUNS", "BONY'S BODY SHOP", "HOSPITAL", "BONY'S HOUSE", "BONY'S GARAGE"]) + ";",
+     "const uint16_t svc_pos[5][2] = " + arr([tup(s) for s in svcs], 5) + ";",
+     "const uint16_t pickup_pos[N_PICKUPS][3] = " + arr([tup(s) for s in picks], 4) + ";",
+     "const int16_t parked_pos[N_PARKED][4] = " + arr([tup(s) for s in parked], 3) + ";",
+     "const char *const place_name[N_PLACES] = " + cstr([p[0] for p in places]) + ";",
+     "const uint16_t place_pos[N_PLACES][3] = " + arr([tup(p[1]+(p[2],)) for p in places], 4) + ";"]
+(SRC/"map_vec.h").write_text(H); (SRC/"map_vec_data.c").write_text("\n".join(C)+"\n")
+print(f"buildings {len(bl)}  lines {len(ln)}  water polys {len(wp)}  nodes {len(nodes)} (largest of {len(comps)} groups)  streets {len(names)}  speedway tile {spw}")

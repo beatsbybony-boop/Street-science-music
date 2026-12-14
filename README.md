@@ -1,22 +1,9 @@
-# Street Science PSP (3D)
-Separate PSP port of Street Science - the real Lewistown PA map in 3D (OSM + the same tile map as the PS1 version). Build: `make` with pspdev (CI does it). Install: copy `PSP/GAME/StreetSciencePSP/EBOOT.PBP` to the memory stick (or open in PPSSPP).
-Controls: left stick move, X sprint / accelerate, Square punch / brake, Circle handbrake, Triangle enter-exit car / deal at glowing spots, L/R camera.
+# Street Science PSP - true Lewistown
+The town is built from real data: every building from its Mifflin County GIS footprint, streets, rail and water from OpenStreetMap
+(c) OpenStreetMap contributors (ODbL), roof colours and paved/grass ground from USDA NAIP 2022 aerial imagery.
 
-## Map alignment decision — baseline frozen
+Regenerate the map: fetch the data (branch claude/true-lewistown-data does it), gunzip it, then `python3 tools/gen_vector_map.py DATA_DIR`.
+After editing `src/world_vec.body.inc`, run `python3 tools/assemble_world.py`.
+Build: `make` with pspdev. Install: copy `EBOOT.PBP` to `PSP/GAME/StreetSciencePSP/`, or open it in PPSSPP.
 
-The 5 km Lewistown candidate is the accepted working map for gameplay development.
-Its horizontal reference is the Mifflin County road-centerline dataset, checked
-visually against the County orthophoto, with Monument Square fixed at
-(-77.57488, 40.59761), north-up in EPSG:32618. The runtime grid is 512 × 512
-at 9.765625 metres per tile. The current overlay shows the town street pattern
-tracking the aerial road corridors closely enough to proceed at this game scale.
-
-This is a practical game-development acceptance, **not survey-grade certification**.
-Do not hold gameplay work for additional NGS-control or sub-metre alignment
-investigation. Keep the origin, projection, orientation, and scale fixed; only
-reopen horizontal alignment for a concrete visible mismatch or a specific
-landmark correction. Continue to preserve the legacy-map rollback.
-
-Next priority: complete and test the full playable map loop (spawn, street
-navigation, landmark access, traffic, and Speedway connection), then improve
-building/road visuals. Texture polish remains downstream of gameplay coverage.
+Controls: left stick move, X sprint / accelerate, Square punch / brake, Circle handbrake, Triangle enter-exit car / deal, L/R camera.

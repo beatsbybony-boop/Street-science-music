@@ -11,6 +11,7 @@ static struct { int w,h,rep; uint32_t *px; } tx[MAXTEX]; static int ntx, cur=-1,
 static float fnear, ffar; static uint32_t fcol;
 static Vtx pool[600000]; static int pn;
 int gfx_frame_tris;
+static int zoff;
 void gfx_init(void){ fb=malloc(SCR_W*SCR_H*SS*SS*4); zb=malloc(SCR_W*SCR_H*SS*SS*4); }
 void gfx_begin(uint32_t c){ for(int i=0;i<SCR_W*SCR_H*SS*SS;i++){fb[i]=c;zb[i]=1e30f;} pn=0; gfx_frame_tris=0; mat_id(M); mat_id(Vw); mat_id(P); fogon=0; mode2d=0; blend=0; cur=-1; }
 void gfx_end(void){}
@@ -31,7 +32,7 @@ static void raster(PV4*a,PV4*b,PV4*c){
     float px=x+0.5f,py=y+0.5f;
     float l0=((b->y-c->y)*(px-c->x)+(c->x-b->x)*(py-c->y))/den, l1=((c->y-a->y)*(px-c->x)+(a->x-c->x)*(py-c->y))/den, l2=1-l0-l1;
     if(l0<-1e-4f||l1<-1e-4f||l2<-1e-4f) continue;
-    float z=l0*a->z+l1*b->z+l2*c->z; int i=y*SCR_W*SS+x; if(!mode2d && z>=zb[i]) continue;
+    float z=l0*a->z+l1*b->z+l2*c->z; int i=y*SCR_W*SS+x; if(!mode2d && !zoff && z>=zb[i]) continue;
     /* perspective-correct */
     float iw=l0/a->w+l1/b->w+l2/c->w, k0=l0/a->w/iw,k1=l1/b->w/iw,k2=l2/c->w/iw;
     float r=k0*a->r+k1*b->r+k2*c->r,g=k0*a->g+k1*b->g+k2*c->g,bb=k0*a->b+k1*b->b+k2*c->b,al=k0*a->a+k1*b->a+k2*c->a;
@@ -45,7 +46,7 @@ static void raster(PV4*a,PV4*b,PV4*c){
     if(al<0.04f) continue;
     if(fogon && !mode2d){ float d=a->w*k0+b->w*k1+c->w*k2; float f=(d-fnear)/(ffar-fnear); f=f<0?0:f>1?1:f; float fr=(fcol&255)/255.f,fg=((fcol>>8)&255)/255.f,fb2=((fcol>>16)&255)/255.f; r=r*(1-f)+fr*f;g=g*(1-f)+fg*f;bb=bb*(1-f)+fb2*f; }
     uint32_t o=fb[i]; if(blend && al<0.999f){ float or_=(o&255)/255.f,og=((o>>8)&255)/255.f,ob=((o>>16)&255)/255.f; r=r*al+or_*(1-al);g=g*al+og*(1-al);bb=bb*al+ob*(1-al);} 
-    int R=r*255>255?255:(int)(r*255),G=g*255>255?255:(int)(g*255),B=bb*255>255?255:(int)(bb*255); fb[i]=RGBA(R,G,B,255); if(!mode2d) zb[i]=z; }
+    int R=r*255>255?255:(int)(r*255),G=g*255>255?255:(int)(g*255),B=bb*255>255?255:(int)(bb*255); fb[i]=RGBA(R,G,B,255); if(!mode2d && !zoff) zb[i]=z; }
 }
 static int clipnear(PV4*in,int n,PV4*out){ int m=0; for(int i=0;i<n;i++){ PV4*a=&in[i],*b=&in[(i+1)%n]; int ia=a->w>0.1f, ib=b->w>0.1f; if(ia) out[m++]=*a; if(ia!=ib){ float t=(0.1f-a->w)/(b->w-a->w); PV4 r; float*pa=(float*)a,*pb=(float*)b,*pr=(float*)&r; for(int k=0;k<10;k++)pr[k]=pa[k]+(pb[k]-pa[k])*t; r.w=0.1f; out[m++]=r; } } return m; }
 void gfx_tris(const Vtx*v,int n){
@@ -58,3 +59,7 @@ void gfx_tris(const Vtx*v,int n){
     for(int k=1;k+1<m;k++) raster(&c2[0],&c2[k],&c2[k+1]); }
 }
 void host_save_ppm(const char*fn){ FILE*f=fopen(fn,"wb"); fprintf(f,"P6\n%d %d\n255\n",SCR_W,SCR_H); for(int y=0;y<SCR_H;y++)for(int x=0;x<SCR_W;x++){ int r=0,g=0,b=0; for(int j=0;j<SS;j++)for(int i=0;i<SS;i++){ uint32_t p=fb[(y*SS+j)*SCR_W*SS+x*SS+i]; r+=p&255;g+=(p>>8)&255;b+=(p>>16)&255; } fputc(r/(SS*SS),f);fputc(g/(SS*SS),f);fputc(b/(SS*SS),f);} fclose(f); }
+
+void gfx_depth_write(int on){ zoff=!on; }
+void gfx_static_ready(const Vtx*v,int n){ (void)v; (void)n; }
+void gfx_static_tris(const Vtx*v,int n){ gfx_tris(v,n); }

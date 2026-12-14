@@ -47,8 +47,8 @@ static void build_props(void){
   tree_next=malloc(sizeof(int)*9000); lamp_next=malloc(sizeof(int)*3000);
   if(tree_heads&&lamp_heads){for(int i=0;i<bins;i++){tree_heads[i]=-1;lamp_heads[i]=-1;}}
   for(int y=1;y<MAP_H-1;y++)for(int x=1;x<MAP_W-1;x++){ int g=MAP_GROUND(x,y); unsigned h=(x*73856093u)^(y*19349663u); h=(h^(h>>11))*2654435761u; h^=h>>15;
-    if((g==T_GRASS||g==T_PARK)&&!MAP_HT(x,y)&&(h%23)==0&&ntree<9000){ trees[ntree]=(P2){(x+0.5f)*TS+((int)((h>>8)%100)-50)*0.01f,(y+0.5f)*TS+((int)((h>>16)%100)-50)*0.01f,0.78f+(float)((h>>20)&255)/255.0f*0.48f,(float)((h>>12)&1023)/1023.0f*6.2831853f}; if(tree_heads&&tree_next)prop_bin_add(tree_heads,tree_next,ntree,&trees[ntree]); ntree++; }
-    if(g==T_WALK&&(h%11)==0&&nlamp<3000&&(tile_road(x-1,y)||tile_road(x+1,y)||tile_road(x,y-1)||tile_road(x,y+1))&&((x+y)%5)==0){ lamps[nlamp]=(P2){(x+0.5f)*TS,(y+0.5f)*TS}; if(lamp_heads&&lamp_next)prop_bin_add(lamp_heads,lamp_next,nlamp,&lamps[nlamp]); nlamp++; } }
+    if((g==T_GRASS||g==T_PARK)&&!MAP_HT(x,y)&&(h%211)==0&&ntree<9000){ trees[ntree]=(P2){(x+0.5f)*TS+((int)((h>>8)%100)-50)*0.01f,(y+0.5f)*TS+((int)((h>>16)%100)-50)*0.01f,0.78f+(float)((h>>20)&255)/255.0f*0.48f,(float)((h>>12)&1023)/1023.0f*6.2831853f}; if(tree_heads&&tree_next)prop_bin_add(tree_heads,tree_next,ntree,&trees[ntree]); ntree++; }
+    if(g==T_WALK&&(h%9)==0&&nlamp<3000&&(tile_road(x-1,y)||tile_road(x+1,y)||tile_road(x,y-1)||tile_road(x,y+1))&&((x+y)%3)==0){ lamps[nlamp]=(P2){(x+0.5f)*TS,(y+0.5f)*TS}; if(lamp_heads&&lamp_next)prop_bin_add(lamp_heads,lamp_next,nlamp,&lamps[nlamp]); nlamp++; } }
   /* tree mesh: trunk + canopy blobs */
   m_tube(&tree_m,v3(0,0,0),v3(0,2.6f,0),0.18f,0.12f,RGBA(86,60,40,255),6,1);
   m_blob(&tree_m,v3(0,3.8f,0),v3(1.7f,1.6f,1.7f),RGBA(56,110,46,255),5,8); m_blob(&tree_m,v3(0.6f,4.6f,0.3f),v3(1.2f,1.1f,1.2f),RGBA(70,128,56,255),4,8); m_blob(&tree_m,v3(-0.7f,4.3f,-0.4f),v3(1.1f,1.0f,1.1f),RGBA(48,98,42,255),4,8);
@@ -108,9 +108,9 @@ static int traffic_spawn_blocked(V3 p,float yaw){
   return 0;
 }
 static void spawn_traffic(V3 around){
-  for(int tries=0;tries<60;tries++){ int n=R()%N_NODES; V3 np=tilev(node_pos[n][0]/64.0f,node_pos[n][1]/64.0f); float d=v3len(v3sub(np,around)); if(d<55||d>110) continue; int links=0; while(links<6&&node_link[n][links]>=0)links++; if(!links) continue;
+  for(int tries=0;tries<60;tries++){ int n=R()%N_NODES; V3 np=tilev(node_pos[n][0]/NODE_SUB,node_pos[n][1]/NODE_SUB); float d=v3len(v3sub(np,around)); if(d<55||d>110) continue; int links=0; while(links<6&&node_link[n][links]>=0)links++; if(!links) continue;
     int nb=node_link[n][R()%links]; int free_=-1; for(int i=0;i<N_CARS;i++) if(!cars[i].used){free_=i;break;} if(free_<0) return;
-    V3 a=np,b=tilev(node_pos[nb][0]/64.0f,node_pos[nb][1]/64.0f); float t=RF()*0.8f; V3 dir=v3norm(v3sub(b,a));
+    V3 a=np,b=tilev(node_pos[nb][0]/NODE_SUB,node_pos[nb][1]/NODE_SUB); float t=RF()*0.8f; V3 dir=v3norm(v3sub(b,a));
     V3 pos=v3add(v3add(a,v3mul(v3sub(b,a),t)),v3(-dir.z*1.0f,0,dir.x*1.0f));
     float yaw=atan2f(dir.x,dir.z);
     int ok=!traffic_spawn_blocked(pos,yaw);
@@ -118,7 +118,7 @@ static void spawn_traffic(V3 around){
     if(!ok) continue;
     int k=R()%10<2?CK_PICKUP:R()%10<2?CK_LOWRIDER:CK_SEDAN; uint32_t col=k==CK_LOWRIDER?RGBA(122,52,170,255):carcol[R()%8];
     Car*c=car_new(k,AI_TRAFFIC,pos,yaw,col); if(!c) return; c->na=n; c->nb=nb; c->t=t; c->v=8; c->mdl=model_for(k,col); return; } }
-static void spawn_cop(V3 around){ for(int tries=0;tries<30;tries++){ int n=R()%N_NODES; V3 np=tilev(node_pos[n][0]/64.0f,node_pos[n][1]/64.0f); float d=v3len(v3sub(np,around)); if(d<50||d>95) continue; Car*c=car_new(CK_POLICE,AI_COP,np,0,RGBA(24,26,34,255)); if(c){ c->mdl=8; c->v=10; return; } } }
+static void spawn_cop(V3 around){ for(int tries=0;tries<30;tries++){ int n=R()%N_NODES; V3 np=tilev(node_pos[n][0]/NODE_SUB,node_pos[n][1]/NODE_SUB); float d=v3len(v3sub(np,around)); if(d<50||d>95) continue; Car*c=car_new(CK_POLICE,AI_COP,np,0,RGBA(24,26,34,255)); if(c){ c->mdl=8; c->v=10; return; } } }
 static int near_car(V3 p,float r){ int b=-1; float bd=r; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai!=AI_PLAYER&&cars[i].ai!=AI_WRECK){ float d=v3len(v3sub(cars[i].p,p)); if(d<bd){bd=d;b=i;} } return b; }
 static int car_hits_solid(const Car*c){ float s=sinf(c->yaw),co=cosf(c->yaw); float L[3]={-1.7f,0,1.7f}; for(int k=0;k<3;k++){ for(int sx=-1;sx<=1;sx+=2){ float x=c->p.x+s*L[k]+co*sx*0.85f, z=c->p.z+co*L[k]-s*sx*0.85f; if(solid_at(x,z)) return 1; } } return 0; }
 /* Read the four tyre contact heights so cars follow the LiDAR road surface
@@ -170,11 +170,11 @@ static void car_collisions(float dt);
 static int traffic_choose_next(int junction,int previous,V3 incoming){
   int links=0; while(links<6&&node_link[junction][links]>=0)links++;
   int next=-1; float best=-2.0f;
-  V3 b=tilev(node_pos[junction][0]/64.0f,node_pos[junction][1]/64.0f);
+  V3 b=tilev(node_pos[junction][0]/NODE_SUB,node_pos[junction][1]/NODE_SUB);
   for(int k=0;k<links;k++){
     int cand=node_link[junction][k];
     if(cand==previous&&links>1) continue;
-    V3 p=tilev(node_pos[cand][0]/64.0f,node_pos[cand][1]/64.0f);
+    V3 p=tilev(node_pos[cand][0]/NODE_SUB,node_pos[cand][1]/NODE_SUB);
     V3 out=v3norm(v3sub(p,b));
     float score=v3dot(incoming,out)+(RF()-0.5f)*0.025f;
     if(score>best){best=score;next=cand;}
@@ -188,10 +188,10 @@ int game_debug_traffic_audit(void){
   for(int junction=0;junction<N_NODES;junction++){
     int links=0; while(links<6&&node_link[junction][links]>=0)links++;
     if(links<2) continue;
-    V3 b=tilev(node_pos[junction][0]/64.0f,node_pos[junction][1]/64.0f);
+    V3 b=tilev(node_pos[junction][0]/NODE_SUB,node_pos[junction][1]/NODE_SUB);
     for(int k=0;k<links;k++){
       int previous=node_link[junction][k];
-      V3 a=tilev(node_pos[previous][0]/64.0f,node_pos[previous][1]/64.0f);
+      V3 a=tilev(node_pos[previous][0]/NODE_SUB,node_pos[previous][1]/NODE_SUB);
       V3 incoming=v3norm(v3sub(b,a));
       int next=traffic_choose_next(junction,previous,incoming);
       int valid=0; for(int j=0;j<links;j++) if(node_link[junction][j]==next) valid=1;
@@ -206,10 +206,10 @@ int game_debug_terrain_attitude_audit(void){
   int pitch_from=-1,pitch_to=-1,roll_from=-1,roll_to=-1;
   float max_pitch=0.0f,max_roll=0.0f,max_raw_pitch=0.0f,max_raw_roll=0.0f;
   for(int n=0;n<N_NODES;n++){
-    V3 p=tilev(node_pos[n][0]/64.0f,node_pos[n][1]/64.0f);
+    V3 p=tilev(node_pos[n][0]/NODE_SUB,node_pos[n][1]/NODE_SUB);
     for(int k=0;k<6&&node_link[n][k]>=0;k++){
       int next=node_link[n][k];
-      V3 q=tilev(node_pos[next][0]/64.0f,node_pos[next][1]/64.0f);
+      V3 q=tilev(node_pos[next][0]/NODE_SUB,node_pos[next][1]/NODE_SUB);
       V3 d=v3sub(q,p); float len=v3len(d);
       if(len<0.1f) continue;
       Car sample; memset(&sample,0,sizeof sample); sample.p=p;
@@ -290,7 +290,7 @@ int game_debug_car_collision_test(void){
 }
 #endif
 static void car_ai(Car*c,float dt){
-  if(c->ai==AI_TRAFFIC){ V3 a=tilev(node_pos[c->na][0]/64.0f,node_pos[c->na][1]/64.0f),b=tilev(node_pos[c->nb][0]/64.0f,node_pos[c->nb][1]/64.0f); V3 ab=v3sub(b,a); float len=v3len(ab)+0.01f; V3 dir=v3mul(ab,1/len);
+  if(c->ai==AI_TRAFFIC){ V3 a=tilev(node_pos[c->na][0]/NODE_SUB,node_pos[c->na][1]/NODE_SUB),b=tilev(node_pos[c->nb][0]/NODE_SUB,node_pos[c->nb][1]/NODE_SUB); V3 ab=v3sub(b,a); float len=v3len(ab)+0.01f; V3 dir=v3mul(ab,1/len);
     float t=v3dot(v3sub(c->p,a),dir)/len; V3 look=v3add(a,v3mul(dir,fminf(len,t*len+7))); look=v3add(look,v3(-dir.z*1.8f,0,dir.x*1.8f)); V3 to=v3sub(look,c->p); float want=atan2f(to.x,to.z); float d=want-c->yaw; while(d>3.14159f)d-=6.2831853f; while(d<-3.14159f)d+=6.2831853f;
     float st=d*1.2f; st=st>1?1:st<-1?-1:st; float thr=1,brk=0; float cruise=c->kind==CK_PICKUP?8.5f:10.5f; if(c->v>cruise){thr=0;}
     /* brake for things ahead */ V3 f=v3(sinf(c->yaw),0,cosf(c->yaw)); for(int i=0;i<N_CARS;i++){ Car*o=&cars[i]; if(!o->used||o==c) continue; V3 r=v3sub(o->p,c->p); float fd=v3dot(r,f); if(fd>0&&fd<9&&fabsf(v3dot(r,v3(-f.z,0,f.x)))<2.4f){ thr=0; brk=fd<5?1:0.4f; } }
@@ -340,7 +340,7 @@ void game_init(void){
   build_car(&models[8],CK_POLICE,RGBA(24,26,34,255),0); build_car(&models[9],CK_LOWRIDER,RGBA(122,52,170,255),RGBA(226,200,90,255)); build_car(&models[10],CK_PICKUP,carcol[1],0); build_car(&models[11],CK_PICKUP,carcol[5],0);
   G.cash=2000; G.debt=5500; G.day=1; G.space=100; G.last_spot=-1; roll_prices(); load_game();
   respawn(house_pos()); pl.yaw=3.14159f; cam_yaw=3.14159f;
-  int road_node=0; float road_dist=1.0e9f; for(int n=0;n<N_NODES;n++){ V3 q=tilev(node_pos[n][0]/64.0f,node_pos[n][1]/64.0f); float d=v3len(v3sub(q,pl.p)); if(d<road_dist){road_dist=d;road_node=n;} } int road_next=-1; float road_len=-1; for(int k=0;k<6;k++){ int n=node_link[road_node][k]; if(n<0)continue; V3 q=tilev(node_pos[n][0]/64.0f,node_pos[n][1]/64.0f); float d=v3len(v3sub(q,tilev(node_pos[road_node][0]/64.0f,node_pos[road_node][1]/64.0f))); if(d>road_len){road_len=d;road_next=n;} } V3 car_spawn=tilev(node_pos[road_node][0]/64.0f,node_pos[road_node][1]/64.0f),car_dir=v3(0,0,1); if(road_next>=0){ V3 q=tilev(node_pos[road_next][0]/64.0f,node_pos[road_next][1]/64.0f); car_dir=v3norm(v3sub(q,car_spawn)); } V3 lane_off=v3(-car_dir.z*1.8f,0,car_dir.x*1.8f); car_spawn=v3add(car_spawn,lane_off); if(solid_at(car_spawn.x,car_spawn.z))car_spawn=v3sub(car_spawn,v3mul(lane_off,2)); Car*c=car_new(CK_LOWRIDER,AI_PARKED,car_spawn,atan2f(car_dir.x,car_dir.z),RGBA(122,52,170,255)); if(c)c->mdl=9;
+  int road_node=0; float road_dist=1.0e9f; for(int n=0;n<N_NODES;n++){ V3 q=tilev(node_pos[n][0]/NODE_SUB,node_pos[n][1]/NODE_SUB); float d=v3len(v3sub(q,pl.p)); if(d<road_dist){road_dist=d;road_node=n;} } int road_next=-1; float road_len=-1; for(int k=0;k<6;k++){ int n=node_link[road_node][k]; if(n<0)continue; V3 q=tilev(node_pos[n][0]/NODE_SUB,node_pos[n][1]/NODE_SUB); float d=v3len(v3sub(q,tilev(node_pos[road_node][0]/NODE_SUB,node_pos[road_node][1]/NODE_SUB))); if(d>road_len){road_len=d;road_next=n;} } V3 car_spawn=tilev(node_pos[road_node][0]/NODE_SUB,node_pos[road_node][1]/NODE_SUB),car_dir=v3(0,0,1); if(road_next>=0){ V3 q=tilev(node_pos[road_next][0]/NODE_SUB,node_pos[road_next][1]/NODE_SUB); car_dir=v3norm(v3sub(q,car_spawn)); } V3 lane_off=v3(-car_dir.z*1.8f,0,car_dir.x*1.8f); car_spawn=v3add(car_spawn,lane_off); if(solid_at(car_spawn.x,car_spawn.z))car_spawn=v3sub(car_spawn,v3mul(lane_off,2)); Car*c=car_new(CK_LOWRIDER,AI_PARKED,car_spawn,atan2f(car_dir.x,car_dir.z),RGBA(122,52,170,255)); if(c)c->mdl=9;
   for(int i=0;i<N_PARKED;i++){ Car*pc=car_new(parked_pos[i][0]==2?CK_PICKUP:CK_SEDAN,AI_PARKED,tilev(parked_pos[i][1]+0.5f,parked_pos[i][2]+0.5f),parked_pos[i][3]*6.2831853f/4096,carcol[i%8]); if(pc) pc->mdl=pc->kind==CK_PICKUP?10:model_for(CK_SEDAN,pc->col); }
 }
 /* ---------- drawing helpers ---------- */

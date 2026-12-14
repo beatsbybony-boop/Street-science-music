@@ -5,6 +5,8 @@
 #include <pspgu.h>
 #include "gfx.h"
 #include "game.h"
+#include <stdio.h>
+#include <malloc.h>
 PSP_MODULE_INFO("StreetSciencePSP", 0, 1, 0);
 PSP_MAIN_THREAD_ATTR(PSP_THREAD_ATTR_USER | PSP_THREAD_ATTR_VFPU);
 PSP_HEAP_SIZE_KB(-1024);
@@ -16,6 +18,10 @@ int main(int argc, char **argv) {
   setup_callbacks(); scePowerSetClockFrequency(333, 333, 166);
   sceCtrlSetSamplingCycle(0); sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
   gfx_init(); game_init();
+#ifdef AUTOTEST
+  int frame = 0; u64 t0 = 0;
+  printf("loaded, free heap block ok, largest free %d KB\n", (int)(sceKernelMaxFreeMemSize()/1024));
+#endif
   unsigned prev = 0; u64 last = sceKernelGetSystemTimeWide(); SceCtrlData pad;
   while (running) {
     sceCtrlPeekBufferPositive(&pad, 1); unsigned b = 0;
@@ -23,8 +29,19 @@ int main(int argc, char **argv) {
     if (pad.Buttons & PSP_CTRL_LTRIGGER) b |= B_L; if (pad.Buttons & PSP_CTRL_RTRIGGER) b |= B_R; if (pad.Buttons & PSP_CTRL_START) b |= B_START; if (pad.Buttons & PSP_CTRL_SELECT) b |= B_SELECT;
     if (pad.Buttons & PSP_CTRL_UP) b |= B_UP; if (pad.Buttons & PSP_CTRL_DOWN) b |= B_DOWN; if (pad.Buttons & PSP_CTRL_LEFT) b |= B_LEFT; if (pad.Buttons & PSP_CTRL_RIGHT) b |= B_RIGHT;
     float lx = ((int)pad.Lx - 128) / 128.0f, ly = ((int)pad.Ly - 128) / 128.0f; if (lx > -0.18f && lx < 0.18f) lx = 0; if (ly > -0.18f && ly < 0.18f) ly = 0;
+#ifdef AUTOTEST
+    lx = 0; ly = 0; b = 0;
+    if (frame == 0) { game_debug_set_time(13.0f); if (AUTOTEST == 1) game_debug_teleport(1018.6f, 1042.0f, 2.21f); if (AUTOTEST == 3) game_debug_set_time(20.0f); }
+    if (AUTOTEST == 2) { if (frame == 3) game_debug_enter_car(); if (frame > 6) { b = B_CROSS; ly = -1; } }
+    if (frame == 30) t0 = sceKernelGetSystemTimeWide();
+    if (frame >= 180) { float secs = (sceKernelGetSystemTimeWide() - t0) / 1000000.0f; printf("AUTOTEST %d: 150 frames in %.2f emulated s (%.1f fps), heap used %d KB\n", AUTOTEST, secs, 150 / secs, mallinfo().uordblks/1024); running = 0; }
+    frame++;
+#endif
     Pad p = { lx, ly, b, b & ~prev }; prev = b;
     u64 now = sceKernelGetSystemTimeWide(); float dt = (now - last) / 1000000.0f; last = now;
+#ifdef AUTOTEST
+    dt = 1.0f / 30.0f;
+#endif
     game_frame(&p, dt);
   }
   sceKernelExitGame(); return 0;

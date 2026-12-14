@@ -2,7 +2,7 @@
 #define WORLD_H
 #include "gfx.h"
 #include "mathx.h"
-#include "map_data.h"
+#include "map_vec.h"
 #include "tiles.h"
 /* Map tile size is metric: the legacy raster is 2.4 m/tile, while the
  * isolated 5 km candidate declares its own 9.765625 m/tile scale. Keep
