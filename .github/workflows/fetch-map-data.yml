@@ -9,6 +9,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Fetch buildings, streets, rail, water and aerial
         run: |
+          pip install -q pyproj
           mkdir -p out
           BOX="-8638896.14 4949869.19 -8632296.14 4956469.19"
           python3 tools/fetch_county_buildings.py --bbox $BOX --out out/buildings.geojson
