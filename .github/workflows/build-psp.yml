@@ -1,6 +1,6 @@
 name: build-psp
 on:
-  push: { branches: [psp-port] }
+  push: { branches: [psp-port, chatgpt-psp-map-integration] }
   workflow_dispatch:
 permissions: { contents: write }
 jobs:
