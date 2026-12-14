@@ -1,0 +1,54 @@
+53 signal nodes
+40.605099 -77.568529 {'highway': 'traffic_signals'}
+40.605366 -77.570135 {'highway': 'traffic_signals'}
+40.596669 -77.57592 {'highway': 'traffic_signals'}
+40.607826 -77.56298 {'highway': 'traffic_signals'}
+40.618829 -77.564037 {'highway': 'traffic_signals', 'traffic_signals': 'signal'}
+40.596897 -77.578358 {'highway': 'traffic_signals'}
+40.595577 -77.568693 {'highway': 'traffic_signals'}
+40.599164 -77.57181 {'highway': 'traffic_signals', 'traffic_signals': 'traffic_lights', 'traffic_signals:direction': 'both'}
+40.616267 -77.567534 {'highway': 'traffic_signals'}
+40.612848 -77.570032 {'highway': 'traffic_signals'}
+40.60418 -77.570462 {'highway': 'traffic_signals'}
+40.598333 -77.573154 {'highway': 'traffic_signals'}
+40.599375 -77.574247 {'highway': 'traffic_signals'}
+40.596437 -77.573461 {'crossing:barrier': 'no', 'crossing:bell': 'no', 'crossing:light': 'no', 'highway': 'traffic_signals', 'railway': 'level_crossing'}
+40.598546 -77.575614 {'highway': 'traffic_signals'}
+40.592739 -77.578393 {'highway': 'traffic_signals'}
+40.6002 -77.572885 {'highway': 'traffic_signals'}
+40.597709 -77.577008 {'highway': 'traffic_signals'}
+40.605083 -77.56843 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.605037 -77.568546 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.605113 -77.568613 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.60515 -77.568514 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.612844 -77.57021 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.616198 -77.567444 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.616225 -77.567591 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.616333 -77.567619 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.612746 -77.57001 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.587534 -77.603441 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.587536 -77.6036 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.587481 -77.603558 {'highway': 'traffic_signals'}
+40.586521 -77.605648 {'highway': 'traffic_signals'}
+40.595531 -77.58056 {'highway': 'traffic_signals', 'traffic_signals:direction': 'both'}
+40.595615 -77.580528 {'highway': 'traffic_signals'}
+40.59549 -77.580178 {'highway': 'traffic_signals', 'traffic_signals:direction': 'backward'}
+40.595599 -77.580555 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.595573 -77.580304 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.595511 -77.580376 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.595505 -77.580316 {'highway': 'traffic_signals'}
+40.59565 -77.568877 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.595504 -77.568786 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.594243 -77.57057 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.594098 -77.570375 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.594231 -77.570411 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.594179 -77.570484 {'highway': 'traffic_signals'}
+40.594127 -77.570566 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.596503 -77.573529 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.596364 -77.573385 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.596498 -77.57336 {'crossing': 'traffic_signals', 'highway': 'crossing', 'railway': 'crossing'}
+40.596372 -77.573567 {'crossing': 'traffic_signals', 'highway': 'crossing', 'railway': 'crossing'}
+40.592814 -77.57839 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.592738 -77.578474 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.595287 -77.578396 {'crossing': 'traffic_signals', 'highway': 'crossing'}
+40.595268 -77.57823 {'highway': 'traffic_signals'}

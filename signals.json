@@ -1,0 +1,517 @@
+[
+ {
+  "type": "node",
+  "id": 136233235,
+  "lat": 40.6050988,
+  "lon": -77.5685286,
+  "tags": {
+   "highway": "traffic_signals"
+  }
+ },
+ {
+  "type": "node",
+  "id": 136233241,
+  "lat": 40.6053663,
+  "lon": -77.570135,
+  "tags": {
+   "highway": "traffic_signals"
+  }
+ },
+ {
+  "type": "node",
+  "id": 136233435,
+  "lat": 40.5966694,
+  "lon": -77.5759198,
+  "tags": {
+   "highway": "traffic_signals"
+  }
+ },
+ {
+  "type": "node",
+  "id": 136234482,
+  "lat": 40.607826,
+  "lon": -77.56298,
+  "tags": {
+   "highway": "traffic_signals"
+  }
+ },
+ {
+  "type": "node",
+  "id": 136234719,
+  "lat": 40.618829,
+  "lon": -77.564037,
+  "tags": {
+   "highway": "traffic_signals",
+   "traffic_signals": "signal"
+  }
+ },
+ {
+  "type": "node",
+  "id": 136235492,
+  "lat": 40.5968972,
+  "lon": -77.5783584,
+  "tags": {
+   "highway": "traffic_signals"
+  }
+ },
+ {
+  "type": "node",
+  "id": 136241248,
+  "lat": 40.5955769,
+  "lon": -77.568693,
+  "tags": {
+   "highway": "traffic_signals"
+  }
+ },
+ {
+  "type": "node",
+  "id": 136241302,
+  "lat": 40.599164,
+  "lon": -77.57181,
+  "tags": {
+   "highway": "traffic_signals",
+   "traffic_signals": "traffic_lights",
+   "traffic_signals:direction": "both"
+  }
+ },
+ {
+  "type": "node",
+  "id": 136249272,
+  "lat": 40.6162675,
+  "lon": -77.567534,
+  "tags": {
+   "highway": "traffic_signals"
+  }
+ },
+ {
+  "type": "node",
+  "id": 136266832,
+  "lat": 40.6128475,
+  "lon": -77.5700325,
+  "tags": {
+   "highway": "traffic_signals"
+  }
+ },
+ {
+  "type": "node",
+  "id": 136275242,
+  "lat": 40.6041796,
+  "lon": -77.5704623,
+  "tags": {
+   "highway": "traffic_signals"
+  }
+ },
+ {
+  "type": "node",
+  "id": 136286810,
+  "lat": 40.5983334,
+  "lon": -77.5731537,
+  "tags": {
+   "highway": "traffic_signals"
+  }
+ },
+ {
+  "type": "node",
+  "id": 136286818,
+  "lat": 40.5993748,
+  "lon": -77.5742465,
+  "tags": {
+   "highway": "traffic_signals"
+  }
+ },
+ {
+  "type": "node",
+  "id": 136294754,
+  "lat": 40.5964369,
+  "lon": -77.5734606,
+  "tags": {
+   "crossing:barrier": "no",
+   "crossing:bell": "no",
+   "crossing:light": "no",
+   "highway": "traffic_signals",
+   "railway": "level_crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 136317811,
+  "lat": 40.5985461,
+  "lon": -77.5756138,
+  "tags": {
+   "highway": "traffic_signals"
+  }
+ },
+ {
+  "type": "node",
+  "id": 136320271,
+  "lat": 40.5927394,
+  "lon": -77.5783926,
+  "tags": {
+   "highway": "traffic_signals"
+  }
+ },
+ {
+  "type": "node",
+  "id": 136325473,
+  "lat": 40.6001997,
+  "lon": -77.5728854,
+  "tags": {
+   "highway": "traffic_signals"
+  }
+ },
+ {
+  "type": "node",
+  "id": 136331453,
+  "lat": 40.5977086,
+  "lon": -77.5770079,
+  "tags": {
+   "highway": "traffic_signals"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5398714881,
+  "lat": 40.6050825,
+  "lon": -77.5684304,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5398714882,
+  "lat": 40.6050371,
+  "lon": -77.568546,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5398714883,
+  "lat": 40.6051128,
+  "lon": -77.5686128,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5398714884,
+  "lat": 40.6051496,
+  "lon": -77.5685144,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5398715023,
+  "lat": 40.6128439,
+  "lon": -77.5702102,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5398715035,
+  "lat": 40.616198,
+  "lon": -77.5674438,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5398715036,
+  "lat": 40.6162246,
+  "lon": -77.567591,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5398715037,
+  "lat": 40.6163329,
+  "lon": -77.5676188,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5398715115,
+  "lat": 40.612746,
+  "lon": -77.5700104,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5540628318,
+  "lat": 40.5875343,
+  "lon": -77.6034413,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5540628319,
+  "lat": 40.5875355,
+  "lon": -77.6036003,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5540629554,
+  "lat": 40.587481,
+  "lon": -77.6035577,
+  "tags": {
+   "highway": "traffic_signals"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5540629592,
+  "lat": 40.5865208,
+  "lon": -77.6056484,
+  "tags": {
+   "highway": "traffic_signals"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5541436649,
+  "lat": 40.5955312,
+  "lon": -77.5805598,
+  "tags": {
+   "highway": "traffic_signals",
+   "traffic_signals:direction": "both"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5541436650,
+  "lat": 40.595615,
+  "lon": -77.5805283,
+  "tags": {
+   "highway": "traffic_signals"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5541436652,
+  "lat": 40.5954896,
+  "lon": -77.5801775,
+  "tags": {
+   "highway": "traffic_signals",
+   "traffic_signals:direction": "backward"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5541436654,
+  "lat": 40.5955989,
+  "lon": -77.5805549,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5541436655,
+  "lat": 40.595573,
+  "lon": -77.5803045,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5541436656,
+  "lat": 40.5955112,
+  "lon": -77.5803758,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5541436660,
+  "lat": 40.5955047,
+  "lon": -77.5803158,
+  "tags": {
+   "highway": "traffic_signals"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5548332332,
+  "lat": 40.5956495,
+  "lon": -77.5688765,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5548332333,
+  "lat": 40.5955045,
+  "lon": -77.5687855,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5548332337,
+  "lat": 40.5942427,
+  "lon": -77.5705702,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5548332338,
+  "lat": 40.5940976,
+  "lon": -77.5703751,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5548332712,
+  "lat": 40.5942314,
+  "lon": -77.5704114,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5548332713,
+  "lat": 40.5941788,
+  "lon": -77.5704841,
+  "tags": {
+   "highway": "traffic_signals"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5548332714,
+  "lat": 40.5941271,
+  "lon": -77.5705663,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5548332752,
+  "lat": 40.596503,
+  "lon": -77.5735293,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5548332753,
+  "lat": 40.596364,
+  "lon": -77.5733848,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5548332754,
+  "lat": 40.596498,
+  "lon": -77.57336,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing",
+   "railway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5548332755,
+  "lat": 40.5963723,
+  "lon": -77.5735669,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing",
+   "railway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5548332828,
+  "lat": 40.5928141,
+  "lon": -77.5783895,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5548332829,
+  "lat": 40.5927376,
+  "lon": -77.578474,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5548332833,
+  "lat": 40.595287,
+  "lon": -77.5783959,
+  "tags": {
+   "crossing": "traffic_signals",
+   "highway": "crossing"
+  }
+ },
+ {
+  "type": "node",
+  "id": 5548332856,
+  "lat": 40.5952676,
+  "lon": -77.5782301,
+  "tags": {
+   "highway": "traffic_signals"
+  }
+ }
+]
