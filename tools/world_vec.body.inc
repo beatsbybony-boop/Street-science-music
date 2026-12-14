@@ -1,5 +1,6 @@
 /* ================= geometry data ================= */
-uint8_t map_g[MAP_H][MAP_W];
+uint8_t map_g[MAP_H][MAP_W/2];
+static int code_of(int t){ for(int i=0;i<6;i++) if(ground_class[i]==t) return i; return 2; }
 #define CH 80.0f
 #define NCH 64                        /* 64 x 80 m = the whole 5120 m map */
 #define PIECE 20.0f
@@ -28,8 +29,8 @@ static void stamp(float ax,float az,float bx,float bz,float w,int cls,int only_g
   for(int z=z0;z<=z1;z++)for(int x=x0;x<=x1;x++){ if(!inb(x,z)) continue;
     float px=(x+0.5f)*TS-ax,pz=(z+0.5f)*TS-az,t=(px*dx+pz*dz)/l2; t=t<0?0:t>1?1:t; px-=dx*t; pz-=dz*t;
     if(px*px+pz*pz>r*r) continue;
-    if(only_grass&&(map_g[z][x]&63)!=T_GRASS) continue;
-    map_g[z][x]=(map_g[z][x]&128)|cls; } }
+    if(only_grass&&MAP_GROUND(x,z)!=T_GRASS) continue;
+    map_set(x,z,(map_nib(x,z)&8)|code_of(cls)); } }
 
 static V3 *wtri; static int nwtri;       /* triangulated ponds */
 static int ear(const V3*p,int n,int*out){
@@ -54,13 +55,13 @@ static V3 lpt(const VLine*l,int i){ return v3(vline_xy[(l->v+i)*2]*MAP_U,0,vline
 
 void world_init(void){
   make_textures();
-  for(int z=0;z<MAP_H;z++)for(int x=0;x<MAP_W;x++)map_g[z][x]=T_GRASS;
+  memset(map_g,0x22,sizeof map_g);
   for(int z=0;z<NCH;z++)for(int x=0;x<NCH;x++)ch_piece[z][x]=ch_bld[z][x]=-1;
   for(int z=0;z<NBIN;z++)for(int x=0;x<NBIN;x++)bin_head[z][x]=-1;
   /* ponds */
   for(int w=0;w<N_WPOLY;w++){ int n=wpoly[w][1]; if(n<3) continue; V3*p=malloc(n*sizeof(V3)); int*o=malloc(n*3*sizeof(int)); float minx=1e9f,maxx=0,minz=1e9f,maxz=0;
     for(int i=0;i<n;i++){ p[i]=v3(wpoly_xy[(wpoly[w][0]+i)*2]*MAP_U,0,wpoly_xy[(wpoly[w][0]+i)*2+1]*MAP_U); minx=fminf(minx,p[i].x);maxx=fmaxf(maxx,p[i].x);minz=fminf(minz,p[i].z);maxz=fmaxf(maxz,p[i].z); }
-    for(int z=(int)(minz/TS);z<=(int)(maxz/TS);z++)for(int x=(int)(minx/TS);x<=(int)(maxx/TS);x++){ float px=(x+0.5f)*TS,pz=(z+0.5f)*TS; int in=0; for(int i=0,j=n-1;i<n;j=i++) if((p[i].z>pz)!=(p[j].z>pz)&&px<(p[j].x-p[i].x)*(pz-p[i].z)/(p[j].z-p[i].z)+p[i].x) in=!in; if(in&&inb(x,z)) map_g[z][x]=T_WATER0; }
+    for(int z=(int)(minz/TS);z<=(int)(maxz/TS);z++)for(int x=(int)(minx/TS);x<=(int)(maxx/TS);x++){ float px=(x+0.5f)*TS,pz=(z+0.5f)*TS; int in=0; for(int i=0,j=n-1;i<n;j=i++) if((p[i].z>pz)!=(p[j].z>pz)&&px<(p[j].x-p[i].x)*(pz-p[i].z)/(p[j].z-p[i].z)+p[i].x) in=!in; if(in&&inb(x,z)) map_set(x,z,code_of(T_WATER0)); }
     int no=ear(p,n,o); wtri=realloc(wtri,(nwtri+no)*sizeof(V3)); for(int i=0;i<no;i++)wtri[nwtri++]=p[o[i]]; free(p); free(o); }
   /* lines: split for culling and paint the raster in layer order */
   for(int i=0;i<N_LINES;i++){ const VLine*l=&vline[i]; float d=0;
@@ -78,7 +79,7 @@ void world_init(void){
     int cx=clampc((int)(sx/b->nv/CH),NCH),cz=clampc((int)(sz/b->nv/CH),NCH); bld_next[i]=ch_bld[cz][cx]; ch_bld[cz][cx]=i;
     for(int gz=(int)(minz/32);gz<=(int)(maxz/32);gz++)for(int gx=(int)(minx/32);gx<=(int)(maxx/32);gx++){ if(gx<0||gz<0||gx>=NBIN||gz>=NBIN) continue;
       if(nref>=capref){ capref=capref?capref*2:16384; refs=realloc(refs,capref*sizeof(Ref)); } refs[nref]=(Ref){i,bin_head[gz][gx]}; bin_head[gz][gx]=nref++; }
-    for(int z=(int)(minz/TS);z<=(int)(maxz/TS);z++)for(int x=(int)(minx/TS);x<=(int)(maxx/TS);x++) if(inb(x,z)&&in_poly(b,(x+0.5f)*TS,(z+0.5f)*TS)) map_g[z][x]|=128; }
+    for(int z=(int)(minz/TS);z<=(int)(maxz/TS);z++)for(int x=(int)(minx/TS);x<=(int)(maxx/TS);x++) if(inb(x,z)&&in_poly(b,(x+0.5f)*TS,(z+0.5f)*TS)) map_set(x,z,map_nib(x,z)|8); }
 }
 
 /* ================= queries ================= */
@@ -100,7 +101,7 @@ const char *street_name_at(float x,float z){
 
 /* ================= meshes ================= */
 typedef struct { Vtx*v; int n,cap; } Bk;
-static Vtx* bk_add(Bk*b,int k){ if(b->n+k>b->cap){ b->cap=b->cap?b->cap*2:256; while(b->cap<b->n+k)b->cap*=2; b->v=realloc(b->v,b->cap*sizeof(Vtx)); } Vtx*r=b->v+b->n; b->n+=k; return r; }
+static Vtx* bk_add(Bk*b,int k){ if(b->n+k>b->cap){ b->cap=b->cap?b->cap*2:256; while(b->cap<b->n+k)b->cap*=2; b->v=realloc(b->v,b->cap*sizeof(Vtx)); if(!b->v){ fprintf(stderr,"out of memory: scratch %d\n",b->cap); exit(1); } } Vtx*r=b->v+b->n; b->n+=k; return r; }
 static void tri(Bk*b,V3 a,V3 bb,V3 c,uint32_t col,float uvs){
   Vtx*v=bk_add(b,3); v[0]=(Vtx){a.x*uvs,a.z*uvs,col,a.x,a.y,a.z}; v[1]=(Vtx){bb.x*uvs,bb.z*uvs,col,bb.x,bb.y,bb.z}; v[2]=(Vtx){c.x*uvs,c.z*uvs,col,c.x,c.y,c.z}; }
 static void quad_uv(Bk*b,V3 a,V3 bb,V3 c,V3 d,float u0,float v0,float u1,float v1,uint32_t col){
@@ -110,9 +111,14 @@ static uint32_t lit(int r,int g,int b,float k){ int R=r*k*tint[0],G=g*k*tint[1],
 
 enum { G_GRASS, G_PAVE, G_WATER, G_WALK, G_ROAD, G_DIRT, G_PAINT, G_RAIL, G_N };
 enum { S_FLAT=36*1, S_N };            /* 0..35 facade (style*2+groundfloor), 36 untextured */
-typedef struct { int key, lod, tintk, used; Bk g[G_N], s[S_N+1]; } Chunk;
-#define NCACHE 40
-static Chunk cache[NCACHE]; static int frame_no;
+#define NBK (G_N+S_N+1)
+typedef struct { Bk g[G_N], s[S_N+1]; } Scratch;
+typedef struct { int key, lod, tintk, used, total; Vtx *buf; int off[NBK], cnt[NBK]; } Chunk;
+#define NCACHE 48
+#define CHUNK_BYTES (4*1024*1024)
+static Chunk cache[NCACHE]; static Scratch sc; static int frame_no; static long cache_bytes;
+static void drop(Chunk*c){ cache_bytes-=c->total; free(c->buf); c->buf=NULL; c->total=0; memset(c->cnt,0,sizeof c->cnt); c->used=0; }
+static int drop_oldest(const Chunk*keep){ Chunk*o=NULL; for(int i=0;i<NCACHE;i++){ Chunk*k=&cache[i]; if(k==keep||!k->used||k->used==frame_no) continue; if(!o||k->used<o->used) o=k; } if(!o) return 0; drop(o); return 1; }
 
 /* a strip along a piece, cut so no triangle is large (the PSP drops oversized ones near the camera) */
 static void strip(Bk*b,const Piece*p,float off,float half,uint32_t col,float uvs,float step,float from,float to){
@@ -137,7 +143,7 @@ static int street_side(float x,float z,float nx,float nz){
   for(float d=3;d<=11;d+=2.5f){ int tx=(int)((x+nx*d)/TS),tz=(int)((z+nz*d)/TS); if(!inb(tx,tz)) return 0; if(MAP_HT(tx,tz)) return 0; int g=MAP_GROUND(tx,tz); if(g==T_ROAD||g==T_WALK) return 1; }
   return 0; }
 
-static void build_building(Chunk*c,const VBld*b,int near){
+static void build_building(Scratch*c,const VBld*b,int near){
   int rr=b->roof&255,rg=(b->roof>>8)&255,rb=(b->roof>>16)&255;
   float fh=b->kind==1?3.6f:3.1f, H=b->floors*fh;
   unsigned h=hash2((int)b->v,(int)b->t);
@@ -188,12 +194,12 @@ static void box(Bk*b,float x,float y,float z,float hx,float hy,float hz,uint32_t
 /* Soldiers' and Sailors' Monument on the island in Monument Square */
 #define MONU_X (MAP_W*TS*0.5f+28.0f)
 #define MONU_Z (MAP_H*TS*0.5f+14.0f)
-static void build_monument(Chunk*c){ Bk*b=&c->s[S_FLAT]; uint32_t a=lit(196,190,176,1),d=lit(158,152,140,1),br=lit(86,110,90,1);
+static void build_monument(Scratch*c){ Bk*b=&c->s[S_FLAT]; uint32_t a=lit(196,190,176,1),d=lit(158,152,140,1),br=lit(86,110,90,1);
   box(b,MONU_X,0.3f,MONU_Z,2.6f,0.3f,2.6f,a,d); box(b,MONU_X,0.9f,MONU_Z,1.8f,0.3f,1.8f,a,d); box(b,MONU_X,2.4f,MONU_Z,1.0f,1.2f,1.0f,a,d);
   box(b,MONU_X,7.0f,MONU_Z,0.45f,3.4f,0.45f,a,d); box(b,MONU_X,10.6f,MONU_Z,0.7f,0.2f,0.7f,a,d); box(b,MONU_X,11.7f,MONU_Z,0.28f,0.9f,0.28f,br,br); }
 
-static void trim(Bk*b){ if(b->cap>b->n+b->n/4+64){ b->cap=b->n; if(b->n){ b->v=realloc(b->v,b->n*sizeof(Vtx)); } else { free(b->v); b->v=NULL; } } }
-static void build_chunk(Chunk*c,int cx,int cz,int lod){
+static void build_chunk(Chunk*dst,int cx,int cz,int lod){
+  Scratch*c=&sc;
   for(int i=0;i<G_N;i++)c->g[i].n=0; for(int i=0;i<=S_N;i++)c->s[i].n=0;
   float x0=cx*CH,z0=cz*CH; int near=lod==0;
   int gn=near?12:4; float gs=CH/gn;
@@ -218,14 +224,20 @@ static void build_chunk(Chunk*c,int cx,int cz,int lod){
     } }
   for(int b=ch_bld[cz][cx];b>=0;b=bld_next[b]) build_building(c,&vbld[b],near);
   if(cx==(int)(MONU_X/CH)&&cz==(int)(MONU_Z/CH)) build_monument(c);
-  for(int i=0;i<G_N;i++)trim(&c->g[i]); for(int i=0;i<=S_N;i++)trim(&c->s[i]);
-  for(int i=0;i<G_N;i++) gfx_static_ready(c->g[i].v,c->g[i].n);
-  for(int i=0;i<=S_N;i++) gfx_static_ready(c->s[i].v,c->s[i].n);
+  /* copy into one block */
+  int total=0; for(int i=0;i<NBK;i++){ const Bk*k=i<G_N?&c->g[i]:&c->s[i-G_N]; total+=k->n; }
+  cache_bytes-=dst->total; free(dst->buf); dst->buf=NULL; dst->total=0; memset(dst->cnt,0,sizeof dst->cnt);
+  int bytes=total*(int)sizeof(Vtx); if(!total) return;
+  while(cache_bytes+bytes>CHUNK_BYTES && drop_oldest(dst)) {}
+  while(!(dst->buf=malloc(bytes))) if(!drop_oldest(dst)) return;
+  dst->total=bytes; cache_bytes+=bytes;
+  int at=0; for(int i=0;i<NBK;i++){ const Bk*k=i<G_N?&c->g[i]:&c->s[i-G_N]; dst->off[i]=at; dst->cnt[i]=k->n; if(k->n) memcpy(dst->buf+at,k->v,k->n*sizeof(Vtx)); at+=k->n; }
+  gfx_static_ready(dst->buf,total);
 }
 
 static Chunk* get_chunk(int cx,int cz,int lod,int tk,int*budget){
   int key=cz*NCH+cx; Chunk*c=NULL,*old=NULL;
-  for(int i=0;i<NCACHE;i++){ Chunk*k=&cache[i]; if(k->used&&k->key==key){c=k;break;} if(!old||!k->used||(old->used&&k->used<old->used)) if(!old||old->used) old=k; }
+  for(int i=0;i<NCACHE;i++){ Chunk*k=&cache[i]; if(k->used&&k->key==key){c=k;break;} if(!old||(old->used&&(!k->used||k->used<old->used))) old=k; }
   if(c){ c->used=frame_no; if((c->lod!=lod||c->tintk!=tk)&&*budget>0){ (*budget)--; c->lod=lod; c->tintk=tk; build_chunk(c,cx,cz,lod); } return c; }
   if(!old||old->used==frame_no) return NULL;
   old->key=key; old->lod=lod; old->tintk=tk; old->used=frame_no; build_chunk(old,cx,cz,lod); return old; }
@@ -247,9 +259,9 @@ void world_draw(V3 eye,V3 fwd,float tm){
   static const int gtex[G_N]={2,1,3,1,0,4,-1,-1};
   for(int g=0;g<G_N;g++){ gfx_tex(gtex[g]<0?-1:tex_ground[gtex[g]]);
     if(g==G_WATER&&nwtri){ for(int i=0;i+2<nwtri;i+=3){ V3 m=wtri[i]; float dx=m.x-eye.x,dz=m.z-eye.z; if(dx*dx+dz*dz>400.0f*400.0f) continue; Vtx*v=gfx_alloc(3); for(int k=0;k<3;k++)v[k]=(Vtx){wtri[i+k].x*0.08f,wtri[i+k].z*0.08f,lit(255,255,255,1),wtri[i+k].x,0,wtri[i+k].z}; gfx_tris(v,3); } }
-    for(int i=0;i<nv;i++) if(vis[i]->g[g].n) gfx_static_tris(vis[i]->g[g].v,vis[i]->g[g].n); }
+    for(int i=0;i<nv;i++) if(vis[i]->cnt[g]) gfx_static_tris(vis[i]->buf+vis[i]->off[g],vis[i]->cnt[g]); }
   gfx_depth_write(1);
-  for(int s=0;s<=S_N;s++){ int any=0; for(int i=0;i<nv;i++) any|=vis[i]->s[s].n; if(!any) continue;
+  for(int s=0;s<=S_N;s++){ int any=0; for(int i=0;i<nv;i++) any|=vis[i]->cnt[G_N+s]; if(!any) continue;
     gfx_tex(s>=S_FLAT?-1:tex_fac[s/2][night][s&1]);
-    for(int i=0;i<nv;i++) if(vis[i]->s[s].n) gfx_static_tris(vis[i]->s[s].v,vis[i]->s[s].n); }
+    for(int i=0;i<nv;i++) if(vis[i]->cnt[G_N+s]) gfx_static_tris(vis[i]->buf+vis[i]->off[G_N+s],vis[i]->cnt[G_N+s]); }
 }

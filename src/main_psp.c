@@ -7,6 +7,7 @@
 #include "game.h"
 #include <stdio.h>
 #include <malloc.h>
+#include <stdlib.h>
 PSP_MODULE_INFO("StreetSciencePSP", 0, 1, 0);
 PSP_MAIN_THREAD_ATTR(PSP_THREAD_ATTR_USER | PSP_THREAD_ATTR_VFPU);
 PSP_HEAP_SIZE_KB(-1024);
@@ -20,7 +21,8 @@ int main(int argc, char **argv) {
   gfx_init(); game_init();
 #ifdef AUTOTEST
   int frame = 0; u64 t0 = 0;
-  printf("loaded, free heap block ok, largest free %d KB\n", (int)(sceKernelMaxFreeMemSize()/1024));
+  { int lo = 0, hi = 40000; while (lo < hi) { int mid = (lo + hi + 1) / 2; void *p = malloc(mid * 1024); if (p) { free(p); lo = mid; } else hi = mid - 1; }
+    printf("loaded: heap in use %d KB, largest free block %d KB\n", mallinfo().uordblks/1024, lo); }
 #endif
   unsigned prev = 0; u64 last = sceKernelGetSystemTimeWide(); SceCtrlData pad;
   while (running) {

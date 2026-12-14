@@ -16,6 +16,7 @@ jobs:
             rm -f src/*.o *.elf EBOOT.PBP
             make -j2 XCF="-DAUTOTEST=$n" >/dev/null
             mkdir -p out/t$n && cp EBOOT.PBP out/t$n/
+            psp-size *.elf > out/t$n/size.txt; psp-nm -n *.elf > out/t$n/syms.txt
           done
           ls -lR out
       - uses: actions/upload-artifact@v4
@@ -48,6 +49,6 @@ jobs:
           ls -la res; tail -n 8 res/log*.txt
       - name: Publish
         run: |
-          mkdir pub && cp out/game/EBOOT.PBP res/* pub/
+          mkdir pub && cp out/game/EBOOT.PBP res/* pub/ && cp out/t1/size.txt out/t1/syms.txt pub/
           cd pub && git init -q -b claude/true-lewistown-out && git config user.email a@b.c && git config user.name ci && git add -A && git commit -qm "build $GITHUB_SHA"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" claude/true-lewistown-out
