@@ -10,6 +10,10 @@
 #define NODE_SUB 16.0f
 typedef struct { uint32_t v; uint32_t t; uint8_t nv, nt, floors, style, kind; uint32_t roof; } VBld;
 typedef struct { uint32_t v; uint16_t n, w_dm, name; uint8_t kind; } VLine;
+/* crosswalk: centre, direction of the street as 0..255 of a turn, half width in dm */
+typedef struct { uint16_t x, z; uint8_t ang, hw_dm, light; } VXing;
+#define N_XING 414
+extern const VXing vxing[N_XING];
 #define N_BLD 8056
 #define N_LINES 1150
 #define N_WPOLY 12

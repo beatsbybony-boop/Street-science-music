@@ -618,6 +618,22 @@ static void build_monument(Scratch*c){ Bk*b=&c->s[S_FLAT]; uint32_t a=lit(196,19
   box(b,MONU_X,0.3f,MONU_Z,2.6f,0.3f,2.6f,a,d); box(b,MONU_X,0.9f,MONU_Z,1.8f,0.3f,1.8f,a,d); box(b,MONU_X,2.4f,MONU_Z,1.0f,1.2f,1.0f,a,d);
   box(b,MONU_X,7.0f,MONU_Z,0.45f,3.4f,0.45f,a,d); box(b,MONU_X,10.6f,MONU_Z,0.7f,0.2f,0.7f,a,d); box(b,MONU_X,11.7f,MONU_Z,0.28f,0.9f,0.28f,br,br); }
 
+/* zebra crossing and stop bar; a signal pole on the near-right corner at signalled junctions */
+static void build_xing(Scratch*c,const VXing*x){
+  float cx=x->x*MAP_U,cz=x->z*MAP_U,a=x->ang*6.2831853f/256,dx=cosf(a),dz=sinf(a),hw=x->hw_dm*0.1f;
+  uint32_t white=lit(226,226,220,1); Piece p={0};
+  for(float o=-hw+0.45f;o<hw-0.2f;o+=1.0f){ p.ax=cx-dx*1.2f-dz*o; p.az=cz-dz*1.2f+dx*o; p.bx=cx+dx*1.2f-dz*o; p.bz=cz+dz*1.2f+dx*o; strip(&c->g[G_PAINT],&p,0,0.25f,white,1,3.0f,0,2.4f); }
+  /* traffic keeps right, so cars heading into the junction are on the +n side of the arm */
+  p.ax=cx+dx*2.0f; p.az=cz+dz*2.0f; p.bx=p.ax-dz*(hw-0.2f); p.bz=p.az+dx*(hw-0.2f); strip(&c->g[G_PAINT],&p,0,0.2f,white,1,6.0f,0,hw-0.2f);
+  if(x->light){ Bk*b=&c->s[S_FLAT]; float px=cx-dz*(hw+1.0f),pz=cz+dx*(hw+1.0f), hx=px+dz*2.2f, hz=pz-dx*2.2f;
+    uint32_t pole=lit(52,70,60,1),dark=lit(36,40,38,1),head=lit(206,168,30,1);
+    box(b,px,2.7f,pz,0.11f,2.7f,0.11f,pole,dark);
+    box(b,(px+hx)*0.5f,5.3f,(pz+hz)*0.5f,fabsf(hx-px)*0.5f+0.05f,0.06f,fabsf(hz-pz)*0.5f+0.05f,pole,dark);
+    box(b,hx,4.75f,hz,0.2f,0.5f,0.2f,head,head);
+    box(b,hx,5.05f,hz,0.23f,0.11f,0.23f,RGBA(120,28,24,255),RGBA(120,28,24,255));
+    box(b,hx,4.75f,hz,0.23f,0.11f,0.23f,RGBA(130,100,20,255),RGBA(130,100,20,255));
+    box(b,hx,4.45f,hz,0.23f,0.11f,0.23f,RGBA(60,235,110,255),RGBA(60,235,110,255)); } }
+
 static void build_chunk(Chunk*dst,int cx,int cz,int lod){
   Scratch*c=&sc;
   for(int i=0;i<G_N;i++)c->g[i].n=0; for(int i=0;i<=S_N;i++)c->s[i].n=0;
@@ -642,6 +658,11 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){
         if(l->w_dm>=100){ strip(&c->g[G_PAINT],p,-0.14f,0.06f,y,1,step,0,len); strip(&c->g[G_PAINT],p,0.14f,0.06f,y,1,step,0,len); }
         else if(near) for(float t=fmodf(6.0f-fmodf(p->d0,6.0f),6.0f);t<len;t+=6.0f) strip(&c->g[G_PAINT],p,0,0.08f,y,1,5.0f,t,t+2.5f); }
     } }
+  if(near){ uint32_t curb=lit(255,252,244,1);   /* after all sidewalks, before any road paints over it */
+    for(int k=ch_piece[cz][cx];k>=0;k=pc[k].next){ const Piece*p=&pc[k]; const VLine*l=&vline[p->line]; if(l->kind!=0) continue; float w=l->w_dm*0.05f;
+      float len=sqrtf((p->bx-p->ax)*(p->bx-p->ax)+(p->bz-p->az)*(p->bz-p->az));
+      strip(&c->g[G_WALK],p,-w-0.14f,0.14f,curb,0.3f,step,0,len); strip(&c->g[G_WALK],p,w+0.14f,0.14f,curb,0.3f,step,0,len); }
+    for(int i=0;i<N_XING;i++) if((int)(vxing[i].x*MAP_U/CH)==cx&&(int)(vxing[i].z*MAP_U/CH)==cz) build_xing(c,&vxing[i]); }
   for(int b=ch_bld[cz][cx];b>=0;b=bld_next[b]) build_building(c,&vbld[b],near);
   if(cx==(int)(MONU_X/CH)&&cz==(int)(MONU_Z/CH)) build_monument(c);
   /* copy into one block */
