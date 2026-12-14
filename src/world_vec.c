@@ -618,15 +618,27 @@ static void build_monument(Scratch*c){ Bk*b=&c->s[S_FLAT]; uint32_t a=lit(196,19
   box(b,MONU_X,0.3f,MONU_Z,2.6f,0.3f,2.6f,a,d); box(b,MONU_X,0.9f,MONU_Z,1.8f,0.3f,1.8f,a,d); box(b,MONU_X,2.4f,MONU_Z,1.0f,1.2f,1.0f,a,d);
   box(b,MONU_X,7.0f,MONU_Z,0.45f,3.4f,0.45f,a,d); box(b,MONU_X,10.6f,MONU_Z,0.7f,0.2f,0.7f,a,d); box(b,MONU_X,11.7f,MONU_Z,0.28f,0.9f,0.28f,br,br); }
 
-/* zebra crossing and stop bar; a signal pole on the near-right corner at signalled junctions */
+/* zebra crossing; stop bar and pole at signals; yield triangles and sign at the roundabout */
 static void build_xing(Scratch*c,const VXing*x){
   float cx=x->x*MAP_U,cz=x->z*MAP_U,a=x->ang*6.2831853f/256,dx=cosf(a),dz=sinf(a),hw=x->hw_dm*0.1f;
+  int light=x->flags&1,yield=x->flags&2,in=x->flags&4;
   uint32_t white=lit(226,226,220,1); Piece p={0};
   for(float o=-hw+0.45f;o<hw-0.2f;o+=1.0f){ p.ax=cx-dx*1.2f-dz*o; p.az=cz-dz*1.2f+dx*o; p.bx=cx+dx*1.2f-dz*o; p.bz=cz+dz*1.2f+dx*o; strip(&c->g[G_PAINT],&p,0,0.25f,white,1,3.0f,0,2.4f); }
-  /* traffic keeps right, so cars heading into the junction are on the +n side of the arm */
-  p.ax=cx+dx*2.0f; p.az=cz+dz*2.0f; p.bx=p.ax-dz*(hw-0.2f); p.bz=p.az+dx*(hw-0.2f); strip(&c->g[G_PAINT],&p,0,0.2f,white,1,6.0f,0,hw-0.2f);
-  if(x->light){ Bk*b=&c->s[S_FLAT]; float px=cx-dz*(hw+1.0f),pz=cz+dx*(hw+1.0f), hx=px+dz*2.2f, hz=pz-dx*2.2f;
-    uint32_t pole=lit(52,70,60,1),dark=lit(36,40,38,1),head=lit(206,168,30,1);
+  if(!in) return;                                  /* one-way street leading away: nobody stops here */
+  /* traffic keeps right, so cars heading into the junction are on the +n side of the arm;
+     on a one-way street they use the whole width */
+  float side0=0.1f, side1=hw-0.1f;
+  if(yield){ for(float o=side0+0.1f;o+0.6f<=side1+0.05f;o+=0.85f){ float t=-2.4f;   /* "shark teeth" pointing at the driver */
+        V3 l=v3(cx+dx*t-dz*o,0,cz+dz*t+dx*o), r=v3(cx+dx*t-dz*(o+0.6f),0,cz+dz*t+dx*(o+0.6f)), tip=v3(cx+dx*(t+0.8f)-dz*(o+0.3f),0,cz+dz*(t+0.8f)+dx*(o+0.3f));
+        tri(&c->g[G_PAINT],l,r,tip,white,1); } }
+  else if(light){ p.ax=cx+dx*2.0f; p.az=cz+dz*2.0f; p.bx=p.ax-dz*side1; p.bz=p.az+dx*side1; strip(&c->g[G_PAINT],&p,0,0.2f,white,1,6.0f,0,side1); }
+  Bk*b=&c->s[S_FLAT]; float px=cx-dz*(hw+1.0f),pz=cz+dx*(hw+1.0f);
+  uint32_t pole=lit(52,70,60,1),dark=lit(36,40,38,1);
+  if(yield){ float sx=-dz,sz=dx; box(b,px,0.9f,pz,0.05f,0.9f,0.05f,lit(150,154,158,1),dark);
+    /* inverted triangle, red with a white centre, facing the arriving driver */
+    for(int k=0;k<2;k++){ float h=k?0.26f:0.52f, y=k?2.14f:2.3f, f=k?0.03f:0.0f; uint32_t col=k?RGBA(240,240,236,255):RGBA(200,30,36,255);
+      tri(b,v3(px-sx*h+dx*f,y,pz-sz*h+dz*f),v3(px+sx*h+dx*f,y,pz+sz*h+dz*f),v3(px+dx*f,y-h*1.7f,pz+dz*f),col,1); } }
+  else if(light){ float hx=px+dz*2.2f, hz=pz-dx*2.2f; uint32_t head=lit(206,168,30,1);
     box(b,px,2.7f,pz,0.11f,2.7f,0.11f,pole,dark);
     box(b,(px+hx)*0.5f,5.3f,(pz+hz)*0.5f,fabsf(hx-px)*0.5f+0.05f,0.06f,fabsf(hz-pz)*0.5f+0.05f,pole,dark);
     box(b,hx,4.75f,hz,0.2f,0.5f,0.2f,head,head);
@@ -654,7 +666,13 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){
       int bk=l->kind==2?G_DIRT:G_ROAD; uint32_t col=l->kind==1?lit(214,208,200,1):lit(245,245,250,1);
       strip(&c->g[bk],p,0,w,col,0.22f,step,0,len); disc(&c->g[bk],p->ax,p->az,w,col,0.22f); disc(&c->g[bk],p->bx,p->bz,w,col,0.22f);
       if(l->kind==0){ uint32_t s=lit(232,228,218,1); strip(&c->g[G_WALK],p,0,w+2.5f,s,0.3f,step,0,len); disc(&c->g[G_WALK],p->ax,p->az,w+2.5f,s,0.3f); disc(&c->g[G_WALK],p->bx,p->bz,w+2.5f,s,0.3f); }
-      if(l->w_dm>=94&&l->kind!=2){ uint32_t y=lit(236,192,44,1);
+      if(l->oneway){ uint32_t wh=lit(222,222,214,1);
+        if(near){ if(l->w_dm>=94) for(float t=fmodf(6.0f-fmodf(p->d0,6.0f),6.0f);t<len;t+=6.0f) strip(&c->g[G_PAINT],p,0,0.07f,wh,1,5.0f,t,t+2.0f);
+          for(float t=fmodf(28.0f-fmodf(p->d0+17.0f,28.0f),28.0f);t+3.2f<len;t+=28.0f){ float ux=(p->bx-p->ax)/len,uz=(p->bz-p->az)/len;
+            for(int side=-1;side<=1;side+=2){ float o=side*w*0.5f, bx0=p->ax+ux*t-uz*o, bz0=p->az+uz*t+ux*o;
+              Piece a={0}; a.ax=bx0; a.az=bz0; a.bx=bx0+ux*2.0f; a.bz=bz0+uz*2.0f; strip(&c->g[G_PAINT],&a,0,0.1f,wh,1,4.0f,0,2.0f);
+              tri(&c->g[G_PAINT],v3(a.bx-uz*0.42f,0,a.bz+ux*0.42f),v3(a.bx+uz*0.42f,0,a.bz-ux*0.42f),v3(a.bx+ux*1.1f,0,a.bz+uz*1.1f),wh,1); } } } }
+      else if(l->w_dm>=94&&l->kind!=2){ uint32_t y=lit(236,192,44,1);
         if(l->w_dm>=100){ strip(&c->g[G_PAINT],p,-0.14f,0.06f,y,1,step,0,len); strip(&c->g[G_PAINT],p,0.14f,0.06f,y,1,step,0,len); }
         else if(near) for(float t=fmodf(6.0f-fmodf(p->d0,6.0f),6.0f);t<len;t+=6.0f) strip(&c->g[G_PAINT],p,0,0.08f,y,1,5.0f,t,t+2.5f); }
     } }

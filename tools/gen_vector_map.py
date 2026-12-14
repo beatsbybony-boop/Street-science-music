@@ -54,18 +54,48 @@ def ear_clip(r):
 # ---------------- streets ----------------
 WIDTH = {"motorway": 11, "trunk": 11, "primary": 11, "secondary": 10, "tertiary": 9.5, "residential": 8,
          "unclassified": 7, "service": 4}
-roads, names = [], [""]
+roads, names, stubs = [], [""], []
+EDGE = 30.0                                   # streets are cut here, then joined by the outer loop
+def clip(pts):
+    """split a polyline to the playable square -> (piece, start_was_cut, end_was_cut)"""
+    lo, hi = EDGE, SIZE-EDGE
+    out, cur, cut0 = [], [], False
+    for a, b in zip(pts, pts[1:]):
+        t0, t1 = 0.0, 1.0
+        for k in (0, 1):
+            d = b[k]-a[k]
+            for p, q_ in ((-d, a[k]-lo), (d, hi-a[k])):
+                if p == 0:
+                    if q_ < 0: t1 = -1.0
+                elif p < 0: t0 = max(t0, q_/p)
+                else: t1 = min(t1, q_/p)
+        if t0 >= t1:
+            if len(cur) > 1: out.append((cur, cut0, False))
+            cur = []; continue
+        pa = (a[0]+(b[0]-a[0])*t0, a[1]+(b[1]-a[1])*t0); pb = (a[0]+(b[0]-a[0])*t1, a[1]+(b[1]-a[1])*t1)
+        if not cur: cur, cut0 = [pa], t0 > 0
+        cur.append(pb)
+        if t1 < 1: out.append((cur, cut0, True)); cur = []
+    if len(cur) > 1: out.append((cur, cut0, False))
+    return out
 for f in json.load(open(D/"roads.geojson"))["features"]:
     p = f["properties"]; cls = p["highway"].replace("_link", "")
     if cls not in WIDTH: continue
     name = str(p.get("name") or "").upper().encode("ascii", "ignore").decode()[:40]
     if name and name not in names: names.append(name)
+    ring = p.get("junction") == "roundabout"
+    oneway = ring or p.get("oneway") in ("yes", "1", "-1")
     for l in lines(f["geometry"]):
-        pts = simplify([local(c) for c in l], 0.4)
-        if not any(inside(c) for c in pts): continue
+        raw = [local(c) for c in l]
+        if p.get("oneway") == "-1": raw = raw[::-1]          # stored order = direction of travel
         w = WIDTH[cls] * (0.7 if p["highway"].endswith("_link") else 1.0)
         walk = cls in ("primary", "secondary", "tertiary", "residential")
-        roads.append(dict(pts=pts, w=w, walk=walk, cls=cls, name=names.index(name) if name else 0))
+        for part, cut0, cut1 in clip(simplify(raw, 0.4)):
+            r = dict(pts=part, w=w, walk=walk, cls=cls, name=names.index(name) if name else 0, oneway=oneway, ring=ring)
+            roads.append(r)
+            if cls != "service":
+                if cut0: stubs.append((part[0], r))
+                if cut1: stubs.append((part[-1], r))
 
 # ---------------- crosswalks and traffic lights ----------------
 # from the unsimplified OSM vertices: a junction is a point where three or more street arms meet
@@ -75,30 +105,51 @@ def along(pts, i, step, dist):
     while 0 <= j+step < len(pts) and math.dist(pts[i], pts[j]) < dist: j += step
     L = math.dist(pts[i], pts[j])
     return ((pts[j][0]-pts[i][0])/L, (pts[j][1]-pts[i][1])/L, L) if L > 0.5 else None
-junction = collections.defaultdict(list)
-for f in json.load(open(D/"roads.geojson"))["features"]:
-    cls = f["properties"]["highway"].replace("_link", "")
-    if cls not in ("primary", "secondary", "tertiary", "residential"): continue
-    for l in lines(f["geometry"]):
+junction = collections.defaultdict(list)      # point -> arms: (direction, width, inbound, on_ring)
+for r_f in json.load(open(D/"roads.geojson"))["features"]:
+    pr = r_f["properties"]; cls = pr["highway"].replace("_link", "")
+    if cls not in ("primary", "secondary", "tertiary", "residential", "unclassified"): continue
+    ring = pr.get("junction") == "roundabout"
+    one = -1 if pr.get("oneway") == "-1" else 1 if ring or pr.get("oneway") in ("yes", "1") else 0
+    for l in lines(r_f["geometry"]):
         pts = [local(c) for c in l]
         for i, p in enumerate(pts):
             for step in (-1, 1):
                 a = along(pts, i, step, 14.0)
-                if a: junction[(round(p[0], 1), round(p[1], 1))].append((a, WIDTH[cls]))
-xings, lit_at = [], []
+                if a: junction[(round(p[0], 1), round(p[1], 1))].append((a, WIDTH[cls], one == 0 or one == -step, ring))
+
+# signals as mapped in OpenStreetMap (tools/signals.json); railway crossings are not traffic lights
+clusters = []
+for n in json.load(open(Path(__file__).with_name("signals.json"))):
+    if n.get("tags", {}).get("railway"): continue
+    p = local(merc(n["lon"], n["lat"]))
+    if not inside(p, EDGE): continue
+    for c in clusters:
+        if math.dist(p, c[0]) < 35: c.append(p); break
+    else: clusters.append([p])
+signal_at, missed = set(), []
+for c in clusters:
+    m = (sum(p[0] for p in c)/len(c), sum(p[1] for p in c)/len(c))
+    near = [(math.dist(m, k), k) for k, arms in junction.items() if len(arms) >= 3 and math.dist(m, k) < 40 and not any(a[3] for a in arms)]
+    if near: signal_at.add(min(near)[1])
+    else: missed.append((round(m[0]-HALF), round(HALF-m[1])))
+print(f"signals: {len(signal_at)} junctions placed, {len(missed)} mapped points with no street junction nearby (east,north m): {missed}")
+
+xings = []
 for p, arms in sorted(junction.items()):
-    if len(arms) < 3 or not inside(p, 20) or math.dist(p, (HALF, HALF)) > 1100: continue
-    major = sum(w >= 9.5 for _, w in arms) >= 3 and math.dist(p, (HALF, HALF)) < 650
-    light = major and all(math.dist(p, o) > 40 for o in lit_at)
-    if light: lit_at.append(p)
-    for k, ((dx, dz, L), w) in enumerate(arms):
-        cross = max(ow for j, ((ox, oz, _), ow) in enumerate(arms) if j != k and abs(ox*dx+oz*dz) < 0.85) if any(abs(ox*dx+oz*dz) < 0.85 for j, ((ox, oz, _), _) in enumerate(arms) if j != k) else w
-        off = cross/2+2.0
+    on_ring = any(a[3] for a in arms)
+    if len(arms) < 3 or not inside(p, EDGE+8) or (math.dist(p, (HALF, HALF)) > 1100 and p not in signal_at): continue
+    light = p in signal_at
+    for k, ((dx, dz, L), w, inbound, ring) in enumerate(arms):
+        if ring: continue                                        # never stripe across the roundabout itself
+        cross = max((ow for j, ((ox, oz, _), ow, _, _) in enumerate(arms) if j != k and abs(ox*dx+oz*dz) < 0.85), default=w)
+        off = cross/2+(5.0 if on_ring else 2.0)
         if L < off+1: continue
         c = (p[0]+dx*off, p[1]+dz*off)
         if any(math.dist(c, (x[0], x[1])) < 6 for x in xings): continue
-        xings.append((c[0], c[1], math.atan2(dz, dx), w/2, 1 if light else 0))
-print(f"crosswalks {len(xings)}  signal junctions {len(lit_at)}")
+        flags = (1 if light else 0) | (2 if on_ring else 0) | (4 if inbound else 0)
+        xings.append((c[0], c[1], math.atan2(dz, dx), w/2, flags))
+print(f"crosswalks {len(xings)}  yield entries {sum(1 for x in xings if x[4] & 2 and x[4] & 4)}")
 
 # ---------------- buildings ----------------
 naip = np.asarray(Image.open(D/"naip.jpg").convert("RGB"), dtype=np.float32)
@@ -152,6 +203,62 @@ for key in ("active_rail",):
         if f.get("geometry"):
             for l in lines(f["geometry"]): rails.append(simplify([local(c) for c in l], 0.3))
 
+# ---------------- outer loop: join the streets that leave the map ----------------
+import heapq
+G = 8.0; GN = int(SIZE/G); BAND = int(260/G)
+cost_img = Image.new("L", (GN, GN), 10); cd = ImageDraw.Draw(cost_img)
+def gp(p): return (p[0]/G, p[1]/G)
+for p in water_polys: cd.polygon([gp(c) for c in p], fill=90)
+for l, w in water_lines: cd.line([gp(c) for c in l], fill=90, width=max(1, int(w/G)))
+for r in roads:
+    if r["cls"] != "service": cd.line([gp(c) for c in r["pts"]], fill=6, width=1)
+for b in buildings: cd.polygon([gp(c) for c in b["ring"]], fill=0, outline=0)
+cost = np.asarray(cost_img).astype(np.int32)
+def edge_dist(x, y): return min(x, y, GN-1-x, GN-1-y)
+def open_cell(p):
+    x, y = int(p[0]/G), int(p[1]/G)
+    for rad in range(0, 12):
+        c = [(x+i, y+j) for i in range(-rad, rad+1) for j in range(-rad, rad+1) if 0 <= x+i < GN and 0 <= y+j < GN and cost[y+j, x+i] > 0]
+        if c: return min(c, key=lambda q_: math.dist(q_, (x, y)))
+def route(a, b):
+    todo, best, came = [(0, 0, a)], {a: 0}, {}
+    while todo:
+        _, g, v = heapq.heappop(todo)
+        if v == b:
+            path = [v]
+            while v in came: v = came[v]; path.append(v)
+            return path[::-1]
+        if g > best[v]: continue
+        for dx, dy in ((1,0),(-1,0),(0,1),(0,-1),(1,1),(1,-1),(-1,1),(-1,-1)):
+            n = (v[0]+dx, v[1]+dy)
+            if not (0 <= n[0] < GN and 0 <= n[1] < GN) or edge_dist(*n) < int(EDGE/G): continue
+            c = int(cost[n[1], n[0]])
+            if not c or (dx and dy and (not cost[v[1], n[0]] or not cost[n[1], v[0]])): continue
+            if edge_dist(*n) > BAND: c *= 4                      # stay near the edge when possible
+            ng = g + c*(14 if dx and dy else 10)
+            if ng < best.get(n, 1 << 60):
+                best[n] = ng; came[n] = v
+                heapq.heappush(todo, (ng + int(math.dist(n, b)*60), ng, n))
+    return None
+def around(p):
+    """position along the square's edge, clockwise from the north-west corner"""
+    x, z = p; d = {z: x, SIZE-x: SIZE+z, SIZE-z: 2*SIZE+(SIZE-x), x: 3*SIZE+(SIZE-z)}
+    return d[min(d)]
+ends = []
+for p, r in sorted(stubs, key=lambda s_: around(s_[0])):
+    if not ends or math.dist(p, ends[-1]) > 40: ends.append(p)
+loop_m, failed = 0.0, 0
+for a, b in zip(ends, ends[1:]+ends[:1]):
+    ca, cb = open_cell(a), open_cell(b)
+    path = route(ca, cb) if ca and cb else None
+    if not path: failed += 1; continue
+    pts = [a] + [((x+0.5)*G, (y+0.5)*G) for x, y in path[1:-1]] + [b]
+    pts = simplify(pts, 7.0)
+    loop_m += sum(math.dist(u, v) for u, v in zip(pts, pts[1:]))
+    if "OUTER LOOP" not in names: names.append("OUTER LOOP")
+    roads.append(dict(pts=pts, w=9.5, walk=False, cls="connector", name=names.index("OUTER LOOP"), oneway=False, ring=False))
+print(f"cut streets {len(stubs)} -> {len(ends)} joining points, outer loop {loop_m/1000:.1f} km, {failed} gaps not joined")
+
 # ---------------- places, carried over from the PS1-derived map ----------------
 ctrl = [(216,128,-77.57488,40.59761),(211,140,-77.57429,40.59696),(34,221,-77.5803,40.5882),(265,318,-77.56368,40.59113),(279,493,-77.55650,40.58454)]
 A = np.array([[c[0], c[1], 1] for c in ctrl]); B = np.array([local(merc(c[2], c[3])) for c in ctrl])
@@ -187,11 +294,12 @@ rx, rz = 60.0, 100.0
 oval = [(spw[0]*TS+math.cos(t)*rx*0.7, spw[1]*TS+math.sin(t)*rz*0.8) for t in np.linspace(0, 2*math.pi, 33)]
 access_to = snap((spw[0]*TS, spw[1]*TS))
 access = [(spw[0]*TS+rx*0.7, spw[1]*TS), ((access_to[0]+0.5)*TS, (access_to[1]+0.5)*TS)]
-roads.append(dict(pts=oval, w=14, walk=False, cls="dirt", name=0))
-roads.append(dict(pts=access, w=7, walk=False, cls="dirt", name=0))
+roads.append(dict(pts=oval, w=14, walk=False, cls="dirt", name=0, oneway=False, ring=False))
+roads.append(dict(pts=access, w=7, walk=False, cls="dirt", name=0, oneway=False, ring=False))
 
 # ---------------- traffic graph ----------------
-node_id, pos, adj = {}, [], collections.defaultdict(set)
+node_id, pos, adj = {}, [], collections.defaultdict(set)     # adj: legal direction of travel only
+degree = collections.defaultdict(set)
 def node(p):
     k = (round(p[0]/1.5), round(p[1]/1.5))
     if k not in node_id: node_id[k] = len(pos); pos.append(p)
@@ -204,20 +312,37 @@ for r in roads:
         prev = node(a)
         for i in range(1, n+1):
             cur = node((a[0]+(b[0]-a[0])*i/n, a[1]+(b[1]-a[1])*i/n))
-            if cur != prev and (cur in adj[prev] or (len(adj[prev]) < 6 and len(adj[cur]) < 6)):
-                adj[prev].add(cur); adj[cur].add(prev)
+            if cur != prev and (cur in degree[prev] or (len(degree[prev]) < 6 and len(degree[cur]) < 6)):
+                degree[prev].add(cur); degree[cur].add(prev)
+                adj[prev].add(cur)
+                if not r["oneway"]: adj[cur].add(prev)
             prev = cur
-seen, comps = set(), []
-for s in list(adj):
-    if s in seen: continue
-    seen.add(s); st = [s]; comp = []
-    while st:
-        v = st.pop(); comp.append(v)
-        for w in adj[v]:
-            if w not in seen: seen.add(w); st.append(w)
-    comps.append(comp)
+def strong_components():
+    """Tarjan, iterative: groups of nodes a car can drive around in without getting trapped"""
+    index, low, on, stack, out, i = {}, {}, set(), [], [], 0
+    for s0 in range(len(pos)):
+        if s0 in index: continue
+        work = [(s0, iter(sorted(adj[s0])))]; index[s0] = low[s0] = i; i += 1; stack.append(s0); on.add(s0)
+        while work:
+            v, it = work[-1]
+            for w in it:
+                if w not in index:
+                    index[w] = low[w] = i; i += 1; stack.append(w); on.add(w); work.append((w, iter(sorted(adj[w])))); break
+                if w in on: low[v] = min(low[v], index[w])
+            else:
+                work.pop()
+                if work: low[work[-1][0]] = min(low[work[-1][0]], low[v])
+                if low[v] == index[v]:
+                    comp = []
+                    while True:
+                        w = stack.pop(); on.discard(w); comp.append(w)
+                        if w == v: break
+                    out.append(comp)
+    return out
+comps = strong_components()
 keep = sorted(max(comps, key=len)); ren = {o: i for i, o in enumerate(keep)}
-nodes = [pos[o] for o in keep]; links = [sorted(ren[w] for w in adj[o]) for o in keep]
+nodes = [pos[o] for o in keep]; links = [sorted(ren[w] for w in adj[o] if w in ren) for o in keep]
+print(f"drivable network keeps {len(keep)} of {len(pos)} nodes")
 
 # ---------------- paved or green, per 5 m cell, from the aerial ----------------
 CN = int(SIZE/5)
@@ -241,11 +366,11 @@ for b in buildings:
     for p in b["ring"]: xy += [q(p[0]), q(p[1])]
     for t in b["tris"]: tri += list(t)
 lxy, ln = [], []
-def add_line(pts, w, kind, name=0):
-    ln.append("{%d,%d,%d,%d,%d}" % (len(lxy)//2, len(pts), int(w*10), name, kind))
+def add_line(pts, w, kind, name=0, oneway=False):
+    ln.append("{%d,%d,%d,%d,%d,%d}" % (len(lxy)//2, len(pts), int(w*10), name, kind, oneway))
     for p in pts: lxy.extend([q(min(max(p[0], 0), SIZE-U)), q(min(max(p[1], 0), SIZE-U))])
 # kinds (draw order): 0 sidewalk+road street, 1 alley, 2 dirt, 3 water, 4 rail
-for r in roads: add_line(r["pts"], r["w"], 2 if r["cls"] == "dirt" else 1 if not r["walk"] and r["cls"] == "service" else 0 if r["walk"] else 5, r["name"])
+for r in roads: add_line(r["pts"], r["w"], 2 if r["cls"] == "dirt" else 1 if not r["walk"] and r["cls"] == "service" else 0 if r["walk"] else 5, r["name"], r["oneway"])
 for l, w in water_lines: add_line(l, w, 3)
 for l in rails: add_line(l, 3.2, 4)
 wp, wxy = [], []
@@ -278,9 +403,10 @@ H = f"""/* generated by tools/gen_vector_map.py - buildings: Mifflin County GIS;
 #define MAP_U {U:.10f}f
 #define NODE_SUB {NODE_SUB}.0f
 typedef struct {{ uint32_t v; uint32_t t; uint8_t nv, nt, floors, style, kind; uint32_t roof; }} VBld;
-typedef struct {{ uint32_t v; uint16_t n, w_dm, name; uint8_t kind; }} VLine;
-/* crosswalk: centre, direction of the street as 0..255 of a turn, half width in dm */
-typedef struct {{ uint16_t x, z; uint8_t ang, hw_dm, light; }} VXing;
+typedef struct {{ uint32_t v; uint16_t n, w_dm, name; uint8_t kind, oneway; }} VLine;
+/* crosswalk: centre, direction away from the junction as 0..255 of a turn, half width in dm,
+   flags: 1 traffic light, 2 roundabout entry (yield), 4 traffic comes in from this arm */
+typedef struct {{ uint16_t x, z; uint8_t ang, hw_dm, flags; }} VXing;
 #define N_XING {len(xings)}
 extern const VXing vxing[N_XING];
 #define N_BLD {len(bl)}

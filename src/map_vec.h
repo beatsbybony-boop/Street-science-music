@@ -9,13 +9,14 @@
 #define MAP_U 0.0781250000f
 #define NODE_SUB 16.0f
 typedef struct { uint32_t v; uint32_t t; uint8_t nv, nt, floors, style, kind; uint32_t roof; } VBld;
-typedef struct { uint32_t v; uint16_t n, w_dm, name; uint8_t kind; } VLine;
-/* crosswalk: centre, direction of the street as 0..255 of a turn, half width in dm */
-typedef struct { uint16_t x, z; uint8_t ang, hw_dm, light; } VXing;
-#define N_XING 414
+typedef struct { uint32_t v; uint16_t n, w_dm, name; uint8_t kind, oneway; } VLine;
+/* crosswalk: centre, direction away from the junction as 0..255 of a turn, half width in dm,
+   flags: 1 traffic light, 2 roundabout entry (yield), 4 traffic comes in from this arm */
+typedef struct { uint16_t x, z; uint8_t ang, hw_dm, flags; } VXing;
+#define N_XING 435
 extern const VXing vxing[N_XING];
 #define N_BLD 8056
-#define N_LINES 1150
+#define N_LINES 1191
 #define N_WPOLY 12
 extern const VBld vbld[N_BLD]; extern const uint16_t vbld_xy[]; extern const uint8_t vbld_tri[];
 extern const VLine vline[N_LINES]; extern const uint16_t vline_xy[];
@@ -29,12 +30,12 @@ static inline void map_set(int x, int y, int v) { uint8_t *p = &map_g[y][x >> 1]
 #define MAP_HT(x, y) (map_nib((x), (y)) >> 3)
 #define COVER_N 1024
 extern const uint8_t cover_paved[COVER_N*COVER_N/8];
-#define N_NODES 4252
-#define GIS_CORE_NODES 4252
+#define N_NODES 4573
+#define GIS_CORE_NODES 4573
 extern const uint16_t node_pos[N_NODES][2];
 extern const int16_t node_link[N_NODES][6];
-extern const char *const street_name[340];
-#define N_STREETS 340
+extern const char *const street_name[341];
+#define N_STREETS 341
 extern const char *const spot_name[6]; extern const uint16_t spot_pos[6][2];
 extern const char *const svc_name[5]; extern const uint16_t svc_pos[5][2];
 #define N_PICKUPS 16
