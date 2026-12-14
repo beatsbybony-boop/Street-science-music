@@ -12,6 +12,8 @@ typedef struct { float z,hw,yb,yt; } Sec;
 void m_loft(Mesh*m,const Sec*s,int n,int kind,uint32_t body,uint32_t glass,uint32_t roof,float spec);
 void mesh_draw(const Mesh*m,const float*model,float amb,float tint_r,float tint_g,float tint_b);
 extern V3 SUN;
+/* 2 = full, 1 = near (normal play), 0 = far. Set before calling a builder. */
+extern int mdl_detail;
 /* characters / vehicles */
 enum { BONY_LEG_L, BONY_LEG_R, BONY_TORSO, BONY_ARM_L, BONY_ARM_R, BONY_N };
 typedef struct { Mesh part[BONY_N]; } Humanoid;

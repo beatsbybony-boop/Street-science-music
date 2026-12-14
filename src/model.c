@@ -1,6 +1,7 @@
 #include "model.h"
 #include <stdlib.h>
 V3 SUN={-0.45f,0.75f,-0.5f};
+int mdl_detail=2;
 static void need(Mesh*m,int k){ if(m->n+k>m->cap){ m->cap=(m->cap?m->cap*2:256); while(m->cap<m->n+k)m->cap*=2; m->p=realloc(m->p,m->cap*sizeof(V3)); m->nm=realloc(m->nm,m->cap*sizeof(V3)); m->c=realloc(m->c,m->cap*4); m->spec=realloc(m->spec,m->cap*4);} }
 void mesh_free(Mesh*m){ free(m->p);free(m->nm);free(m->c);free(m->spec);memset(m,0,sizeof*m); }
 static void pv(Mesh*m,V3 p,V3 n,uint32_t c,float sp){ m->p[m->n]=p;m->nm[m->n]=n;m->c[m->n]=c;m->spec[m->n]=sp;m->n++; }
@@ -8,9 +9,12 @@ static void tri(Mesh*m,V3 a,V3 na,V3 b,V3 nb,V3 c,V3 nc,uint32_t col,float sp){ 
 void m_quad(Mesh*m,V3 a,V3 b,V3 c,V3 d,uint32_t col,float sp){ V3 n=v3norm(v3cross(v3sub(b,a),v3sub(c,a))); tri(m,a,n,b,n,c,n,col,sp); tri(m,a,n,c,n,d,n,col,sp); }
 static void quad_n(Mesh*m,V3 a,V3 b,V3 c,V3 d,V3 na,V3 nb,V3 nc,V3 nd,uint32_t col,float sp){ tri(m,a,na,b,nb,c,nc,col,sp); tri(m,a,na,c,nc,d,nd,col,sp); }
 void m_box(Mesh*m,V3 c,V3 s,uint32_t col){ /* centred x/z, base at c.y */
+  if(mdl_detail==0){ float ar=fmaxf(s.x*s.y,fmaxf(s.y*s.z,s.x*s.z)); if(ar<0.06f) return; }
+  if(mdl_detail==1 && ((s.x<0.025f && s.y<0.05f) || (s.y<0.025f && s.z<0.025f))) return;
   float x=s.x/2,z=s.z/2,h=s.y; V3 P[8]={v3(c.x-x,c.y,c.z-z),v3(c.x+x,c.y,c.z-z),v3(c.x+x,c.y,c.z+z),v3(c.x-x,c.y,c.z+z),v3(c.x-x,c.y+h,c.z-z),v3(c.x+x,c.y+h,c.z-z),v3(c.x+x,c.y+h,c.z+z),v3(c.x-x,c.y+h,c.z+z)};
   m_quad(m,P[3],P[2],P[6],P[7],col,0); m_quad(m,P[1],P[0],P[4],P[5],col,0); m_quad(m,P[0],P[3],P[7],P[4],col,0); m_quad(m,P[2],P[1],P[5],P[6],col,0); m_quad(m,P[4],P[7],P[6],P[5],col,0); m_quad(m,P[0],P[1],P[2],P[3],col,0); }
 void m_tube(Mesh*m,V3 p0,V3 p1,float r0,float r1,uint32_t col,int n,float sq){
+  int caps=1; if(mdl_detail==1){ if(n>6)n=6; if(r0<0.05f){ n=3; caps=0; } } else if(mdl_detail==0){ if(n>5)n=5; caps=0; }
   V3 ax=v3norm(v3sub(p1,p0)); V3 ref=fabsf(ax.z)<0.9f?v3(0,0,1):v3(1,0,0); V3 u=v3norm(v3cross(ax,ref)),w=v3cross(ax,u);
   for(int k=0;k<n;k++){ float t0=6.2831853f*k/n,t1=6.2831853f*(k+1)/n;
     V3 d0=v3add(v3mul(u,cosf(t0)),v3mul(w,sinf(t0)*sq)),d1=v3add(v3mul(u,cosf(t1)),v3mul(w,sinf(t1)*sq));
@@ -18,13 +22,16 @@ void m_tube(Mesh*m,V3 p0,V3 p1,float r0,float r1,uint32_t col,int n,float sq){
     V3 a=v3add(p0,v3mul(d0,r0)),b=v3add(p0,v3mul(d1,r0)),c=v3add(p1,v3mul(d1,r1)),d=v3add(p1,v3mul(d0,r1));
     quad_n(m,a,b,c,d,n0,n1,n1,n0,col,0.15f);
     /* end caps */
-    tri(m,p0,v3mul(ax,-1),b,v3mul(ax,-1),a,v3mul(ax,-1),col,0); tri(m,p1,ax,d,ax,c,ax,col,0); } }
+    if(caps){ tri(m,p0,v3mul(ax,-1),b,v3mul(ax,-1),a,v3mul(ax,-1),col,0); tri(m,p1,ax,d,ax,c,ax,col,0); } } }
 void m_blob(Mesh*m,V3 c,V3 r,uint32_t col,int nl,int nm){
+  if(mdl_detail==1){ if(nl>4)nl=4; if(nm>7)nm=7; } else if(mdl_detail==0){ nl=2; if(nm>5)nm=5; }
   for(int i=0;i<nl;i++){ float la0=-1.5707963f+3.1415926f*i/nl,la1=-1.5707963f+3.1415926f*(i+1)/nl;
     for(int k=0;k<nm;k++){ float lo0=6.2831853f*k/nm,lo1=6.2831853f*(k+1)/nm;
       #define BP(la,lo) v3(c.x+r.x*cosf(la)*cosf(lo),c.y+r.y*sinf(la),c.z+r.z*cosf(la)*sinf(lo))
       #define BN(la,lo) v3norm(v3(cosf(la)*cosf(lo)/r.x,sinf(la)/r.y,cosf(la)*sinf(lo)/r.z))
-      quad_n(m,BP(la0,lo0),BP(la0,lo1),BP(la1,lo1),BP(la1,lo0),BN(la0,lo0),BN(la0,lo1),BN(la1,lo1),BN(la1,lo0),col,0.12f); } } }
+      if(i==0) tri(m,BP(la0,lo0),BN(la0,lo0),BP(la1,lo1),BN(la1,lo1),BP(la1,lo0),BN(la1,lo0),col,0.12f);
+      else if(i==nl-1) tri(m,BP(la0,lo0),BN(la0,lo0),BP(la0,lo1),BN(la0,lo1),BP(la1,lo0),BN(la1,lo0),col,0.12f);
+      else quad_n(m,BP(la0,lo0),BP(la0,lo1),BP(la1,lo1),BP(la1,lo0),BN(la0,lo0),BN(la0,lo1),BN(la1,lo1),BN(la1,lo0),col,0.12f); } } }
 static uint32_t shadec(uint32_t c,float k){ int r=(c&255)*k,g=((c>>8)&255)*k,b=((c>>16)&255)*k; if(r>255)r=255;if(g>255)g=255;if(b>255)b=255; return RGBA(r,g,b,c>>24); }
 void m_loft(Mesh*m,const Sec*s,int n,int kind,uint32_t body,uint32_t glass,uint32_t roof,float spec){
   V3 ring[16][7]; int np=6;
@@ -39,7 +46,9 @@ void m_loft(Mesh*m,const Sec*s,int n,int kind,uint32_t body,uint32_t glass,uint3
   for(int k=0;k<2;k++){ int i=k?n-1:0; V3 nn=v3(0,0,k?1:-1); uint32_t col=kind==0?body:glass; for(int e=1;e+1<np;e++){ if(k) tri(m,ring[i][0],nn,ring[i][e],nn,ring[i][e+1],nn,col,0); else tri(m,ring[i][0],nn,ring[i][e+1],nn,ring[i][e],nn,col,0);} } }
 void mesh_draw(const Mesh*m,const float*M,float amb,float tr,float tg,float tb){
   if(!m->n) return; Vtx*v=gfx_alloc(m->n); gfx_model(M); gfx_tex(-1);
-  for(int i=0;i<m->n;i++){ V3 n=mat_dir(M,m->nm[i]); float lam=v3dot(n,SUN); if(lam<0)lam=0; uint32_t c=m->c[i]; float sp=m->spec[i];
+  /* dot(M*n,SUN) == dot(n,transpose(M)*SUN) */
+  V3 ls=v3(M[0]*SUN.x+M[1]*SUN.y+M[2]*SUN.z, M[4]*SUN.x+M[5]*SUN.y+M[6]*SUN.z, M[8]*SUN.x+M[9]*SUN.y+M[10]*SUN.z);
+  for(int i=0;i<m->n;i++){ float lam=v3dot(m->nm[i],ls); if(lam<0)lam=0; uint32_t c=m->c[i]; float sp=m->spec[i];
     float k=amb+0.8f*lam, r=(c&255)*k*tr,g=((c>>8)&255)*k*tg,b=((c>>16)&255)*k*tb;
     if(sp<0){ r=(c&255);g=((c>>8)&255);b=((c>>16)&255); } else if(sp>0){ float s=sp*255*lam*lam*lam*lam; r+=s;g+=s;b+=s; }
     v[i].x=m->p[i].x;v[i].y=m->p[i].y;v[i].z=m->p[i].z;v[i].u=v[i].v=0; v[i].col=RGBA(r>255?255:(int)r,g>255?255:(int)g,b>255?255:(int)b,255); }
@@ -152,19 +161,20 @@ void build_car(CarModel*c,int kind,uint32_t col,uint32_t trim){
   c->wheel_x=wx; c->wheel_zf=wz; c->wheel_zr=-wz; c->wheel_r=wr; c->wid=2.0f;
   Mesh*W=&c->wheel; /* wheel axis along x, centred at origin */
   m_tube(W,v3(-0.15f,0,0),v3(0.15f,0,0),wr,wr,RGBA(18,18,22,255),14,1); m_tube(W,v3(0.13f,0,0),v3(0.17f,0,0),wr*0.7f,wr*0.7f,RGBA(214,216,224,255),14,1); m_tube(W,v3(0.16f,0,0),v3(0.19f,0,0),wr*0.25f,wr*0.25f,RGBA(255,255,255,255),8,1);
-  m_tube(W,v3(-0.17f,0,0),v3(-0.13f,0,0),wr*0.7f,wr*0.7f,RGBA(214,216,224,255),14,1); /* spokes */ for(int k=0;k<5;k++){ float a=k*6.2831853f/5; m_box(W,v3(0.175f,sinf(a)*wr*0.35f-0.01f,cosf(a)*wr*0.35f),v3(0.01f,0.02f,wr*0.5f),RGBA(120,124,134,255)); m_blob(W,v3(0.185f,sinf(a)*wr*0.23f,cosf(a)*wr*0.23f),v3(0.018f,0.025f,0.025f),RGBA(205,208,214,255),4,6); }
+  m_tube(W,v3(-0.17f,0,0),v3(-0.13f,0,0),wr*0.7f,wr*0.7f,RGBA(214,216,224,255),14,1); /* spokes */ for(int k=0;k<5 && mdl_detail>0;k++){ float a=k*6.2831853f/5; m_box(W,v3(0.175f,sinf(a)*wr*0.35f-0.01f,cosf(a)*wr*0.35f),v3(0.01f,0.02f,wr*0.5f),RGBA(120,124,134,255)); m_blob(W,v3(0.185f,sinf(a)*wr*0.23f,cosf(a)*wr*0.23f),v3(0.018f,0.025f,0.025f),RGBA(205,208,214,255),4,6); }
   /* Wheel-arch lips follow the tyre radius instead of leaving a hard,
    * rectangular body edge above each wheel. A thin dark inner return reads
    * as the shadowed wheel well; the outer lip catches a restrained highlight. */
   for(int sx=-1;sx<=1;sx+=2) for(int wi=0;wi<2;wi++){
     float wz0=wi? -wz:wz;
-    for(int k=0;k<12;k++){
-      float a0=3.14159265f*k/12.0f, a1=3.14159265f*(k+1)/12.0f;
+    int arc=mdl_detail==2?12:6;
+    for(int k=0;k<arc && mdl_detail>0;k++){
+      float a0=3.14159265f*k/arc, a1=3.14159265f*(k+1)/arc;
       V3 p0=v3(sx*1.005f,wr+0.015f+sinf(a0)*0.445f,wz0+cosf(a0)*0.445f);
       V3 p1=v3(sx*1.005f,wr+0.015f+sinf(a1)*0.445f,wz0+cosf(a1)*0.445f);
       m_tube(B,p0,p1,0.035f,0.035f,dk,6,1.0f);
       V3 q0=v3(sx*1.012f,p0.y+0.025f,p0.z),q1=v3(sx*1.012f,p1.y+0.025f,p1.z);
-      m_tube(B,q0,q1,0.012f,0.012f,chrome,5,1.0f);
+      if(mdl_detail==2) m_tube(B,q0,q1,0.012f,0.012f,chrome,5,1.0f);
     }
   }
 }
