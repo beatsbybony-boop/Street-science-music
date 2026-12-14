@@ -1,0 +1,22 @@
+name: fetch-map-data
+on:
+  push: { branches: [claude/true-lewistown-data] }
+permissions: { contents: write }
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch buildings, streets, rail, water and aerial
+        run: |
+          mkdir -p out
+          BOX="-8638896.14 4949869.19 -8632296.14 4956469.19"
+          python3 tools/fetch_county_buildings.py --bbox $BOX --out out/buildings.geojson
+          python3 tools/fetch_osm_reference.py --bbox 40.5744489 -77.6052708 40.6207645 -77.5445090 --roads-out out/roads.geojson --hydro-out out/hydro.json --audit-out out/osm_audit.json
+          curl -fsS --retry 3 -m 120 -o out/places.json --data-urlencode 'data=[out:json][timeout:90];(nwr["name"]["amenity"](40.574,-77.606,40.621,-77.544);nwr["name"]["shop"](40.574,-77.606,40.621,-77.544);nwr["name"]["historic"](40.574,-77.606,40.621,-77.544););out center;' https://overpass-api.de/api/interpreter || echo '{"elements":[]}' > out/places.json
+          timeout 120 python3 tools/fetch_naip_2022_orthophoto.py --bbox $BOX --size 2048 --out out/naip.jpg || echo "NAIP unavailable"
+          ls -l out; gzip -9 out/*.geojson out/*.json
+      - name: Publish data branch
+        run: |
+          cd out && git init -q -b claude/true-lewistown-data-out && git config user.email a@b.c && git config user.name ci && git add -A && git commit -qm "map data $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" claude/true-lewistown-data-out
