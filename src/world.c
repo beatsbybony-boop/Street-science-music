@@ -805,6 +805,32 @@ void world_draw(V3 eye,V3 fwd,float tm){
             uint32_t c=shc((const uint8_t[]){255,255,255},sh*segmentTone,tr,tg,tb);
             for(int f=0;f<floors;f++){ float y0=baseY+f*fh,y1=baseY+(f+1)*fh; int gf=(f==0); Bk*b=&facb[segmentStyle][gf];
               if(side) bk_quad(b,v3(bx,y0,z),v3(ax,y0,z),v3(ax,y1,z),v3(bx,y1,z),len+segmentU,0,segmentU,1,c,c,c,c); else bk_quad(b,v3(ax,y0,z),v3(bx,y0,z),v3(bx,y1,z),v3(ax,y1,z),segmentU,0,len+segmentU,1,c,c,c,c); }
+            /* Shallow masonry pilasters and floor string-courses give
+             * older downtown commercial façades real depth at PSP distance.
+             * They sit just proud of the wall and reuse the existing roof batch. */
+            if(!house && floors>=2){
+              float face=side?z+0.035f:z-0.035f;
+              float pw=0.085f;
+              uint32_t stone=shc((const uint8_t[]){202,190,166},0.62f*segmentTone,tr,tg,tb);
+              uint32_t shadow=shc(wallcol[segmentStyle],0.48f,tr,tg,tb);
+              float posts[2]={ax+0.13f,bx-0.13f};
+              for(int pi=0;pi<2;pi++){
+                float px=posts[pi];
+                if(px>=bx-0.04f) continue;
+                bk_quad(&roofb,v3(px-pw,baseY,face),v3(px+pw,baseY,face),
+                  v3(px+pw,H-0.06f,face),v3(px-pw,H-0.06f,face),
+                  0,0,1,1,stone,stone,stone,stone);
+                bk_quad(&roofb,v3(px-pw*1.35f,H-0.06f,face),
+                  v3(px+pw*1.35f,H-0.06f,face),v3(px+pw*1.35f,H+0.025f,face),
+                  v3(px-pw*1.35f,H+0.025f,face),0,0,1,1,shadow,shadow,shadow,shadow);
+              }
+              for(int floor=1;floor<floors;floor++){
+                float fy=baseY+floor*fh;
+                bk_quad(&roofb,v3(ax+0.05f,fy-0.045f,face),
+                  v3(bx-0.05f,fy-0.045f,face),v3(bx-0.05f,fy+0.025f,face),
+                  v3(ax+0.05f,fy+0.025f,face),0,0,1,1,stone,stone,stone,stone);
+              }
+            }
             /* Small residential porches break up the continuous wall line
              * on detached-house frontage runs. Keep the treatment sparse and
              * deterministic so dense downtown blocks remain commercial. */
