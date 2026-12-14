@@ -758,6 +758,34 @@ void world_draw(V3 eye,V3 fwd,float tm){
             bk_quad(&roofb,v3(x1+0.08f,H+0.5f,z0-0.08f),v3(x1-0.08f,H+0.5f,z0-0.08f),v3(x1-0.08f,H+0.5f,z1+0.08f),v3(x1+0.08f,H+0.5f,z1+0.08f),0,0,1,1,capS,capS,capS,capS);
         }
         }
+        /* Rooftop mechanical plant breaks up the repeated flat commercial
+         * roof silhouettes. Units are deterministic per footprint, sit just
+         * above the roof plane, and use the existing PSP roof batch. */
+        if(!residential && (facadeHash%3u)!=0u){
+          int units=1+(int)((facadeHash>>5)&1u);
+          for(int unit=0;unit<units;unit++){
+            float ux=x0+(x1-x0)*(units==1?0.52f:(unit?0.72f:0.30f));
+            float uz=z0+TS*(0.34f+0.30f*(float)((facadeHash>>(unit*3))&3u)/3.0f);
+            float uw=0.72f, ud=0.58f, uh=0.48f, uy=H+0.025f;
+            uint32_t casing=shc((const uint8_t[]){112,116,118},0.94f,tr,tg,tb);
+            uint32_t sidec=shc((const uint8_t[]){76,82,86},0.92f,tr,tg,tb);
+            uint32_t topc=shc((const uint8_t[]){158,160,156},0.98f,tr,tg,tb);
+            float xa=ux-uw*0.5f, xb=ux+uw*0.5f;
+            float za=uz-ud*0.5f, zb=uz+ud*0.5f, yt=uy+uh;
+            bk_quad(&roofb,v3(xa,uy,za),v3(xb,uy,za),v3(xb,yt,za),v3(xa,yt,za),0,0,1,1,sidec,sidec,sidec,sidec);
+            bk_quad(&roofb,v3(xb,uy,zb),v3(xa,uy,zb),v3(xa,yt,zb),v3(xb,yt,zb),0,0,1,1,sidec,sidec,sidec,sidec);
+            bk_quad(&roofb,v3(xa,uy,zb),v3(xa,uy,za),v3(xa,yt,za),v3(xa,yt,zb),0,0,1,1,casing,casing,casing,casing);
+            bk_quad(&roofb,v3(xb,uy,za),v3(xb,uy,zb),v3(xb,yt,zb),v3(xb,yt,za),0,0,1,1,casing,casing,casing,casing);
+            bk_quad(&roofb,v3(xa,yt,za),v3(xb,yt,za),v3(xb,yt,zb),v3(xa,yt,zb),0,0,1,1,topc,topc,topc,topc);
+            /* Dark intake grille and two narrow raised service ribs. */
+            uint32_t grille=shc((const uint8_t[]){38,43,47},0.92f,tr,tg,tb);
+            for(int rib=0;rib<3;rib++){
+              float gx=xa+0.12f+rib*0.12f;
+              bk_quad(&roofb,v3(gx,uy+0.08f,za-0.006f),v3(gx+0.045f,uy+0.08f,za-0.006f),v3(gx+0.045f,yt-0.08f,za-0.006f),v3(gx,yt-0.08f,za-0.006f),0,0,1,1,grille,grille,grille,grille);
+            }
+            bk_quad(&roofb,v3(xa+0.08f,yt+0.012f,za+0.10f),v3(xb-0.08f,yt+0.012f,za+0.10f),v3(xb-0.08f,yt+0.012f,za+0.15f),v3(xa+0.08f,yt+0.012f,za+0.15f),0,0,1,1,sidec,sidec,sidec,sidec);
+          }
+        }
         /* walls: north (z0 side facing -z) and south for this run; west/east per tile */
         int floors=(int)((buildingHeight-0.3f)/3.4f); if(floors<1)floors=1; float fh=buildingHeight/floors; int house=(st==17||st==16||st==6||st==7||st==8);
         /* Stable per-building material variation prevents long streets of
