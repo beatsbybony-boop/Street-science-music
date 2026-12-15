@@ -13,7 +13,7 @@ typedef struct { uint32_t v; uint16_t n, w_dm, name; uint8_t kind, oneway; } VLi
 /* crosswalk: centre, direction away from the junction as 0..255 of a turn, half width in dm,
    flags: 1 traffic light, 2 roundabout entry (yield), 4 traffic comes in from this arm */
 typedef struct { uint16_t x, z; uint8_t ang, hw_dm, flags; } VXing;
-#define N_XING 435
+#define N_XING 453
 extern const VXing vxing[N_XING];
 #define N_BLD 8056
 #define N_LINES 1191

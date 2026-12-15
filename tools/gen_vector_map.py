@@ -110,7 +110,7 @@ def along(pts, i, step, dist):
 junction = collections.defaultdict(list)      # point -> arms: (direction, width, inbound, on_ring)
 for r_f in json.load(open(D/"roads.geojson"))["features"]:
     pr = r_f["properties"]; cls = pr["highway"].replace("_link", "")
-    if cls not in ("primary", "secondary", "tertiary", "residential", "unclassified"): continue
+    if cls not in ("primary", "secondary", "tertiary", "residential", "unclassified", "trunk"): continue
     ring = pr.get("junction") == "roundabout"
     nm_ = str(pr.get("name") or "").upper().encode("ascii", "ignore").decode()[:40]
     if nm_ in ("WEST FOURTH STREET", "NORTH PLAZA DRIVE", "SOUTH PLAZA DRIVE", "BELLE AVENUE", "RESERVOIR LANE", "RIDGE ROAD") and not ring: pr = dict(pr, oneway=None)
@@ -135,6 +135,8 @@ signal_at, missed = set(), []
 for c in clusters:
     m = (sum(p[0] for p in c)/len(c), sum(p[1] for p in c)/len(c))
     near = [(math.dist(m, k), k) for k, arms in junction.items() if len(arms) >= 3 and math.dist(m, k) < 40 and not any(a[3] for a in arms)]
+    if not near:   # divided highways: the junction can sit a little further from the mapped signal
+        near = [(math.dist(m, k), k) for k, arms in junction.items() if len(arms) >= 3 and math.dist(m, k) < 90 and not any(a[3] for a in arms)]
     if near: signal_at.add(min(near)[1])
     else: missed.append((round(m[0]-HALF), round(HALF-m[1])))
 print(f"signals: {len(signal_at)} junctions placed, {len(missed)} mapped points with no street junction nearby (east,north m): {missed}")
