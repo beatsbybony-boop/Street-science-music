@@ -2,6 +2,7 @@
 #include "world.h"
 #include "font_data.h"
 #include "surface_tiles.h"
+#include "real_tiles.h"
 #include <stdlib.h>
 #include <stdio.h>
 int tex_shadow, tex_font, tex_glow; float daylight=0.75f; int world_R=40;
@@ -18,19 +19,12 @@ static int facade_alt_style(int style){
 #define PX(r,g,b) RGBA(r,g,b,255)
 static int clampi(int v){return v<0?0:v>255?255:v;}
 static int hexval(char c){return c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:c-'A'+10;}
+/* the photo-derived tiles in assets/textures, 64x64. ids: 0 asphalt 1 concrete 2 brick 3 limestone 4 siding 5 dark shingles
+ * 6 grass 7 dirt 8 stone pavers 9 stucco 10 gravel 11 clay tile 12 curb 13 metal 14 road paint 15 glass */
 static uint32_t surface_pixel(int tile,int x,int y){
-  static const char *rgb[8]={tile_asphalt_rgb_hex,tile_concrete_rgb_hex,tile_brick_rgb_hex,tile_stone_rgb_hex,tile_siding_rgb_hex,tile_roof_rgb_hex,tile_grass_rgb_hex,tile_dirt_rgb_hex};
-  static const char *idx[8]={tile_asphalt_idx_hex,tile_concrete_idx_hex,tile_brick_idx_hex,tile_stone_idx_hex,tile_siding_idx_hex,tile_roof_idx_hex,tile_grass_idx_hex,tile_dirt_idx_hex};
-  if(tile<0||tile>7)tile=1;
-  /* The source tile is a 16x16 material sample. Expand each source texel
-   * across a 4x4 block in the 64px PSP texture so the material detail reads
-   * at driving distance instead of repeating four times in every tile. */
-  int sx=(x>>2)&15, sy=(y>>2)&15;
-  int n=hexval(idx[tile][sy*16+sx])*6;
-  int r=hexval(rgb[tile][n])*16+hexval(rgb[tile][n+1]);
-  int g=hexval(rgb[tile][n+2])*16+hexval(rgb[tile][n+3]);
-  int b=hexval(rgb[tile][n+4])*16+hexval(rgb[tile][n+5]);
-  return PX(r,g,b);
+  if(tile<0||tile>=N_REAL_TILES)tile=1;
+  const uint8_t*p=&real_tile[tile][((y&63)*64+(x&63))*3];
+  return PX(p[0],p[1],p[2]);
 }
 
 static void make_grass(uint32_t *p){
@@ -279,7 +273,7 @@ static void make_facade(uint32_t*p,int style,int night,int gf,int house){
     unsigned streak=hash2(x/3,style*19+night*7);
     int runoff=(streak%23u==0u && y>12)?-((y-12)/18):0;
     int shade=d+joint-grime+runoff;
-    { int tid=mat<=1?2:(mat<=3?3:(mat==4?4:1)); uint32_t base=surface_pixel(tid,x,y); int br=clampi((int)(base&255)+shade),bg=clampi((int)((base>>8)&255)+shade),bb=clampi((int)((base>>16)&255)+shade); p[y*64+x]=PX(br,bg,bb); }
+    { int tid=mat<=1?2:(mat<=3?3:(mat==4?4:9)); uint32_t base=surface_pixel(tid,x,y); int br=clampi((int)(base&255)+shade),bg=clampi((int)((base>>8)&255)+shade),bb=clampi((int)((base>>16)&255)+shade); p[y*64+x]=PX(br,bg,bb); }
   }
   if(!gf){ /* style-dependent upper-storey sash proportions */
     int win_x[2], win_w=(style%3==0)?14:((style%3==1)?18:16);
@@ -400,15 +394,15 @@ static void make_textures(void){
   tex_ground[3]=gfx_tex_create(n,n,buf,1); /* water */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(7,x,y);
   tex_ground[4]=gfx_tex_create(n,n,buf,1); /* packed dirt */
-  for(int y=0;y<64;y++)for(int x=0;x<64;x++){uint32_t q=surface_pixel(7,x,y);int r=clampi((int)(q&255)-12),g=clampi((int)((q>>8)&255)-5),b=clampi((int)((q>>16)&255)-2);buf[y*64+x]=PX(r,g,b);}
+  for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(10,x,y);
   tex_ground[5]=gfx_tex_create(n,n,buf,1); /* compacted gravel variation */
-  for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(3,x,y);
+  for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(8,x,y);
   tex_ground[6]=gfx_tex_create(n,n,buf,1); /* plaza stone */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(6,x,y);
   tex_ground[7]=gfx_tex_create(n,n,buf,1); /* maintained turf */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(5,x,y);
   tex_roof=gfx_tex_create(n,n,buf,1);
-  for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(1,x,y);
+  for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(12,x,y);
   tex_curb=gfx_tex_create(n,n,buf,1);
   for(int s=0;s<18;s++)for(int ni=0;ni<2;ni++)for(int gf=0;gf<2;gf++){make_facade(buf,s,ni,gf,s==17||s==16||s==6||s==7||s==8);facade_post(buf,s,ni,gf,s==17||s==16||s==6||s==7||s==8);tex_fac[s][ni][gf]=gfx_tex_create(64,64,buf,1);}
   {uint32_t sh[32*32];for(int y=0;y<32;y++)for(int x=0;x<32;x++){float d=sqrtf((x-15.5f)*(x-15.5f)+(y-15.5f)*(y-15.5f))/16;int a=d>=1?0:(int)((1-d)*(1-d)*255);sh[y*32+x]=RGBA(255,255,255,a);}tex_shadow=gfx_tex_create(32,32,sh,0);
