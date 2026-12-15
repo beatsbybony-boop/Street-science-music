@@ -1,0 +1,13 @@
+https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=-8638974.258251816%2C4949791.068277199%2C-8632218.021646786%2C4956547.304882228&bboxSR=3857&imageSR=3857&size=1539%2C1539&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&noData=-9999&f=image
+11078100 bytes b'II*\x00'
+(1539, 1539) min 135.35704040527344 max 307.751953125 nodata cells 0
+grid (513, 513) elevation m: min 135.5 max 307.2 at monument 152.9
+ 194  169  184  213  178  175  149  263  198
+ 179  207  199  174  161  146  172  183  228
+ 240  195  205  230  274  143  185  186  168
+ 230  229  277  229  192  153  157  166  175
+ 296  273  208  163  153  142  164  190  181
+ 246  161  140  147  137  147  159  184  197
+ 176  137  145  188  152  143  145  182  306
+ 155  140  150  174  202  213  145  177  202
+ 176  171  144  152  183  264  220  149  175
