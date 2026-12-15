@@ -27,6 +27,11 @@ static uint32_t surface_pixel(int tile,int x,int y){
   return PX(p[0],p[1],p[2]);
 }
 
+/* daytime window glass: the photographed storefront reflection, toned down and mixed into the sky gradient `sky` */
+static uint32_t day_glass(int u,int v,uint32_t sky){
+  uint32_t g=surface_pixel(15,u&63,v&63);
+  int r=((int)(g&255)*7/10+(int)(sky&255)*4/10)*85/100, gg=((int)((g>>8)&255)*7/10+(int)((sky>>8)&255)*4/10)*85/100, b=((int)((g>>16)&255)*7/10+(int)((sky>>16)&255)*4/10)*85/100;
+  return PX(clampi(r),clampi(gg),clampi(b)); }
 static void make_grass(uint32_t *p){
   /* Low-contrast, seamless turf with broad color drift and fine grass flecks.
    * Keep the palette restrained so large PSP terrain areas don't look noisy. */
@@ -284,7 +289,7 @@ static void make_facade(uint32_t*p,int style,int night,int gf,int house){
         if(in){ int mx=(x==x0+wd/2||x==x0+wd/2-1), my=(y==y0+ht/2);
           int transom=(style%3==1 && y==y0+ht/4);
           int lower_sash=(style%3==2 && y==y0+(ht*2)/3);
-          if(mx||my||transom||lower_sash) c=PX(w[0]*40/100,w[1]*40/100,w[2]*40/100); else if(lit){ int g=(y-y0)*60/ht; c=PX(255,clampi(222-g),clampi(150-g)); } else { int g=(y-y0)*50/ht; c=night?PX(26+g/3,34+g/3,58+g/2):PX(clampi(90+(50-g)),clampi(120+(50-g)),clampi(150+(40-g))); } }
+          if(mx||my||transom||lower_sash) c=PX(w[0]*40/100,w[1]*40/100,w[2]*40/100); else if(lit){ int g=(y-y0)*60/ht; c=PX(255,clampi(222-g),clampi(150-g)); } else { int g=(y-y0)*50/ht; c=night?PX(26+g/3,34+g/3,58+g/2):day_glass((x-x0)*64/wd,(y-y0)*64/ht,PX(clampi(90+(50-g)),clampi(120+(50-g)),clampi(150+(40-g)))); } }
         else if(y>=y0+ht) c=PX(clampi(w[0]+50),clampi(w[1]+50),clampi(w[2]+50)); else c=PX(w[0]*55/100,w[1]*55/100,w[2]*55/100);
         p[y*64+x]=c; } }
     /* Upper-storey masonry articulation: vary window widths, lintels,
@@ -338,7 +343,7 @@ static void make_facade(uint32_t*p,int style,int night,int gf,int house){
       }else if(x<glassR){
         int g=(y-14)*40/26, lit=night;
         p[y*64+x]=lit?PX(255,clampi(226-g),clampi(160-g)):
-          PX(clampi(100+(40-g)),clampi(124+(40-g)),clampi(150+(30-g)));
+          day_glass((x-4)*64/glassR,(y-14)*64/26,PX(clampi(100+(40-g)),clampi(124+(40-g)),clampi(150+(30-g))));
         if(x==20||y==14)p[y*64+x]=PX(40,40,46);
       }
     }
