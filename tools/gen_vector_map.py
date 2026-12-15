@@ -84,7 +84,9 @@ for f in json.load(open(D/"roads.geojson"))["features"]:
     name = str(p.get("name") or "").upper().encode("ascii", "ignore").decode()[:40]
     if name and name not in names: names.append(name)
     ring = p.get("junction") == "roundabout"
-    oneway = ring or p.get("oneway") in ("yes", "1", "-1")
+    # OSM says one-way but the borough ordinance (233-12A) does not list these, so keep them two-way until confirmed
+    UNCONFIRMED = {"WEST FOURTH STREET", "NORTH PLAZA DRIVE", "SOUTH PLAZA DRIVE", "BELLE AVENUE", "RESERVOIR LANE", "RIDGE ROAD"}
+    oneway = ring or (p.get("oneway") in ("yes", "1", "-1") and name not in UNCONFIRMED)
     for l in lines(f["geometry"]):
         raw = [local(c) for c in l]
         if p.get("oneway") == "-1": raw = raw[::-1]          # stored order = direction of travel
@@ -110,6 +112,8 @@ for r_f in json.load(open(D/"roads.geojson"))["features"]:
     pr = r_f["properties"]; cls = pr["highway"].replace("_link", "")
     if cls not in ("primary", "secondary", "tertiary", "residential", "unclassified"): continue
     ring = pr.get("junction") == "roundabout"
+    nm_ = str(pr.get("name") or "").upper().encode("ascii", "ignore").decode()[:40]
+    if nm_ in ("WEST FOURTH STREET", "NORTH PLAZA DRIVE", "SOUTH PLAZA DRIVE", "BELLE AVENUE", "RESERVOIR LANE", "RIDGE ROAD") and not ring: pr = dict(pr, oneway=None)
     one = -1 if pr.get("oneway") == "-1" else 1 if ring or pr.get("oneway") in ("yes", "1") else 0
     for l in lines(r_f["geometry"]):
         pts = [local(c) for c in l]

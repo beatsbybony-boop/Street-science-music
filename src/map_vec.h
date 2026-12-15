@@ -30,8 +30,8 @@ static inline void map_set(int x, int y, int v) { uint8_t *p = &map_g[y][x >> 1]
 #define MAP_HT(x, y) (map_nib((x), (y)) >> 3)
 #define COVER_N 1024
 extern const uint8_t cover_paved[COVER_N*COVER_N/8];
-#define N_NODES 4573
-#define GIS_CORE_NODES 4573
+#define N_NODES 4584
+#define GIS_CORE_NODES 4584
 extern const uint16_t node_pos[N_NODES][2];
 extern const int16_t node_link[N_NODES][6];
 extern const char *const street_name[341];
