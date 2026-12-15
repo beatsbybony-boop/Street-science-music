@@ -523,7 +523,13 @@ int tile_building(int x,int y){ return inb(x,y)&&MAP_HT(x,y); }
 int tile_water(int x,int y){ return !inb(x,y)||MAP_GROUND(x,y)==T_WATER0; }
 int tile_road(int x,int y){ if(!inb(x,y)) return 0; int g=MAP_GROUND(x,y); return g==T_ROAD||g==T_DIRT_TRACK; }
 int tile_walk(int x,int y){ return inb(x,y)&&MAP_GROUND(x,y)==T_WALK; }
-float ground_y(float x,float z){ (void)x; (void)z; return 0.0f; }
+/* real terrain: USGS 3DEP heights, one sample per 10 m, split into the same two triangles the ground mesh uses */
+static inline float dem_h(int i,int j){ return dem_dm[j*DEM_N+i]*0.1f; }
+float ground_y(float x,float z){
+  float fx=x/DEM_STEP,fz=z/DEM_STEP; if(fx<0)fx=0; if(fz<0)fz=0; if(fx>DEM_N-1.001f)fx=DEM_N-1.001f; if(fz>DEM_N-1.001f)fz=DEM_N-1.001f;
+  int i=(int)fx,j=(int)fz; fx-=i; fz-=j;
+  float a=dem_h(i,j),b=dem_h(i+1,j),d=dem_h(i,j+1),e=dem_h(i+1,j+1);
+  return fx>=fz ? a+fx*(b-a)+fz*(e-b) : a+fx*(e-d)+fz*(d-a); }
 float building_h(int x,int y){ int b=inb(x,y)?bld_at((x+0.5f)*TS,(y+0.5f)*TS):-1; return b<0?0:vbld[b].floors*3.3f; }
 /* Streets win over footprints (bridges, breezeways); everything else is the exact outline. */
 int solid_at(float x,float z){ int tx=(int)floorf(x/TS),ty=(int)floorf(z/TS); if(!inb(tx,ty)) return 1; int g=MAP_GROUND(tx,ty);
@@ -536,9 +542,10 @@ const char *street_name_at(float x,float z){
   return street_name[name]; }
 
 /* ================= meshes ================= */
-typedef struct { Vtx*v; int n,cap; } Bk;
+typedef struct { Vtx*v; int n,cap; int gnd; float lift; } Bk;
 static Vtx* bk_add(Bk*b,int k){ if(b->n+k>b->cap){ b->cap=b->cap?b->cap*2:256; while(b->cap<b->n+k)b->cap*=2; b->v=realloc(b->v,b->cap*sizeof(Vtx)); if(!b->v){ fprintf(stderr,"out of memory: scratch %d\n",b->cap); exit(1); } } Vtx*r=b->v+b->n; b->n+=k; return r; }
 static void tri(Bk*b,V3 a,V3 bb,V3 c,uint32_t col,float uvs){
+  if(b->gnd){ a.y+=ground_y(a.x,a.z)+b->lift; bb.y+=ground_y(bb.x,bb.z)+b->lift; c.y+=ground_y(c.x,c.z)+b->lift; }
   Vtx*v=bk_add(b,3); v[0]=(Vtx){a.x*uvs,a.z*uvs,col,a.x,a.y,a.z}; v[1]=(Vtx){bb.x*uvs,bb.z*uvs,col,bb.x,bb.y,bb.z}; v[2]=(Vtx){c.x*uvs,c.z*uvs,col,c.x,c.y,c.z}; }
 static void quad_uv(Bk*b,V3 a,V3 bb,V3 c,V3 d,float u0,float v0,float u1,float v1,uint32_t col){
   Vtx*v=bk_add(b,6); v[0]=(Vtx){u0,v1,col,a.x,a.y,a.z}; v[1]=(Vtx){u1,v1,col,bb.x,bb.y,bb.z}; v[2]=(Vtx){u1,v0,col,c.x,c.y,c.z}; v[3]=v[0]; v[4]=v[2]; v[5]=(Vtx){u0,v0,col,d.x,d.y,d.z}; }
@@ -690,9 +697,9 @@ static void build_xing(Scratch*c,const VXing*x){
 
 static void build_chunk(Chunk*dst,int cx,int cz,int lod){
   Scratch*c=&sc;
-  for(int i=0;i<G_N;i++)c->g[i].n=0; for(int i=0;i<=S_N;i++)c->s[i].n=0;
+  for(int i=0;i<G_N;i++){ c->g[i].n=0; c->g[i].gnd=1; c->g[i].lift=i<=G_PAVE?0.0f:0.08f; } for(int i=0;i<=S_N;i++)c->s[i].n=0;
   float x0=cx*CH,z0=cz*CH; int near=lod==0;
-  int gn=near?12:4; float gs=CH/gn;
+  int gn=8; float gs=CH/gn;   /* matches the 10 m height grid */
   for(int j=0;j<gn;j++)for(int i=0;i<gn;i++){ V3 a=v3(x0+i*gs,0,z0+j*gs),b=v3(x0+(i+1)*gs,0,z0+j*gs),d=v3(x0+i*gs,0,z0+(j+1)*gs),e=v3(x0+(i+1)*gs,0,z0+(j+1)*gs);
     int u=(int)((x0+(i+0.5f)*gs)/5.0f),v=(int)((z0+(j+0.5f)*gs)/5.0f), paved=cover_paved[(v*COVER_N+u)/8]>>(u&7)&1;
     float k=0.95f+(hash2(cx*16+i,cz*16+j)%10)*0.01f; int layer=paved?G_PAVE:G_GRASS;
@@ -723,8 +730,13 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){
       float len=sqrtf((p->bx-p->ax)*(p->bx-p->ax)+(p->bz-p->az)*(p->bz-p->az));
       strip(&c->g[G_WALK],p,-w-0.14f,0.14f,curb,0.3f,step,0,len); strip(&c->g[G_WALK],p,w+0.14f,0.14f,curb,0.3f,step,0,len); }
     for(int i=0;i<N_XING;i++) if((int)(vxing[i].x*MAP_U/CH)==cx&&(int)(vxing[i].z*MAP_U/CH)==cz) build_xing(c,&vxing[i]); }
-  for(int b=ch_bld[cz][cx];b>=0;b=bld_next[b]) build_building(c,&vbld[b],near);
-  if(cx==(int)(MONU_X/CH)&&cz==(int)(MONU_Z/CH)) build_monument(c);
+  for(int b=ch_bld[cz][cx];b>=0;b=bld_next[b]){ const VBld*vb=&vbld[b]; int n0[S_N+1]; for(int i=0;i<=S_N;i++) n0[i]=c->s[i].n;
+    build_building(c,vb,near);
+    /* seat it on the slope: floor at the average ground of the footprint, walls run down to the ground at every corner */
+    float sum=0; for(int i=0;i<vb->nv;i++){ V3 p=bpt(vb,i); sum+=ground_y(p.x,p.z); } float base=sum/vb->nv;
+    for(int i=0;i<=S_N;i++) for(int k=n0[i];k<c->s[i].n;k++){ Vtx*v=&c->s[i].v[k]; if(v->y<0.02f){ float g=ground_y(v->x,v->z); v->y=(g<base?g:base)-0.1f; } else v->y+=base; } }
+  if(cx==(int)(MONU_X/CH)&&cz==(int)(MONU_Z/CH)){ int n0[S_N+1]; for(int i=0;i<=S_N;i++) n0[i]=c->s[i].n; build_monument(c);
+    float g=ground_y(MONU_X,MONU_Z); for(int i=0;i<=S_N;i++) for(int k=n0[i];k<c->s[i].n;k++) c->s[i].v[k].y+=g; }
   /* copy into one block */
   int total=0; for(int i=0;i<NBK;i++){ const Bk*k=i<G_N?&c->g[i]:&c->s[i-G_N]; total+=k->n; }
   cache_bytes-=dst->total; free(dst->buf); dst->buf=NULL; dst->total=0; memset(dst->cnt,0,sizeof dst->cnt);
@@ -756,10 +768,12 @@ void world_draw(V3 eye,V3 fwd,float tm){
     Chunk*c=get_chunk(i,j,dist<92?0:1,tk,&budget); if(c) vis[nv++]=c; }
   gfx_blend(0);
   /* flat ground is painted back-to-front by layer, without writing depth, so nothing flickers */
-  gfx_depth_write(0);
   static const int gtex[G_N]={2,1,3,1,0,4,8,-1};
-  for(int g=0;g<G_N;g++){ gfx_tex(gtex[g]<0?-1:tex_ground[gtex[g]]);
-    if(g==G_WATER&&nwtri){ for(int i=0;i+2<nwtri;i+=3){ V3 m=wtri[i]; float dx=m.x-eye.x,dz=m.z-eye.z; if(dx*dx+dz*dz>400.0f*400.0f) continue; Vtx*v=gfx_alloc(3); for(int k=0;k<3;k++)v[k]=(Vtx){wtri[i+k].x*0.08f,wtri[i+k].z*0.08f,lit(255,255,255,1),wtri[i+k].x,0,wtri[i+k].z}; gfx_tris(v,3); } }
+  gfx_depth_write(1);   /* the bare terrain (grass, paving) writes depth so hills hide what is behind them */
+  for(int g=G_GRASS;g<=G_PAVE;g++){ gfx_tex(tex_ground[gtex[g]]); for(int i=0;i<nv;i++) if(vis[i]->cnt[g]) gfx_static_tris(vis[i]->buf+vis[i]->off[g],vis[i]->cnt[g]); }
+  gfx_depth_ro(0.0004f); /* everything painted on it is depth-tested against it but never writes */
+  for(int g=G_WATER;g<G_N;g++){ gfx_tex(gtex[g]<0?-1:tex_ground[gtex[g]]);
+    if(g==G_WATER&&nwtri){ for(int i=0;i+2<nwtri;i+=3){ V3 m=wtri[i]; float wy=fmaxf(ground_y(wtri[i].x,wtri[i].z),fmaxf(ground_y(wtri[i+1].x,wtri[i+1].z),ground_y(wtri[i+2].x,wtri[i+2].z)))+0.1f; float dx=m.x-eye.x,dz=m.z-eye.z; if(dx*dx+dz*dz>400.0f*400.0f) continue; Vtx*v=gfx_alloc(3); for(int k=0;k<3;k++)v[k]=(Vtx){wtri[i+k].x*0.08f,wtri[i+k].z*0.08f,lit(255,255,255,1),wtri[i+k].x,wy,wtri[i+k].z}; gfx_tris(v,3); } }
     for(int i=0;i<nv;i++) if(vis[i]->cnt[g]) gfx_static_tris(vis[i]->buf+vis[i]->off[g],vis[i]->cnt[g]); }
   gfx_depth_write(1);
   for(int s=0;s<=S_N;s++){ int any=0; for(int i=0;i<nv;i++) any|=vis[i]->cnt[G_N+s]; if(!any) continue;

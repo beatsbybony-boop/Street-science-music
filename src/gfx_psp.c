@@ -42,8 +42,10 @@ void gfx_begin(uint32_t c){
   sceGuDisable(GU_FOG); sceGuDisable(GU_BLEND); sceGuEnable(GU_DEPTH_TEST);
 }
 void gfx_end(void){ sceGuFinish(); sceGuSync(0,0); sceDisplayWaitVblankStart(); sceGuSwapBuffers(); }
+static float curP[16];
+static void set_proj(float bias){ float b[16]; memcpy(b,curP,64); if(bias!=0) for(int k=2;k<16;k+=4) b[k]-=bias*b[k+1]; sceGuSetMatrix(GU_PROJECTION,(const ScePspFMatrix4*)b); }
 void gfx_set_cam(const float*p,const float*v){
-  sceGuSetMatrix(GU_PROJECTION,(const ScePspFMatrix4*)p);
+  memcpy(curP,p,64); set_proj(0);
   sceGuSetMatrix(GU_VIEW,(const ScePspFMatrix4*)v);
 }
 void gfx_model(const float*m){ sceGuSetMatrix(GU_MODEL,(const ScePspFMatrix4*)m); }
@@ -73,7 +75,8 @@ void gfx_tris(const Vtx*v,int n){
   sceGuDrawArray(GU_TRIANGLES,GU_TEXTURE_32BITF|GU_COLOR_8888|GU_VERTEX_32BITF|GU_TRANSFORM_3D,n,0,src);
 }
 
-void gfx_depth_write(int on){ sceGuDepthMask(on?0:1); if(on) sceGuEnable(GU_DEPTH_TEST); else sceGuDisable(GU_DEPTH_TEST); }
+void gfx_depth_ro(float bias){ sceGuEnable(GU_DEPTH_TEST); sceGuDepthMask(1); set_proj(bias); }
+void gfx_depth_write(int on){ set_proj(0); sceGuDepthMask(on?0:1); if(on) sceGuEnable(GU_DEPTH_TEST); else sceGuDisable(GU_DEPTH_TEST); }
 void gfx_static_ready(const Vtx*v,int n){ if(n>0) sceKernelDcacheWritebackRange((void*)v,n*sizeof(Vtx)); }
 void gfx_static_tris(const Vtx*v,int n){
   n-=n%3; gfx_frame_tris+=n/3;
