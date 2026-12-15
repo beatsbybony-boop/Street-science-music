@@ -7,12 +7,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch mapped traffic signals
+      - name: Fetch 3DEP elevation
         run: |
-          pip install -q pyproj
+          pip install -q pyproj numpy pillow
           mkdir -p out
-          python3 tools/fetch_signals.py | tee out/signals.txt
+          python3 tools/fetch_dem.py 2>&1 | tee out/dem.txt
       - name: Publish
         run: |
-          cd out && git init -q -b claude/true-lewistown-signals-out && git config user.email a@b.c && git config user.name ci && git add -A && git commit -qm "signals $GITHUB_SHA"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" claude/true-lewistown-signals-out
+          cd out && git init -q -b claude/true-lewistown-dem-out && git config user.email a@b.c && git config user.name ci && git add -A && git commit -qm "signals $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" claude/true-lewistown-dem-out
