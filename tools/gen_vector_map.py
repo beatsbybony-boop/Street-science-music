@@ -300,6 +300,7 @@ roads.append(dict(pts=access, w=7, walk=False, cls="dirt", name=0, oneway=False,
 # ---------------- traffic graph ----------------
 node_id, pos, adj = {}, [], collections.defaultdict(set)     # adj: legal direction of travel only
 degree = collections.defaultdict(set)
+how, oneway_edge = collections.defaultdict(set), set()
 def node(p):
     k = (round(p[0]/1.5), round(p[1]/1.5))
     if k not in node_id: node_id[k] = len(pos); pos.append(p)
@@ -314,9 +315,15 @@ for r in roads:
             cur = node((a[0]+(b[0]-a[0])*i/n, a[1]+(b[1]-a[1])*i/n))
             if cur != prev and (cur in degree[prev] or (len(degree[prev]) < 6 and len(degree[cur]) < 6)):
                 degree[prev].add(cur); degree[cur].add(prev)
-                adj[prev].add(cur)
-                if not r["oneway"]: adj[cur].add(prev)
+                adj[prev].add(cur); how[(prev, cur)].add(r["name"])
+                if not r["oneway"]: adj[cur].add(prev); how[(cur, prev)].add(r["name"])
+                else: oneway_edge.add((prev, cur))
             prev = cur
+clash = collections.Counter()
+for (a_, b_) in oneway_edge:
+    if (b_, a_) in how:
+        clash[tuple(sorted(names[i] for i in how[(a_, b_)] | how[(b_, a_)]))] += 1
+print("one-way links that also have a legal reverse:", sum(clash.values()), dict(clash))
 def strong_components():
     """Tarjan, iterative: groups of nodes a car can drive around in without getting trapped"""
     index, low, on, stack, out, i = {}, {}, set(), [], [], 0

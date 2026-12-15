@@ -171,6 +171,7 @@ static void step_car(Car*c,float dt,float thr,float brk,float steer_in,float hb)
   c->roll+=(roll_target-c->roll)*fminf(1.0f,dt*7.0f);
   c->pitch+=(pitch_target-c->pitch)*fminf(1.0f,dt*6.0f); }
 static void car_collisions(float dt);
+int traffic_wrong_way=0;
 static int traffic_choose_next(int junction,int previous,V3 incoming){
   int links=0; while(links<6&&node_link[junction][links]>=0)links++;
   int next=-1; float best=-2.0f;
@@ -262,6 +263,7 @@ int game_debug_traffic_spawn(int target){
   return traffic_test_count;
 }
 int game_debug_traffic_check(void){
+  if(traffic_wrong_way){ fprintf(stderr,"traffic drove the wrong way %d times\\n",traffic_wrong_way); return -4; }
   int moved=0,alive=0;float minmove=1.0e9f,maxmove=0;
   for(int k=0;k<traffic_test_count;k++){
     Car*c=&cars[traffic_test_ids[k]];
@@ -302,6 +304,8 @@ static void car_ai(Car*c,float dt){
     for(int i=0;i<N_PEDS;i++) if(peds[i].used&&!peds[i].down){ V3 r=v3sub(peds[i].p,c->p); float f2=v3dot(r,f); if(f2>0&&f2<8&&fabsf(v3dot(r,v3(-f.z,0,f.x)))<1.6f){ thr=0;brk=1; } }
     step_car(c,dt,thr,brk,st,0);
     if(v3dot(v3sub(c->p,a),dir)>=len-1.25f){ int nn=traffic_choose_next(c->nb,c->na,dir); if(nn<0){ c->used=0; return; } c->na=c->nb; c->nb=nn; }
+    /* node_link only holds the legal direction of travel; a car on a link that is not in it would be driving the wrong way down a one-way street */
+    { int legal=0; for(int k=0;k<6&&node_link[c->na][k]>=0;k++) if(node_link[c->na][k]==c->nb) legal=1; if(!legal){ traffic_wrong_way++; c->used=0; return; } }
     if(v3len(v3sub(c->p,pl.p))>150) c->used=0; }
   else if(c->ai==AI_COP){ if(c->flash<0)c->flash=0; c->flash+=dt; V3 target=pl.car>=0?cars[pl.car].p:pl.p; V3 to=v3sub(target,c->p); float dist=v3len(to); float want=atan2f(to.x,to.z); float d=want-c->yaw; while(d>3.14159f)d-=6.2831853f; while(d<-3.14159f)d+=6.2831853f;
     float st=d*1.6f; st=st>1?1:st<-1?-1:st; float thr=1,brk=0; if(fabsf(d)>1.8f){ brk=1;thr=0; } if(dist<6&&pl.car<0){ thr=0;brk=1; }
