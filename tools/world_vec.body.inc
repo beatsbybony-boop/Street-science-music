@@ -169,6 +169,16 @@ static void build_building(Scratch*c,const VBld*b,int near){
       /* seen from the street, "right" runs from e to a: order so signs read correctly */
       quad_uv(&c->s[metal&&!front?S_WMETAL:st*2+(front?1:0)],e,a,v3(a.x,fh,a.z),v3(e.x,fh,e.z),bays-u1,0,bays-u0,0.999f,col);
       if(b->floors>1) quad_uv(&c->s[metal?S_WMETAL:st*2],v3(e.x,fh,e.z),v3(a.x,fh,a.z),v3(a.x,H,a.z),v3(e.x,H,e.z),bays-u1,0,bays-u0,(float)(b->floors-1),col);
+      if(near&&b->kind==1){
+        /* belt course between the shopfront and the upper storeys */
+        { float o=0.16f; V3 a2=v3(a.x+nx*o,fh-0.12f,a.z+nz*o),e2=v3(e.x+nx*o,fh-0.12f,e.z+nz*o);
+          quad_uv(&c->s[S_FLAT],a2,e2,v3(e2.x,fh+0.3f,e2.z),v3(a2.x,fh+0.3f,a2.z),0,0,0,0,lit(206,196,176,sh));
+          quad_uv(&c->s[S_FLAT],v3(a.x,fh+0.3f,a.z),v3(e.x,fh+0.3f,e.z),v3(e2.x,fh+0.3f,e2.z),v3(a2.x,fh+0.3f,a2.z),0,0,0,0,lit(226,216,196,sh)); }
+        /* sloped shopfront awning over street-facing walls, in a colour fixed per building */
+        if(front&&b->floors>0&&len>6.0f&&(hash2((int)b->v,i)%5u)<3u){ static const uint8_t ac[6][3]={{150,40,40},{34,90,60},{36,60,110},{200,160,50},{120,50,90},{60,60,66}};
+          const uint8_t*q=ac[hash2((int)b->v,i+9)%6u]; float d=1.5f, y0=2.85f, y1=2.35f; V3 a2=v3(a.x+nx*d,y1,a.z+nz*d),e2=v3(e.x+nx*d,y1,e.z+nz*d);
+          quad_uv(&c->s[S_FLAT],a2,e2,v3(e.x,y0,e.z),v3(a.x,y0,a.z),0,0,0,0,lit(q[0],q[1],q[2],sh*1.1f));
+          quad_uv(&c->s[S_FLAT],v3(a2.x,y1-0.35f,a2.z),v3(e2.x,y1-0.35f,e2.z),e2,a2,0,0,0,0,lit(q[0]*8/10,q[1]*8/10,q[2]*8/10,sh)); } }
       if(b->kind==1){ /* parapet and cornice */
         quad_uv(&c->s[S_FLAT],v3(a.x,H,a.z),v3(e.x,H,e.z),v3(e.x,H+0.55f,e.z),v3(a.x,H+0.55f,a.z),0,0,0,0,lit(150,132,116,sh));
         if(near) quad_uv(&c->s[S_FLAT],v3(a.x+nx*0.12f,H-0.25f,a.z+nz*0.12f),v3(e.x+nx*0.12f,H-0.25f,e.z+nz*0.12f),v3(e.x+nx*0.12f,H+0.05f,e.z+nz*0.12f),v3(a.x+nx*0.12f,H+0.05f,a.z+nz*0.12f),0,0,0,0,lit(216,206,188,sh)); }
