@@ -110,7 +110,7 @@ static float tint[3]={1,1,1};
 static uint32_t lit(int r,int g,int b,float k){ int R=r*k*tint[0],G=g*k*tint[1],B=b*k*tint[2]; return RGBA(R>255?255:R,G>255?255:G,B>255?255:B,255); }
 
 enum { G_GRASS, G_PAVE, G_WATER, G_WALK, G_ROAD, G_DIRT, G_PAINT, G_RAIL, G_N };
-enum { S_FLAT=36*1, S_N };            /* 0..35 facade (style*2+groundfloor), 36 untextured */
+enum { S_FLAT=36, S_WMETAL, S_RSHINGLE, S_RMETAL, S_RCLAY, S_N };   /* 0..35 facade (style*2+groundfloor), then untextured, metal wall, and three roof materials */
 #define NBK (G_N+S_N+1)
 typedef struct { Bk g[G_N], s[S_N+1]; } Scratch;
 typedef struct { int key, lod, tintk, used, total; Vtx *buf; int off[NBK], cnt[NBK]; } Chunk;
@@ -157,6 +157,7 @@ static void build_building(Scratch*c,const VBld*b,int near){
     rise=fminf(2.6f,v3len(v3sub(bpt(b,s+1),bpt(b,s)))*0.28f); ridge0=v3(m0.x,H+rise,m0.z); ridge1=v3(m1.x,H+rise,m1.z); }
   for(int i=0;i<b->nv;i++){ V3 p=bpt(b,i),q=bpt(b,(i+1)%b->nv); float dx=q.x-p.x,dz=q.z-p.z,len=sqrtf(dx*dx+dz*dz); if(len<0.3f) continue;
     float nx=dz/len,nz=-dx/len;            /* outward for this winding */
+    int metal=(st==13||st==14||st==16);
     float sh=(0.80f+0.20f*fabsf(nx*0.45f+nz*0.89f))*var;
     uint32_t col=lit(255,250,242,sh);
     int bays=(int)(len/4.2f+0.5f); if(bays<1)bays=1;
@@ -166,22 +167,26 @@ static void build_building(Scratch*c,const VBld*b,int near){
       V3 a=v3(p.x+dx*t0,0,p.z+dz*t0),e=v3(p.x+dx*t1,0,p.z+dz*t1); float u0=bays*t0,u1=bays*t1;
       /* ground floor */
       /* seen from the street, "right" runs from e to a: order so signs read correctly */
-      quad_uv(&c->s[st*2+(front?1:0)],e,a,v3(a.x,fh,a.z),v3(e.x,fh,e.z),bays-u1,0,bays-u0,0.999f,col);
-      if(b->floors>1) quad_uv(&c->s[st*2],v3(e.x,fh,e.z),v3(a.x,fh,a.z),v3(a.x,H,a.z),v3(e.x,H,e.z),bays-u1,0,bays-u0,(float)(b->floors-1),col);
+      quad_uv(&c->s[metal&&!front?S_WMETAL:st*2+(front?1:0)],e,a,v3(a.x,fh,a.z),v3(e.x,fh,e.z),bays-u1,0,bays-u0,0.999f,col);
+      if(b->floors>1) quad_uv(&c->s[metal?S_WMETAL:st*2],v3(e.x,fh,e.z),v3(a.x,fh,a.z),v3(a.x,H,a.z),v3(e.x,H,e.z),bays-u1,0,bays-u0,(float)(b->floors-1),col);
       if(b->kind==1){ /* parapet and cornice */
         quad_uv(&c->s[S_FLAT],v3(a.x,H,a.z),v3(e.x,H,e.z),v3(e.x,H+0.55f,e.z),v3(a.x,H+0.55f,a.z),0,0,0,0,lit(150,132,116,sh));
         if(near) quad_uv(&c->s[S_FLAT],v3(a.x+nx*0.12f,H-0.25f,a.z+nz*0.12f),v3(e.x+nx*0.12f,H-0.25f,e.z+nz*0.12f),v3(e.x+nx*0.12f,H+0.05f,e.z+nz*0.12f),v3(a.x+nx*0.12f,H+0.05f,a.z+nz*0.12f),0,0,0,0,lit(216,206,188,sh)); }
     }
     if(gable){ int s=long0?1:0; if(i==s||i==((s+2)&3)){ V3 top=i==s?ridge0:ridge1; tri(&c->s[S_FLAT],v3(p.x,H,p.z),v3(q.x,H,q.z),top,lit(188,172,150,sh),1); } }
   }
-  Bk*fl=&c->s[S_FLAT];
+  Bk*fl=&c->s[S_FLAT]; Bk*rf=fl; uint32_t clay=0;
+  float area=0; for(int i=0;i<b->nv;i++){ V3 p=bpt(b,i),q=bpt(b,(i+1)%b->nv); area+=p.x*q.z-q.x*p.z; } area=fabsf(area)*0.5f;
+  if(b->kind==2||(b->kind==1&&area>700)) rf=&c->s[S_RMETAL];               /* sheds, warehouses, big-box roofs */
+  else if(b->kind==0){ if(h%7==0){ rf=&c->s[S_RCLAY]; clay=1; } else rf=&c->s[S_RSHINGLE]; }  /* houses: shingles, the odd clay-tile roof */
   if(gable){ int s=long0?0:1; V3 a=bpt(b,s),bb=bpt(b,s+1),cc=bpt(b,(s+2)&3),d=bpt(b,(s+3)&3); a.y=bb.y=cc.y=d.y=H;
     /* a->bb and cc->d are the long eaves; ridge ends pair with the short edges */
     V3 rA=v3len(v3sub(ridge0,a))<v3len(v3sub(ridge1,a))?ridge0:ridge1, rB=rA.x==ridge0.x&&rA.z==ridge0.z?ridge1:ridge0;
-    roof_tri(fl,a,bb,rB,lit(rr,rg,rb,1.08f),0); roof_tri(fl,a,rB,rA,lit(rr,rg,rb,1.08f),0);
-    roof_tri(fl,cc,d,rA,lit(rr,rg,rb,0.82f),0); roof_tri(fl,cc,rA,rB,lit(rr,rg,rb,0.82f),0); }
-  else if(hip){ V3 top=v3(cx,H+1.7f,cz); for(int i=0;i<b->nv;i++){ V3 p=bpt(b,i),q=bpt(b,(i+1)%b->nv); p.y=q.y=H; roof_tri(fl,p,q,top,lit(rr,rg,rb,0.82f+0.09f*(i%4)),0); } }
-  else { for(int t=0;t<b->nt;t++){ V3 p[3]; for(int k=0;k<3;k++){ p[k]=bpt(b,vbld_tri[(b->t+t)*3+k]); p[k].y=H; } roof_tri(fl,p[0],p[1],p[2],lit(rr,rg,rb,1.0f),0); }
+    if(clay){ rr=rg=rb=255; }
+    roof_tri(rf,a,bb,rB,lit(rr,rg,rb,1.08f),0); roof_tri(rf,a,rB,rA,lit(rr,rg,rb,1.08f),0);
+    roof_tri(rf,cc,d,rA,lit(rr,rg,rb,0.82f),0); roof_tri(rf,cc,rA,rB,lit(rr,rg,rb,0.82f),0); }
+  else if(hip){ V3 top=v3(cx,H+1.7f,cz); for(int i=0;i<b->nv;i++){ V3 p=bpt(b,i),q=bpt(b,(i+1)%b->nv); p.y=q.y=H; if(clay){ rr=rg=rb=255; } roof_tri(rf,p,q,top,lit(rr,rg,rb,0.82f+0.09f*(i%4)),0); } }
+  else { for(int t=0;t<b->nt;t++){ V3 p[3]; for(int k=0;k<3;k++){ p[k]=bpt(b,vbld_tri[(b->t+t)*3+k]); p[k].y=H; } roof_tri(rf,p[0],p[1],p[2],lit(rr,rg,rb,1.0f),0); }
     if(near&&b->kind==1){ uint32_t u=lit(156,160,164,1); float x=cx-0.9f,z=cz-0.7f;  /* rooftop unit */
       quad_uv(fl,v3(x,H+0.9f,z),v3(x+1.8f,H+0.9f,z),v3(x+1.8f,H+0.9f,z+1.4f),v3(x,H+0.9f,z+1.4f),0,0,0,0,u);
       quad_uv(fl,v3(x,H,z+1.4f),v3(x+1.8f,H,z+1.4f),v3(x+1.8f,H+0.9f,z+1.4f),v3(x,H+0.9f,z+1.4f),0,0,0,0,lit(120,124,130,1)); } }
@@ -295,12 +300,13 @@ void world_draw(V3 eye,V3 fwd,float tm){
   gfx_blend(0);
   /* flat ground is painted back-to-front by layer, without writing depth, so nothing flickers */
   gfx_depth_write(0);
-  static const int gtex[G_N]={2,1,3,1,0,4,-1,-1};
+  static const int gtex[G_N]={2,1,3,1,0,4,8,-1};
   for(int g=0;g<G_N;g++){ gfx_tex(gtex[g]<0?-1:tex_ground[gtex[g]]);
     if(g==G_WATER&&nwtri){ for(int i=0;i+2<nwtri;i+=3){ V3 m=wtri[i]; float dx=m.x-eye.x,dz=m.z-eye.z; if(dx*dx+dz*dz>400.0f*400.0f) continue; Vtx*v=gfx_alloc(3); for(int k=0;k<3;k++)v[k]=(Vtx){wtri[i+k].x*0.08f,wtri[i+k].z*0.08f,lit(255,255,255,1),wtri[i+k].x,0,wtri[i+k].z}; gfx_tris(v,3); } }
     for(int i=0;i<nv;i++) if(vis[i]->cnt[g]) gfx_static_tris(vis[i]->buf+vis[i]->off[g],vis[i]->cnt[g]); }
   gfx_depth_write(1);
   for(int s=0;s<=S_N;s++){ int any=0; for(int i=0;i<nv;i++) any|=vis[i]->cnt[G_N+s]; if(!any) continue;
-    gfx_tex(s>=S_FLAT?-1:tex_fac[s/2][night][s&1]);
+    { static int*const roofs[]={0}; (void)roofs; }
+    gfx_tex(s<S_FLAT?tex_fac[s/2][night][s&1]: s==S_WMETAL?tex_wall_metal: s==S_RSHINGLE?tex_roof: s==S_RMETAL?tex_roof_metal: s==S_RCLAY?tex_roof_clay: -1);
     for(int i=0;i<nv;i++) if(vis[i]->cnt[G_N+s]) gfx_static_tris(vis[i]->buf+vis[i]->off[G_N+s],vis[i]->cnt[G_N+s]); }
 }
