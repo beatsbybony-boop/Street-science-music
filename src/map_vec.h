@@ -9,6 +9,9 @@
 #define MAP_U 0.0781250000f
 #define NODE_SUB 16.0f
 #define DEM_N 513
+#define N_BRIDGE 97
+typedef struct { float ax, az, bx, bz, ha, hb, hw; } VBridge;
+extern const VBridge vbridge[N_BRIDGE+1];
 #define DEM_STEP 10.0f
 typedef struct { uint32_t v; uint32_t t; uint8_t nv, nt, floors, style, kind; uint32_t roof; } VBld;
 typedef struct { uint32_t v; uint16_t n, w_dm, name; uint8_t kind, oneway; } VLine;
