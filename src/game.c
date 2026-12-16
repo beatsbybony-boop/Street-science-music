@@ -112,7 +112,10 @@ static int traffic_spawn_blocked(V3 p,float yaw){
   return 0;
 }
 static void spawn_traffic(V3 around){
-  for(int tries=0;tries<60;tries++){ int n=R()%N_NODES; V3 np=tilev(node_pos[n][0]/NODE_SUB,node_pos[n][1]/NODE_SUB); float d=v3len(v3sub(np,around)); if(d<55||d>110) continue; int links=0; while(links<6&&node_link[n][links]>=0)links++; if(!links) continue;
+  static short ring[600]; int nring=0; /* only nodes in the 55-110 m ring: random picks across the whole map almost never land there */
+  for(int n=0;n<N_NODES&&nring<600;n++){ float dx=node_pos[n][0]/NODE_SUB*TS-around.x,dz=node_pos[n][1]/NODE_SUB*TS-around.z; float d2=dx*dx+dz*dz; if(d2>=55*55&&d2<=110*110) ring[nring++]=n; }
+  if(!nring) return;
+  for(int tries=0;tries<12;tries++){ int n=ring[R()%nring]; V3 np=tilev(node_pos[n][0]/NODE_SUB,node_pos[n][1]/NODE_SUB); int links=0; while(links<6&&node_link[n][links]>=0)links++; if(!links) continue;
     int nb=node_link[n][R()%links]; int free_=-1; for(int i=0;i<N_CARS;i++) if(!cars[i].used){free_=i;break;} if(free_<0) return;
     V3 a=np,b=tilev(node_pos[nb][0]/NODE_SUB,node_pos[nb][1]/NODE_SUB); float t=RF()*0.8f; V3 dir=v3norm(v3sub(b,a));
     V3 pos=v3add(v3add(a,v3mul(v3sub(b,a),t)),v3(-dir.z*1.0f,0,dir.x*1.0f));
@@ -122,7 +125,9 @@ static void spawn_traffic(V3 around){
     if(!ok) continue;
     int k=R()%10<2?CK_PICKUP:R()%10<2?CK_LOWRIDER:CK_SEDAN; uint32_t col=k==CK_LOWRIDER?RGBA(122,52,170,255):carcol[R()%8];
     Car*c=car_new(k,AI_TRAFFIC,pos,yaw,col); if(!c) return; c->na=n; c->nb=nb; c->t=t; c->v=8; c->mdl=model_for(k,col); return; } }
-static void spawn_cop(V3 around){ for(int tries=0;tries<30;tries++){ int n=R()%N_NODES; V3 np=tilev(node_pos[n][0]/NODE_SUB,node_pos[n][1]/NODE_SUB); float d=v3len(v3sub(np,around)); if(d<50||d>95) continue; Car*c=car_new(CK_POLICE,AI_COP,np,0,RGBA(24,26,34,255)); if(c){ c->mdl=8; c->v=10; return; } } }
+static void spawn_cop(V3 around){ /* pick among nodes 50-95 m away; sampling the whole 4500-node map at random almost never hit the ring */
+  int pick=-1,seen=0; for(int n=0;n<N_NODES;n++){ float dx=node_pos[n][0]/NODE_SUB*TS-around.x,dz=node_pos[n][1]/NODE_SUB*TS-around.z; float d2=dx*dx+dz*dz; if(d2<50*50||d2>95*95) continue; seen++; if(R()%seen==0) pick=n; }
+  if(pick<0) return; V3 np=tilev(node_pos[pick][0]/NODE_SUB,node_pos[pick][1]/NODE_SUB); Car*c=car_new(CK_POLICE,AI_COP,np,0,RGBA(24,26,34,255)); if(c){ c->mdl=8; c->v=10; } }
 static int near_car(V3 p,float r){ int b=-1; float bd=r; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai!=AI_PLAYER&&cars[i].ai!=AI_WRECK){ float d=v3len(v3sub(cars[i].p,p)); if(d<bd){bd=d;b=i;} } return b; }
 static int car_hits_solid(const Car*c){ float s=sinf(c->yaw),co=cosf(c->yaw); float L[3]={-1.7f,0,1.7f}; for(int k=0;k<3;k++){ for(int sx=-1;sx<=1;sx+=2){ float x=c->p.x+s*L[k]+co*sx*0.85f, z=c->p.z+co*L[k]-s*sx*0.85f; if(solid_at(x,z)) return 1; } } return 0; }
 /* Read the four tyre contact heights so cars follow the LiDAR road surface
@@ -395,6 +400,8 @@ void game_debug_set_time(float h){ gtime=h*60; }
 void game_debug_enter_car(void){ int c=near_car(pl.p,40); if(c>=0){ pl.car=c; cars[c].ai=AI_PLAYER; } }
 void game_debug_host_car_at(float tx,float ty,float yaw){ if(pl.car>=0&&pl.car<N_CARS&&cars[pl.car].used)cars[pl.car].ai=AI_PARKED; pl.p=tilev(tx,ty); pl.yaw=yaw; cam_yaw=yaw; Car*c=car_new(CK_LOWRIDER,AI_PLAYER,pl.p,yaw,RGBA(122,52,170,255)); if(c){c->mdl=9;pl.car=(int)(c-cars);} }
 void game_debug_open_trade(void){ open_trade(0); }
+void game_debug_heat(float h){ heat=h; for(int i=0;i<3;i++) spawn_cop(pl.p); }
+int game_debug_cop_status(float*nearest){ int n=0; float best=9999; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_COP){ n++; float d=v3len(v3sub(cars[i].p,pl.p)); if(d<best)best=d; } *nearest=best; return n; }
 static float dt_avg=0.033f;
 /* inside the horizontal field of view (about 42 degrees each side), with a margin for object size */
 static int in_view(float dx,float dz,V3 fw,float margin){ float f=dx*fw.x+dz*fw.z, side=fabsf(dx*fw.z-dz*fw.x); return f>-margin && side<f*1.0f+margin*1.5f; }

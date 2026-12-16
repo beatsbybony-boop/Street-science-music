@@ -18,4 +18,6 @@ int game_debug_car_collision_test(void);
 #endif
 void game_debug_set_time(float hour);
 void game_debug_open_trade(void);
+void game_debug_heat(float h);
+int game_debug_cop_status(float*nearest);
 #endif
