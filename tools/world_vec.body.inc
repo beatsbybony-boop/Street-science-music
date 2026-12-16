@@ -201,10 +201,10 @@ static void build_building(Scratch*c,const VBld*b,int near){
     float sh=(0.80f+0.20f*fabsf(nx*0.45f+nz*0.89f))*var;
     uint32_t col=lit(255,250,242,sh);
     int bays=(int)(len/4.2f+0.5f); if(bays<1)bays=1;
-    int seg=near?(int)(len/5.0f)+1:1;
+    int seg=near?(int)(len/5.0f)+1:1; if(seg>bays) seg=bays;   /* each piece covers whole bays so signs are never cut mid-letter */
     int front=b->kind!=2&&len>3.5f&&street_side((p.x+q.x)*0.5f,(p.z+q.z)*0.5f,nx,nz);
-    for(int s=0;s<seg;s++){ float t0=(float)s/seg,t1=(float)(s+1)/seg;
-      V3 a=v3(p.x+dx*t0,0,p.z+dz*t0),e=v3(p.x+dx*t1,0,p.z+dz*t1); float u0=bays*t0,u1=bays*t1;
+    for(int s=0;s<seg;s++){ int bb0=bays*s/seg,bb1=bays*(s+1)/seg; if(bb1<=bb0) continue; float t0=(float)bb0/bays,t1=(float)bb1/bays;
+      V3 a=v3(p.x+dx*t0,0,p.z+dz*t0),e=v3(p.x+dx*t1,0,p.z+dz*t1); float u0=(float)bb0,u1=(float)bb1;
       /* ground floor */
       /* seen from the street, "right" runs from e to a: order so signs read correctly */
       { int fl=0;

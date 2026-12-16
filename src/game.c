@@ -405,6 +405,7 @@ int game_debug_cop_status(float*nearest){ int n=0; float best=9999; for(int i=0;
 static float dt_avg=0.033f;
 /* inside the horizontal field of view (about 42 degrees each side), with a margin for object size */
 static int in_view(float dx,float dz,V3 fw,float margin){ float f=dx*fw.x+dz*fw.z, side=fabsf(dx*fw.z-dz*fw.x); return f>-margin && side<f*1.0f+margin*1.5f; }
+static uint32_t lerpc_rgb(uint32_t a,uint32_t b,float t){ int r=(a&255)+(int)(((int)(b&255)-(int)(a&255))*t),g=((a>>8)&255)+(int)((((int)(b>>8)&255)-(int)((a>>8)&255))*t),bb=((a>>16)&255)+(int)((((int)(b>>16)&255)-(int)((a>>16)&255))*t); return RGBA(r,g,bb,255); }
 static void update_daylight(void){ float h=fmodf(gtime/60.0f,24); float d; if(h<5)d=0; else if(h<7.5f)d=(h-5)/2.5f*0.7f; else if(h<9)d=0.7f+(h-7.5f)/1.5f*0.3f; else if(h<16.5f)d=1; else if(h<19.5f)d=1-(h-16.5f)/3.0f*0.8f; else if(h<21.5f)d=0.2f-(h-19.5f)/2.0f*0.2f; else d=0; daylight=d>1?1:d<0?0:d; }
 static void do_trade_input(const Pad*p){
   int n=N_GOODS+1; if(p->pressed&B_UP) cursor=(cursor+n-1)%n; if(p->pressed&B_DOWN) cursor=(cursor+1)%n; int s=G.last_spot<0?0:G.last_spot; int big=(p->held&B_R)?1:0;
@@ -468,7 +469,27 @@ void game_frame(const Pad*p,float dt){
   { float floor_y=ground_y(eye.x,eye.z)+0.8f; if(eye.y<floor_y) eye.y=floor_y; }
   mat_lookat(V,eye,v3add(tgt,v3mul(fw,6)),v3(0,1,0)); cam_r[0]=V[0];cam_r[1]=V[4];cam_r[2]=V[8]; cam_u[0]=V[1];cam_u[1]=V[5];cam_u[2]=V[9];
   gfx_mode2d(1); { Vtx q[6]; float h=SCR_H*0.62f; q[0]=(Vtx){0,0,top,0,0,0};q[1]=(Vtx){0,0,top,SCR_W,0,0};q[2]=(Vtx){0,0,hor,SCR_W,h,0};q[3]=q[0];q[4]=q[2];q[5]=(Vtx){0,0,hor,0,h,0}; gfx_tex(-1); gfx_tris(q,6);
-    /* sun glow near horizon at golden hour */ } gfx_mode2d(0);
+    /* sun glow near horizon at golden hour */
+    { static int cloud_t=-1,sun_t=-1; static float drift;
+      if(cloud_t<0){ static uint32_t cp[64*32],sp[32*32];
+        for(int y=0;y<32;y++)for(int x=0;x<64;x++){ float fx=(x-32)/32.0f,fy=(y-20)/14.0f; float d=0; /* three overlapping puffs, flat bottom */
+          float p1=1-((fx+0.45f)*(fx+0.45f)/0.18f+(fy+0.15f)*(fy+0.15f)/0.7f), p2=1-((fx)*(fx)/0.30f+(fy+0.45f)*(fy+0.45f)/0.9f), p3=1-((fx-0.5f)*(fx-0.5f)/0.16f+(fy+0.1f)*(fy+0.1f)/0.6f);
+          d=fmaxf(p1,fmaxf(p2,p3)); if(fy>0.35f) d*=fmaxf(0,1-(fy-0.35f)*4); if(d<0)d=0; if(d>1)d=1; d=d*d*(3-2*d);
+          int sh=255-(int)(60*fmaxf(0,fy+0.2f)); cp[y*64+x]=RGBA(sh,sh,sh>250?255:sh+4,(int)(d*235)); }
+        for(int y=0;y<32;y++)for(int x=0;x<32;x++){ float r=sqrtf((x-15.5f)*(x-15.5f)+(y-15.5f)*(y-15.5f))/16; float a=r>=1?0:(1-r); a=a*a; if(r<0.18f) a=1; sp[y*32+x]=RGBA(255,244,205,(int)(a*255)); }
+        cloud_t=gfx_tex_create(64,32,cp,0); sun_t=gfx_tex_create(32,32,sp,0); }
+      drift+=dt*0.004f; float pxr=264.0f; float hy=h; gfx_blend(1);
+      float kd=daylight; uint32_t cc=lerpc_rgb(RGBA(120,110,150,255),RGBA(255,255,255,255),kd); int ca=(int)(40+190*kd); if(daylight>0.3f&&daylight<0.75f){ cc=lerpc_rgb(cc,RGBA(255,196,170,255),0.5f); }
+      if(daylight>0.15f){ /* sun, due south-west, a little above the haze */
+        float saz=2.5f; float dd=saz-yawv; while(dd>3.1416f)dd-=6.2832f; while(dd<-3.1416f)dd+=6.2832f; float sx=SCR_W*0.5f-dd*pxr; float sy=hy*(0.62f-0.3f*(daylight>0.9f?1:0.0f)); float sr=18+14*(1-daylight);
+        if(sx>-60&&sx<SCR_W+60){ Vtx s[6]; uint32_t sc=RGBA(255,236,190,(int)(255*fminf(1,daylight*1.3f))); float R=sr*3.2f;
+          s[0]=(Vtx){0,0,sc,sx-R,sy-R,0};s[1]=(Vtx){1,0,sc,sx+R,sy-R,0};s[2]=(Vtx){1,1,sc,sx+R,sy+R,0};s[3]=s[0];s[4]=s[2];s[5]=(Vtx){0,1,sc,sx-R,sy+R,0}; gfx_tex(sun_t); gfx_tris(s,6); } }
+      gfx_tex(cloud_t);
+      for(int i=0;i<9;i++){ unsigned hh=(unsigned)(i*2654435761u); float az=(hh%628)/100.0f; float w=110+(hh>>8)%90, hgt=w*0.32f; float yy=14+((hh>>16)%70)*(hy/110.0f)*0.9f; float az2=az+drift*(0.6f+(i%3)*0.3f);
+        float dd=az2-yawv; while(dd>3.1416f)dd-=6.2832f; while(dd<-3.1416f)dd+=6.2832f; float x=SCR_W*0.5f-dd*pxr; if(x<-w||x>SCR_W+w) continue;
+        float fade=1-yy/(hy*1.0f); if(fade<0.25f)fade=0.25f; uint32_t col=(cc&0xffffff)|((unsigned)(ca*fade*(0.55f+0.45f*((hh>>4)%10)/10.0f))<<24);
+        Vtx q[6]; q[0]=(Vtx){0,0,col,x-w*0.5f,yy,0};q[1]=(Vtx){1,0,col,x+w*0.5f,yy,0};q[2]=(Vtx){1,1,col,x+w*0.5f,yy+hgt,0};q[3]=q[0];q[4]=q[2];q[5]=(Vtx){0,1,col,x-w*0.5f,yy+hgt,0}; gfx_tris(q,6); }
+      gfx_blend(0); } } gfx_mode2d(0);
   gfx_set_cam(P,V); mat_id(I); gfx_model(I); gfx_fog(70,260,hor); static float tm; tm+=dt; world_draw(eye,fw,tm);
   float tr=0.62f+0.5f*daylight,tg=0.58f+0.46f*daylight,tb=0.72f+0.28f*daylight; if(tr>1.05f)tr=1.05f; if(tg>1.02f)tg=1.02f; if(tb>1.0f)tb=1.0f; float amb=0.5f+0.4f*daylight;
   /* Visit only nearby prop buckets; exact radius and forward tests remain
