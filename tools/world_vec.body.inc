@@ -94,8 +94,16 @@ static float terrain_y(float x,float z){
   int i=(int)fx,j=(int)fz; fx-=i; fz-=j;
   float a=dem_h(i,j),b=dem_h(i+1,j),d=dem_h(i,j+1),e=dem_h(i+1,j+1);
   return fx>=fz ? a+fx*(b-a)+fz*(e-b) : a+fx*(e-d)+fz*(d-a); }
+static uint8_t bridge_cell[DEM_N*DEM_N/8+1]; static int bridge_ready;
+static void bridge_prep(void){ bridge_ready=1;
+  for(int k=0;k<N_BRIDGE;k++){ const VBridge*br=&vbridge[k]; float hw=br->hw;
+    int i0=(int)((fminf(br->ax,br->bx)-hw)/DEM_STEP),i1=(int)((fmaxf(br->ax,br->bx)+hw)/DEM_STEP),j0=(int)((fminf(br->az,br->bz)-hw)/DEM_STEP),j1=(int)((fmaxf(br->az,br->bz)+hw)/DEM_STEP);
+    if(i0<0)i0=0; if(j0<0)j0=0; if(i1>DEM_N-1)i1=DEM_N-1; if(j1>DEM_N-1)j1=DEM_N-1;
+    for(int j=j0;j<=j1;j++)for(int i=i0;i<=i1;i++){ int c=j*DEM_N+i; bridge_cell[c>>3]|=1<<(c&7); } } }
 float ground_y(float x,float z){
   float h=terrain_y(x,z);
+  if(!bridge_ready) bridge_prep();
+  { int i=(int)(x/DEM_STEP),j=(int)(z/DEM_STEP); if(i<0||j<0||i>=DEM_N||j>=DEM_N) return h; int c=j*DEM_N+i; if(!(bridge_cell[c>>3]>>(c&7)&1)) return h; }
   /* bridge decks run level between the two banks instead of following the river surface */
   for(int k=0;k<N_BRIDGE;k++){ const VBridge*br=&vbridge[k];
     float dx=br->bx-br->ax,dz=br->bz-br->az,px=x-br->ax,pz=z-br->az,l2=dx*dx+dz*dz+1e-6f,t=(px*dx+pz*dz)/l2; if(t<0||t>1) continue;
