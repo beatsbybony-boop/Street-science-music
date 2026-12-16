@@ -764,7 +764,12 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){
         float f0=t0/len,f1=t1/len,y0=br->ha+(br->hb-br->ha)*f0,y1=br->ha+(br->hb-br->ha)*f1;
         float b0=terrain_y(x0,z0)-0.6f,b1=terrain_y(x1,z1)-0.6f; if(y0-b0<0.9f&&y1-b1<0.9f) continue;
         Bk*bk=&c->s[S_FLAT]; quad_uv(bk,v3(x0,b0,z0),v3(x1,b1,z1),v3(x1,y1-0.15f,z1),v3(x0,y0-0.15f,z0),0,0,1,1,cc);
-        quad_uv(bk,v3(x1,b1,z1),v3(x0,b0,z0),v3(x0,y0-0.15f,z0),v3(x1,y1-0.15f,z1),0,0,1,1,cc); } } }
+        quad_uv(bk,v3(x1,b1,z1),v3(x0,b0,z0),v3(x0,y0-0.15f,z0),v3(x1,y1-0.15f,z1),0,0,1,1,cc);
+        /* parapet along the deck edge: outer face, inner face and top */
+        float ix=-dz*side*0.3f,iz=dx*side*0.3f; uint32_t ct=lit(196,194,188,1);
+        quad_uv(bk,v3(x0,y0-0.15f,z0),v3(x1,y1-0.15f,z1),v3(x1,y1+0.95f,z1),v3(x0,y0+0.95f,z0),0,0,1,1,cc);
+        quad_uv(bk,v3(x1,y1-0.15f,z1),v3(x0,y0-0.15f,z0),v3(x0,y0+0.95f,z0),v3(x1,y1+0.95f,z1),0,0,1,1,cd);
+        quad_uv(bk,v3(x0,y0+0.95f,z0),v3(x1,y1+0.95f,z1),v3(x1-ix,y1+0.95f,z1-iz),v3(x0-ix,y0+0.95f,z0-iz),0,0,1,1,ct); } } }
   if(cx==(int)(MONU_X/CH)&&cz==(int)(MONU_Z/CH)){ int n0[S_N+1]; for(int i=0;i<=S_N;i++) n0[i]=c->s[i].n; build_monument(c);
     float g=ground_y(MONU_X,MONU_Z); for(int i=0;i<=S_N;i++) for(int k=n0[i];k<c->s[i].n;k++) c->s[i].v[k].y+=g; }
   /* copy into one block */
