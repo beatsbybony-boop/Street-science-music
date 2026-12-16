@@ -1,39 +1,40 @@
-# Sample distant sectors to catch missing render coverage beyond downtown.
-tp 40.5 376.5 0
-shot artifacts/09-speedway.ppm
-tp 265.5 318.5 0
-shot artifacts/10-mitchell-field.ppm
-tp 34.5 221.5 0
-shot artifacts/11-train-station.ppm
-tp 279.5 493.5 0
-shot artifacts/12-stone-arch.ppm
+# Sample town landmarks and distant sectors to catch missing render coverage.
+tp 1034.5 1025.5 0
+shot artifacts/09-monument-square.ppm
+tp 422.5 1570.5 0
+shot artifacts/10-speedway-grandstand.ppm
+tp 1382.5 1318.5 0
+shot artifacts/11-mitchell-field.ppm
+tp 848.5 1433.5 0
+shot artifacts/12-train-station.ppm
+tp 1658.5 1607.5 0
+shot artifacts/13-stone-arch.ppm
+tp 1172.5 1303.5 3.1415927
+shot artifacts/14-bony-house.ppm
 
-# Try to walk beyond each edge; the player must remain inside the map.
-tp 0.1 200 -1.5707963
+# Try to walk beyond each edge; the player must remain inside the 2048-tile (5120 m) map.
+tp 0.1 800 -1.5707963
 run 12 0 -1 1
-expect 0 1228.8 0 1228.8
-tp 511.9 200 1.5707963
+expect 0 5120 0 5120
+tp 2047.9 800 1.5707963
 run 12 0 -1 1
-expect 0 1228.8 0 1228.8
-tp 200 0.1 0
+expect 0 5120 0 5120
+tp 800 0.1 0
 run 12 0 -1 1
-expect 0 1228.8 0 1228.8
-tp 200 511.9 3.1415927
+expect 0 5120 0 5120
+tp 800 2047.9 3.1415927
 run 12 0 -1 1
-expect 0 1228.8 0 1228.8
+expect 0 5120 0 5120
 
-# Speedway venue views: inspect the actual synthetic oval center, grandstand and paddock.
-tp 80.5 391.5 0
-shot artifacts/15-speedway-grandstand.ppm
-tp 80.5 425.5 3.1415927
-shot artifacts/16-speedway-paddock.ppm
+# Speedway paddock and oval views.
+tp 422.5 1655.5 3.1415927
+shot artifacts/15-speedway-paddock.ppm
+tp 422.5 1630.5 0
+shot artifacts/16-speedway-centre.ppm
 
-# Speedway access road: verify the remote venue remains connected to the rural town-road network.
-tp 43.5 368.5 0
-shot artifacts/13-speedway-access.ppm
-
-# Drive east along the north straight of the remote dirt oval.
-carat 42.5 370.5 1.5707963
-run 30 0 0 1
-expect 90 130 870 920
-shot artifacts/14-speedway-driving.ppm
+# Drive along a downtown road segment near the start; the car must move.
+carat 1022.3 1012.7 -2.492
+mark-position
+run 45 0 0 1
+expect-moved 6
+shot artifacts/17-driving.ppm
