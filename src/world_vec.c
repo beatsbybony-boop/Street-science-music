@@ -548,8 +548,16 @@ float ground_y(float x,float z){
   return h; }
 float building_h(int x,int y){ int b=inb(x,y)?bld_at((x+0.5f)*TS,(y+0.5f)*TS):-1; return b<0?0:vbld[b].floors*3.3f; }
 /* Streets win over footprints (bridges, breezeways); everything else is the exact outline. */
+/* bridge parapets: a thin wall along each raised deck edge */
+static int parapet_at(float x,float z){
+  int i=(int)(x/DEM_STEP),j=(int)(z/DEM_STEP); if(i<0||j<0||i>=DEM_N||j>=DEM_N) return 0; int c=j*DEM_N+i; if(!bridge_ready||!(bridge_cell[c>>3]>>(c&7)&1)) return 0;
+  for(int k=0;k<N_BRIDGE;k++){ const VBridge*br=&vbridge[k];
+    float dx=br->bx-br->ax,dz=br->bz-br->az,px=x-br->ax,pz=z-br->az,l2=dx*dx+dz*dz+1e-6f,t=(px*dx+pz*dz)/l2; if(t<0.02f||t>0.98f) continue;
+    float ox=px-dx*t,oz=pz-dz*t,d=sqrtf(ox*ox+oz*oz); if(d<br->hw-0.9f||d>br->hw+0.1f) continue;
+    float deck=br->ha+(br->hb-br->ha)*t; if(deck-terrain_y(x,z)>1.2f) return 1; }
+  return 0; }
 int solid_at(float x,float z){ int tx=(int)floorf(x/TS),ty=(int)floorf(z/TS); if(!inb(tx,ty)) return 1; int g=MAP_GROUND(tx,ty);
-  if(g==T_ROAD||g==T_DIRT_TRACK) return 0; if(g==T_WATER0) return 1; return bld_at(x,z)>=0; }
+  if(parapet_at(x,z)) return 1; if(g==T_ROAD||g==T_DIRT_TRACK) return 0; if(g==T_WATER0) return 1; return bld_at(x,z)>=0; }
 const char *street_name_at(float x,float z){
   int cx=(int)(x/CH),cz=(int)(z/CH); float best=14.0f*14.0f; int name=0;
   for(int j=cz-1;j<=cz+1;j++)for(int i=cx-1;i<=cx+1;i++){ if(i<0||j<0||i>=NCH||j>=NCH) continue;
