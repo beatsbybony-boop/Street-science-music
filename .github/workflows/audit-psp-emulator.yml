@@ -4,9 +4,32 @@ on:
     branches: [audit/true-lewistown-cleanup]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
+  repair:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore game.c if placeholder
+        run: |
+          if grep -q PLACEHOLDER src/game.c; then
+            curl -fsSL https://raw.githubusercontent.com/beatsbybony-boop/Street-science-music/ecfcaf879ab00b75726c02b988a190192c21fc3b/src/game.c -o src/game.c
+            python3 - <<'PY'
+          p = 'src/game.c'
+          s = open(p).read()
+          old = 'void game_debug_open_trade(void){ open_trade(0); }'
+          new = old + '\nvoid game_debug_open_trade_at(int s){ open_trade(s); }\nvoid game_debug_trade_message(const char*a,const char*b,const char*c){ say_lines(a,b,c); }'
+          assert old in s
+          open(p, 'w').write(s.replace(old, new, 1))
+          PY
+            git config user.email ci@example.com
+            git config user.name ci
+            git add src/game.c
+            git commit -m "Restore game.c with trade debug hooks"
+            git push origin HEAD:audit/true-lewistown-cleanup
+          fi
   build:
+    needs: repair
     runs-on: ubuntu-latest
     container: ghcr.io/pspdev/pspdev:latest
     steps:
