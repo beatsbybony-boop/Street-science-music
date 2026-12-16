@@ -2,10 +2,14 @@
 #include <stdlib.h>
 V3 SUN={-0.45f,0.75f,-0.5f};
 int mdl_detail=2;
-static void need(Mesh*m,int k){ if(m->n+k>m->cap){ m->cap=(m->cap?m->cap*2:256); while(m->cap<m->n+k)m->cap*=2; m->p=realloc(m->p,m->cap*sizeof(V3)); m->nm=realloc(m->nm,m->cap*sizeof(V3)); m->c=realloc(m->c,m->cap*4); m->spec=realloc(m->spec,m->cap*4);} }
+static int need(Mesh*m,int k){ if(m->n+k>m->cap){ int nc=(m->cap?m->cap*2:256); while(nc<m->n+k)nc*=2;
+    V3*np=realloc(m->p,nc*sizeof(V3)); if(!np){ mesh_free(m); return 0; } m->p=np;
+    V3*nn=realloc(m->nm,nc*sizeof(V3)); if(!nn){ mesh_free(m); return 0; } m->nm=nn;
+    uint32_t*nc2=realloc(m->c,nc*4); if(!nc2){ mesh_free(m); return 0; } m->c=nc2;
+    float*ns=realloc(m->spec,nc*4); if(!ns){ mesh_free(m); return 0; } m->spec=ns; m->cap=nc; } return 1; }
 void mesh_free(Mesh*m){ free(m->p);free(m->nm);free(m->c);free(m->spec);memset(m,0,sizeof*m); }
-static void pv(Mesh*m,V3 p,V3 n,uint32_t c,float sp){ m->p[m->n]=p;m->nm[m->n]=n;m->c[m->n]=c;m->spec[m->n]=sp;m->n++; }
-static void tri(Mesh*m,V3 a,V3 na,V3 b,V3 nb,V3 c,V3 nc,uint32_t col,float sp){ need(m,3); pv(m,a,na,col,sp);pv(m,b,nb,col,sp);pv(m,c,nc,col,sp); }
+static void pv(Mesh*m,V3 p,V3 n,uint32_t c,float sp){ if(!m->p||m->n>=m->cap) return; m->p[m->n]=p;m->nm[m->n]=n;m->c[m->n]=c;m->spec[m->n]=sp;m->n++; }
+static void tri(Mesh*m,V3 a,V3 na,V3 b,V3 nb,V3 c,V3 nc,uint32_t col,float sp){ if(!need(m,3)) return; pv(m,a,na,col,sp);pv(m,b,nb,col,sp);pv(m,c,nc,col,sp); }
 void m_quad(Mesh*m,V3 a,V3 b,V3 c,V3 d,uint32_t col,float sp){ V3 n=v3norm(v3cross(v3sub(b,a),v3sub(c,a))); tri(m,a,n,b,n,c,n,col,sp); tri(m,a,n,c,n,d,n,col,sp); }
 static void quad_n(Mesh*m,V3 a,V3 b,V3 c,V3 d,V3 na,V3 nb,V3 nc,V3 nd,uint32_t col,float sp){ tri(m,a,na,b,nb,c,nc,col,sp); tri(m,a,na,c,nc,d,nd,col,sp); }
 void m_box(Mesh*m,V3 c,V3 s,uint32_t col){ /* centred x/z, base at c.y */
@@ -45,7 +49,7 @@ void m_loft(Mesh*m,const Sec*s,int n,int kind,uint32_t body,uint32_t glass,uint3
       quad_n(m,A,B,C,D,nn,nn,nn,nn,col,spec); }
   for(int k=0;k<2;k++){ int i=k?n-1:0; V3 nn=v3(0,0,k?1:-1); uint32_t col=kind==0?body:glass; for(int e=1;e+1<np;e++){ if(k) tri(m,ring[i][0],nn,ring[i][e],nn,ring[i][e+1],nn,col,0); else tri(m,ring[i][0],nn,ring[i][e+1],nn,ring[i][e],nn,col,0);} } }
 void mesh_draw(const Mesh*m,const float*M,float amb,float tr,float tg,float tb){
-  if(!m->n) return; Vtx*v=gfx_alloc(m->n); gfx_model(M); gfx_tex(-1);
+  if(!m->n) return; Vtx*v=gfx_alloc(m->n); if(!v) return; gfx_model(M); gfx_tex(-1);
   /* dot(M*n,SUN) == dot(n,transpose(M)*SUN) */
   V3 ls=v3(M[0]*SUN.x+M[1]*SUN.y+M[2]*SUN.z, M[4]*SUN.x+M[5]*SUN.y+M[6]*SUN.z, M[8]*SUN.x+M[9]*SUN.y+M[10]*SUN.z);
   for(int i=0;i<m->n;i++){ float lam=v3dot(m->nm[i],ls); if(lam<0)lam=0; uint32_t c=m->c[i]; float sp=m->spec[i];
@@ -114,7 +118,7 @@ void build_car(CarModel*c,int kind,uint32_t col,uint32_t trim){
   else { m_loft(B,body_sd,7,0,col,glass,col,0.45f); m_loft(B,cab_sd,5,1,col,glass,kind==CK_POLICE?RGBA(240,240,244,255):shadec(col,0.85f),0.8f); c->len=4.5f; }
   m_box(B,v3(0,0.28f,-2.36f),v3(1.9f,0.15f,0.12f),chrome); m_box(B,v3(0,0.28f,2.30f),v3(1.8f,0.15f,0.12f),chrome);
   m_box(B,v3(0,0.45f,-2.34f),v3(0.5f,0.2f,0.03f),RGBA(235,235,225,255));
-  for(int s=-1;s<=1;s+=2){ m_box(B,v3(s*0.68f,0.6f,-2.30f),v3(0.5f,0.17f,0.06f),RGBA(255,50,56,255)); for(int i=0;i<B->n;i++); 
+  for(int s=-1;s<=1;s+=2){ m_box(B,v3(s*0.68f,0.6f,-2.30f),v3(0.5f,0.17f,0.06f),RGBA(255,50,56,255)); 
     m_box(B,v3(s*0.6f,0.6f,2.30f),v3(0.34f,0.2f,0.05f),RGBA(255,246,200,255)); m_box(B,v3(s*0.35f,0.17f,-2.38f),v3(0.12f,0.12f,0.2f),RGBA(90,90,100,255)); }
   if(kind==CK_POLICE){ m_box(B,v3(0,1.62f,0),v3(1.4f,0.1f,0.4f),RGBA(30,30,36,255)); m_box(B,v3(-0.4f,1.7f,0),v3(0.6f,0.1f,0.34f),RGBA(255,40,40,255)); m_box(B,v3(0.4f,1.7f,0),v3(0.6f,0.1f,0.34f),RGBA(60,110,255,255));
     m_box(B,v3(-0.99f,0.5f,0.2f),v3(0.04f,0.45f,1.3f),RGBA(240,240,244,255)); m_box(B,v3(0.99f,0.5f,0.2f),v3(0.04f,0.45f,1.3f),RGBA(240,240,244,255)); }
