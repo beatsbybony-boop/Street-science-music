@@ -188,6 +188,15 @@ def main():
     if len(visited) != nodes:
         raise AssertionError(f"road graph is disconnected: reached {len(visited)} of {nodes} nodes")
 
+    def check_points(name, rows, cols, max_tile):
+        if len(rows) != cols:
+            raise AssertionError(f"{name} has {len(rows)} rows, expected {cols}")
+        if any(len(row) != 2 for row in rows):
+            raise AssertionError(f"{name} has a row with the wrong width")
+        for index, (x, y) in enumerate(rows):
+            if not (0 <= x < max_tile and 0 <= y < max_tile):
+                raise AssertionError(f"{name}[{index}] is outside the map: ({x}, {y})")
+
     spots = require_rows("spot_pos", 6, 2)
     services = require_rows("svc_pos", 5, 2)
     places = require_rows("place_pos", n_places, 3)
