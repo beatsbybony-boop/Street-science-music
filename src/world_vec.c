@@ -403,6 +403,8 @@ static void facade_post(uint32_t*p,int style,int night,int gf,int house){
 static void make_textures(void){
   uint32_t buf[64*64]; int n=64;
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(0,x,y);
+  { long sm=0; for(int i=0;i<64*64;i++) sm+=buf[i]&255; int mean=(int)(sm/(64*64)); /* calmer, darker asphalt: less photo contrast, closer to a PSP-era road */
+    for(int i=0;i<64*64;i++){ int r=buf[i]&255,g=(buf[i]>>8)&255,b=(buf[i]>>16)&255; r=(mean+(r-mean)*55/100)*92/100; g=(mean+(g-mean)*55/100)*92/100; b=(mean+(b-mean)*55/100)*96/100; buf[i]=PX(clampi(r),clampi(g),clampi(b)); } }
   tex_ground[0]=gfx_tex_create(n,n,buf,1); /* generated weathered asphalt */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(1,x,y);
   tex_ground[1]=gfx_tex_create(n,n,buf,1); /* photo-derived sidewalk concrete */
@@ -628,8 +630,11 @@ static void build_building(Scratch*c,const VBld*b,int near){
   if(gable){ int s=long0?1:0; /* the two short edges start at s and s+2 */
     V3 m0=v3mul(v3add(bpt(b,s),bpt(b,s+1)),0.5f), m1=v3mul(v3add(bpt(b,(s+2)&3),bpt(b,(s+3)&3)),0.5f);
     rise=fminf(2.6f,v3len(v3sub(bpt(b,s+1),bpt(b,s)))*0.28f); ridge0=v3(m0.x,H+rise,m0.z); ridge1=v3(m1.x,H+rise,m1.z); }
-  for(int i=0;i<b->nv;i++){ V3 p=bpt(b,i),q=bpt(b,(i+1)%b->nv); float dx=q.x-p.x,dz=q.z-p.z,len=sqrtf(dx*dx+dz*dz); if(len<0.3f) continue;
+  /* some footprints are wound the other way, which mirrored their signs and pushed awnings inside: walk every ring the same direction */
+  double ar2=0; for(int i=0;i<b->nv;i++){ V3 p=bpt(b,i),q=bpt(b,(i+1)%b->nv); ar2+=(double)p.x*q.z-(double)q.x*p.z; } int rev=ar2<0;
+  for(int i=0;i<b->nv;i++){ V3 p=rev?bpt(b,(b->nv-i)%b->nv):bpt(b,i),q=rev?bpt(b,(b->nv-i-1)):bpt(b,(i+1)%b->nv); float dx=q.x-p.x,dz=q.z-p.z,len=sqrtf(dx*dx+dz*dz); if(len<0.3f) continue;
     float nx=dz/len,nz=-dx/len;            /* outward for this winding */
+    int wall_flip=0; { float mx=(p.x+q.x)*0.5f,mz=(p.z+q.z)*0.5f; int o1=bld_at(mx+nx*2.2f,mz+nz*2.2f)>=0, o2=bld_at(mx-nx*2.2f,mz-nz*2.2f)>=0; wall_flip=(o1&&!o2); }
     int metal=(st==13||st==14||st==16);
     float sh=(0.80f+0.20f*fabsf(nx*0.45f+nz*0.89f))*var;
     uint32_t col=lit(255,250,242,sh);
@@ -640,7 +645,8 @@ static void build_building(Scratch*c,const VBld*b,int near){
       V3 a=v3(p.x+dx*t0,0,p.z+dz*t0),e=v3(p.x+dx*t1,0,p.z+dz*t1); float u0=bays*t0,u1=bays*t1;
       /* ground floor */
       /* seen from the street, "right" runs from e to a: order so signs read correctly */
-      quad_uv(&c->s[metal&&!front?S_WMETAL:st*2+(front?1:0)],e,a,v3(a.x,fh,a.z),v3(e.x,fh,e.z),bays-u1,0,bays-u0,0.999f,col);
+      { int fl=0;
+      quad_uv(&c->s[metal&&!front?S_WMETAL:st*2+(front?1:0)],e,a,v3(a.x,fh,a.z),v3(e.x,fh,e.z),fl?bays-u0:bays-u1,0,fl?bays-u1:bays-u0,0.999f,col); }
       if(b->floors>1) quad_uv(&c->s[metal?S_WMETAL:st*2],v3(e.x,fh,e.z),v3(a.x,fh,a.z),v3(a.x,H,a.z),v3(e.x,H,e.z),bays-u1,0,bays-u0,(float)(b->floors-1),col);
       if(near&&b->kind==1){
         /* belt course between the shopfront and the upper storeys */
@@ -724,6 +730,23 @@ static void build_xing(Scratch*c,const VXing*x){
     box(b,hx,4.75f,hz,0.23f,0.11f,0.23f,RGBA(130,100,20,255),RGBA(130,100,20,255));
     box(b,hx,4.45f,hz,0.23f,0.11f,0.23f,RGBA(60,235,110,255),RGBA(60,235,110,255)); } }
 
+/* street furniture along sidewalks: hydrants, mailboxes, trash cans, benches */
+static void build_props(Scratch*c,int cx,int cz){
+  Bk*b=&c->s[S_FLAT];
+  for(int k=ch_piece[cz][cx];k>=0;k=pc[k].next){ const Piece*p=&pc[k]; const VLine*l=&vline[p->line]; if(l->kind!=0) continue;
+    float dx=p->bx-p->ax,dz=p->bz-p->az,len=sqrtf(dx*dx+dz*dz); if(len<4) continue; dx/=len; dz/=len; float w=l->w_dm*0.05f;
+    for(float t=fmodf(19.0f-fmodf(p->d0,19.0f),19.0f);t<len;t+=19.0f){
+      unsigned h=hash2((int)(p->d0+t)*7+p->line,p->line*31+3); if(h%100>=44) continue;
+      int side=(h>>8)&1?1:-1; float off=side*(w+1.7f);
+      float x=p->ax+dx*t-dz*off,z=p->az+dz*t+dx*off; if((int)(x/CH)!=cx||(int)(z/CH)!=cz) continue;
+      int tx=(int)(x/TS),tz=(int)(z/TS); if(!inb(tx,tz)||MAP_GROUND(tx,tz)!=T_WALK||solid_at(x,z)) continue;
+      float g=ground_y(x,z); int kind=(h>>12)%10; int xdom=fabsf(dx)>fabsf(dz);
+      if(kind<3){ uint32_t r=lit(190,36,32,1),r2=lit(150,26,24,1); box(b,x,g+0.30f,z,0.11f,0.30f,0.11f,r,r2); box(b,x,g+0.62f,z,0.14f,0.05f,0.14f,r,r2); box(b,x,g+0.40f,z,0.2f,0.05f,0.05f,r,r2); }
+      else if(kind<5){ uint32_t u=lit(40,70,160,1),u2=lit(28,52,124,1); box(b,x,g+0.55f,z,0.2f,0.3f,0.28f,u,u2); box(b,x,g+0.2f,z,0.05f,0.2f,0.05f,lit(70,70,74,1),lit(54,54,58,1)); }
+      else if(kind<8){ uint32_t t1=lit(58,92,70,1),t2=lit(40,68,52,1); box(b,x,g+0.45f,z,0.24f,0.45f,0.24f,t1,t2); box(b,x,g+0.93f,z,0.27f,0.04f,0.27f,lit(48,48,52,1),lit(36,36,40,1)); }
+      else { uint32_t wd=lit(138,92,52,1),wd2=lit(104,68,38,1); float hx_=xdom?0.9f:0.25f,hz_=xdom?0.25f:0.9f; box(b,x,g+0.45f,z,hx_,0.06f,hz_,wd,wd2);
+        box(b,x-(xdom?0:side*-0.0f)-(xdom?0:0),g+0.75f,z,xdom?0.9f:0.05f,0.22f,xdom?0.05f:0.9f,wd,wd2);
+        box(b,x+(xdom?0.75f:0),g+0.22f,z+(xdom?0:0.75f),0.05f,0.22f,0.05f,lit(60,60,64,1),lit(46,46,50,1)); box(b,x-(xdom?0.75f:0),g+0.22f,z-(xdom?0:0.75f),0.05f,0.22f,0.05f,lit(60,60,64,1),lit(46,46,50,1)); } } } }
 static void build_chunk(Chunk*dst,int cx,int cz,int lod){
   Scratch*c=&sc;
   for(int i=0;i<G_N;i++){ c->g[i].n=0; c->g[i].gnd=1; c->g[i].dev=i!=G_WATER; c->g[i].lift=i<=G_ROCK?0.0f:0.08f; } for(int i=0;i<=S_N;i++)c->s[i].n=0;
@@ -759,6 +782,7 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){
       float len=sqrtf((p->bx-p->ax)*(p->bx-p->ax)+(p->bz-p->az)*(p->bz-p->az));
       strip(&c->g[G_WALK],p,-w-0.14f,0.14f,curb,0.3f,step,0,len); strip(&c->g[G_WALK],p,w+0.14f,0.14f,curb,0.3f,step,0,len); }
     for(int i=0;i<N_XING;i++) if((int)(vxing[i].x*MAP_U/CH)==cx&&(int)(vxing[i].z*MAP_U/CH)==cz) build_xing(c,&vxing[i]); }
+  if(near) build_props(c,cx,cz);
   for(int b=ch_bld[cz][cx];b>=0;b=bld_next[b]){ const VBld*vb=&vbld[b]; int n0[S_N+1]; for(int i=0;i<=S_N;i++) n0[i]=c->s[i].n;
     build_building(c,vb,near);
     /* seat it on the slope: floor at the average ground of the footprint, walls run down to the ground at every corner */
@@ -821,8 +845,10 @@ void world_draw(V3 eye,V3 fwd,float tm){
   gfx_depth_write(1);
   for(int s=0;s<=S_N;s++){ int any=0; for(int i=0;i<nv;i++) any|=vis[i]->cnt[G_N+s]; if(!any) continue;
     { static int*const roofs[]={0}; (void)roofs; }
+    gfx_cull(s<S_FLAT);
     gfx_tex(s<S_FLAT?tex_fac[s/2][night][s&1]: s==S_WMETAL?tex_wall_metal: s==S_RSHINGLE?tex_roof: s==S_RMETAL?tex_roof_metal: s==S_RCLAY?tex_roof_clay: -1);
     for(int i=0;i<nv;i++) if(vis[i]->cnt[G_N+s]) gfx_static_tris(vis[i]->buf+vis[i]->off[G_N+s],vis[i]->cnt[G_N+s]); }
+  gfx_cull(0);
 }
 
 /* ---- 2D helpers ---- */

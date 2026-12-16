@@ -75,6 +75,7 @@ void gfx_tris(const Vtx*v,int n){
   sceGuDrawArray(GU_TRIANGLES,GU_TEXTURE_32BITF|GU_COLOR_8888|GU_VERTEX_32BITF|GU_TRANSFORM_3D,n,0,src);
 }
 
+void gfx_cull(int on){ if(on){ sceGuFrontFace(GU_CCW); sceGuEnable(GU_CULL_FACE); } else sceGuDisable(GU_CULL_FACE); }
 void gfx_depth_ro(float bias){ sceGuEnable(GU_DEPTH_TEST); sceGuDepthMask(1); set_proj(bias); }
 void gfx_depth_write(int on){ set_proj(0); sceGuDepthMask(on?0:1); if(on) sceGuEnable(GU_DEPTH_TEST); else sceGuDisable(GU_DEPTH_TEST); }
 void gfx_static_ready(const Vtx*v,int n){ if(n>0) sceKernelDcacheWritebackRange((void*)v,n*sizeof(Vtx)); }

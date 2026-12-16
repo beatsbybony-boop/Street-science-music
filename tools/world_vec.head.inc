@@ -403,6 +403,8 @@ static void facade_post(uint32_t*p,int style,int night,int gf,int house){
 static void make_textures(void){
   uint32_t buf[64*64]; int n=64;
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(0,x,y);
+  { long sm=0; for(int i=0;i<64*64;i++) sm+=buf[i]&255; int mean=(int)(sm/(64*64)); /* calmer, darker asphalt: less photo contrast, closer to a PSP-era road */
+    for(int i=0;i<64*64;i++){ int r=buf[i]&255,g=(buf[i]>>8)&255,b=(buf[i]>>16)&255; r=(mean+(r-mean)*55/100)*92/100; g=(mean+(g-mean)*55/100)*92/100; b=(mean+(b-mean)*55/100)*96/100; buf[i]=PX(clampi(r),clampi(g),clampi(b)); } }
   tex_ground[0]=gfx_tex_create(n,n,buf,1); /* generated weathered asphalt */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(1,x,y);
   tex_ground[1]=gfx_tex_create(n,n,buf,1); /* photo-derived sidewalk concrete */

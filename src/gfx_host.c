@@ -21,13 +21,14 @@ void gfx_fog(float n,float f,uint32_t c){ fogon=f>0; fnear=n; ffar=f; fcol=c; }
 int gfx_tex_create(int w,int h,const uint32_t*px,int rep){ tx[ntx].w=w;tx[ntx].h=h;tx[ntx].rep=rep;tx[ntx].px=malloc(w*h*4);memcpy(tx[ntx].px,px,w*h*4);return ntx++; }
 void gfx_tex(int id){ cur=id; }
 void gfx_blend(int on){ blend=on; }
+static int cullon; void gfx_cull(int on){ cullon=on; }
 void gfx_mode2d(int on){ mode2d=on; if(on){ mat_ortho(P,0,SCR_W,SCR_H,0,-1,1); mat_id(Vw); mat_id(M); } }
 Vtx *gfx_alloc(int n){ Vtx*r=pool+pn; pn+=n; if(pn>600000){fprintf(stderr,"pool\n");exit(1);} return r; }
 typedef struct { float x,y,z,w,u,v,r,g,b,a; } PV4;
 static void raster(PV4*a,PV4*b,PV4*c){
   float minx=fminf(a->x,fminf(b->x,c->x)),maxx=fmaxf(a->x,fmaxf(b->x,c->x)),miny=fminf(a->y,fminf(b->y,c->y)),maxy=fmaxf(a->y,fmaxf(b->y,c->y));
   int x0=(int)fmaxf(0,floorf(minx)),x1=(int)fminf(SCR_W*SS-1,ceilf(maxx)),y0=(int)fmaxf(0,floorf(miny)),y1=(int)fminf(SCR_H*SS-1,ceilf(maxy));
-  float den=(b->y-c->y)*(a->x-c->x)+(c->x-b->x)*(a->y-c->y); if(fabsf(den)<1e-8f) return;
+  float den=(b->y-c->y)*(a->x-c->x)+(c->x-b->x)*(a->y-c->y); if(fabsf(den)<1e-8f) return; if(cullon&&den>0) return;
   for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){
     float px=x+0.5f,py=y+0.5f;
     float l0=((b->y-c->y)*(px-c->x)+(c->x-b->x)*(py-c->y))/den, l1=((c->y-a->y)*(px-c->x)+(a->x-c->x)*(py-c->y))/den, l2=1-l0-l1;
