@@ -36,7 +36,7 @@ int main(int argc, char **argv) {
     if (frame == 0) { game_debug_set_time(13.0f); if (AUTOTEST == 1) game_debug_teleport(1018.6f, 1042.0f, 2.21f); if (AUTOTEST == 3) game_debug_set_time(20.0f); }
     if (AUTOTEST == 2) { if (frame == 3) game_debug_enter_car(); if (frame > 6) { b = B_CROSS; ly = -1; } }
     if (frame == 30) t0 = sceKernelGetSystemTimeWide();
-    if (frame >= 180) { float secs = (sceKernelGetSystemTimeWide() - t0) / 1000000.0f; printf("AUTOTEST %d: 150 frames in %.2f emulated s (%.1f fps), heap used %d KB\n", AUTOTEST, secs, 150 / secs, mallinfo().uordblks/1024); running = 0; }
+    if (frame >= 180) { float secs = (sceKernelGetSystemTimeWide() - t0) / 1000000.0f; printf("AUTOTEST %d: 150 frames in %.2f emulated s (%.1f fps), heap used %d KB, tris %d, calls %d\n", AUTOTEST, secs, 150 / secs, mallinfo().uordblks/1024, gfx_frame_tris, gfx_frame_calls); running = 0; }
     frame++;
 #endif
     Pad p = { lx, ly, b, b & ~prev }; prev = b;

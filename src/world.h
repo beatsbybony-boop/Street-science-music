@@ -19,6 +19,7 @@ extern int tex_shadow, tex_font, tex_glow;
 extern float daylight; extern int world_R;                 /* 1 = day, 0 = night */
 void world_init(void);
 void world_draw(V3 eye, V3 fwd, float time_s);
+float world_view_range(void);
 int  tile_building(int tx,int ty);
 int  tile_water(int tx,int ty);
 int  tile_road(int tx,int ty);

@@ -16,11 +16,13 @@ void gfx_tex(int id);                                   /* -1 = untextured */
 void gfx_tris(const Vtx *v, int n);                     /* n vertices (3 per tri) */
 void gfx_mode2d(int on);                                /* pixel coords, no depth */
 void gfx_blend(int on);
-Vtx *gfx_alloc(int n);                                  /* per-frame scratch vertices */
+Vtx *gfx_alloc(int n);                                  /* per-frame scratch vertices; NULL if the pool is full */
 void gfx_depth_write(int on);
 void gfx_cull(int on);                                  /* drop back faces (walls are wound to face outward) */
 void gfx_depth_ro(float bias);                          /* depth test without writing; bias (NDC) pulls toward the camera. gfx_depth_write() ends it */
 void gfx_static_ready(const Vtx *v, int n);             /* call once after filling a long-lived buffer */
 void gfx_static_tris(const Vtx *v, int n);              /* draw it without copying */
 extern int gfx_frame_tris;
+extern int gfx_frame_calls;
+extern int gfx_heap_kb;
 #endif

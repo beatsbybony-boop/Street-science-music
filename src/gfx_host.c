@@ -3,6 +3,9 @@
 #include "mathx.h"
 #include <stdio.h>
 #include <stdlib.h>
+#if defined(__GLIBC__)
+#include <malloc.h>
+#endif
 #define MAXTEX 128
 #define SS 2
 static uint32_t *fb; static float *zb;
@@ -10,20 +13,26 @@ static float P[16], Vw[16], M[16], PV[16];
 static struct { int w,h,rep; uint32_t *px; } tx[MAXTEX]; static int ntx, cur=-1, fogon, mode2d, blend;
 static float fnear, ffar; static uint32_t fcol;
 static Vtx pool[600000]; static int pn;
-int gfx_frame_tris;
+int gfx_frame_tris, gfx_frame_calls, gfx_heap_kb;
 static int zoff,zro; static float zbias;
-void gfx_init(void){ fb=malloc(SCR_W*SCR_H*SS*SS*4); zb=malloc(SCR_W*SCR_H*SS*SS*4); }
-void gfx_begin(uint32_t c){ for(int i=0;i<SCR_W*SCR_H*SS*SS;i++){fb[i]=c;zb[i]=1e30f;} pn=0; gfx_frame_tris=0; mat_id(M); mat_id(Vw); mat_id(P); fogon=0; mode2d=0; blend=0; cur=-1; }
+void gfx_init(void){ fb=malloc(SCR_W*SCR_H*SS*SS*4); zb=malloc(SCR_W*SCR_H*SS*SS*4); if(!fb||!zb){ fprintf(stderr,"out of memory: framebuffer\n"); exit(1); } }
+void gfx_begin(uint32_t c){ if(!fb||!zb) return; for(int i=0;i<SCR_W*SCR_H*SS*SS;i++){fb[i]=c;zb[i]=1e30f;} pn=0; gfx_frame_tris=0; gfx_frame_calls=0;
+#if defined(__GLIBC__)
+  gfx_heap_kb=mallinfo().uordblks/1024;
+#else
+  gfx_heap_kb=0;
+#endif
+  mat_id(M); mat_id(Vw); mat_id(P); fogon=0; mode2d=0; blend=0; cur=-1; }
 void gfx_end(void){}
 void gfx_set_cam(const float*p,const float*v){ memcpy(P,p,64); memcpy(Vw,v,64); }
 void gfx_model(const float*m){ memcpy(M,m,64); }
 void gfx_fog(float n,float f,uint32_t c){ fogon=f>0; fnear=n; ffar=f; fcol=c; }
-int gfx_tex_create(int w,int h,const uint32_t*px,int rep){ tx[ntx].w=w;tx[ntx].h=h;tx[ntx].rep=rep;tx[ntx].px=malloc(w*h*4);memcpy(tx[ntx].px,px,w*h*4);return ntx++; }
-void gfx_tex(int id){ cur=id; }
+int gfx_tex_create(int w,int h,const uint32_t*px,int rep){ if(ntx>=MAXTEX||w<=0||h<=0||!px) return -1; uint32_t*m=malloc(w*h*4); if(!m) return -1; tx[ntx].w=w;tx[ntx].h=h;tx[ntx].rep=rep;tx[ntx].px=m;memcpy(tx[ntx].px,px,w*h*4);return ntx++; }
+void gfx_tex(int id){ cur=(id>=0&&id<ntx)?id:-1; }
 void gfx_blend(int on){ blend=on; }
 static int cullon; void gfx_cull(int on){ cullon=on; }
 void gfx_mode2d(int on){ mode2d=on; if(on){ mat_ortho(P,0,SCR_W,SCR_H,0,-1,1); mat_id(Vw); mat_id(M); } }
-Vtx *gfx_alloc(int n){ Vtx*r=pool+pn; pn+=n; if(pn>600000){fprintf(stderr,"pool\n");exit(1);} return r; }
+Vtx *gfx_alloc(int n){ if(n<=0||pn+n>600000) return NULL; Vtx*r=pool+pn; pn+=n; return r; }
 typedef struct { float x,y,z,w,u,v,r,g,b,a; } PV4;
 static void raster(PV4*a,PV4*b,PV4*c){
   float minx=fminf(a->x,fminf(b->x,c->x)),maxx=fmaxf(a->x,fmaxf(b->x,c->x)),miny=fminf(a->y,fminf(b->y,c->y)),maxy=fmaxf(a->y,fmaxf(b->y,c->y));
@@ -51,6 +60,7 @@ static void raster(PV4*a,PV4*b,PV4*c){
 }
 static int clipnear(PV4*in,int n,PV4*out){ int m=0; for(int i=0;i<n;i++){ PV4*a=&in[i],*b=&in[(i+1)%n]; int ia=a->w>0.1f, ib=b->w>0.1f; if(ia) out[m++]=*a; if(ia!=ib){ float t=(0.1f-a->w)/(b->w-a->w); PV4 r; float*pa=(float*)a,*pb=(float*)b,*pr=(float*)&r; for(int k=0;k<10;k++)pr[k]=pa[k]+(pb[k]-pa[k])*t; r.w=0.1f; out[m++]=r; } } return m; }
 void gfx_tris(const Vtx*v,int n){
+  if(!v||n<3) return; gfx_frame_calls++;
   float MV[16],MVP[16]; if(mode2d){ mat_id(MV); memcpy(MVP,P,64);} else { mat_mul(MV,Vw,M); { float Pb[16]; memcpy(Pb,P,64); if(zbias!=0){ for(int k=2;k<16;k+=4) Pb[k]-=zbias*Pb[k+1]; } mat_mul(MVP,Pb,MV);} } 
   for(int t=0;t+2<n;t+=3){ PV4 q[3],c[8],c2[8]; for(int k=0;k<3;k++){ const Vtx*s=&v[t+k]; float *m=MVP; float x=s->x,y=s->y,z=s->z;
       float cx=m[0]*x+m[4]*y+m[8]*z+m[12],cy=m[1]*x+m[5]*y+m[9]*z+m[13],cz=m[2]*x+m[6]*y+m[10]*z+m[14],cw=m[3]*x+m[7]*y+m[11]*z+m[15];
@@ -59,7 +69,7 @@ void gfx_tris(const Vtx*v,int n){
     for(int k=0;k<m;k++){ float iw=1/c[k].w; float nx=c[k].x*iw,ny=c[k].y*iw,nz=c[k].z*iw; c2[k]=c[k]; c2[k].x=(nx*0.5f+0.5f)*SCR_W*SS; c2[k].y=(0.5f-ny*0.5f)*SCR_H*SS; c2[k].z=nz; }
     for(int k=1;k+1<m;k++) raster(&c2[0],&c2[k],&c2[k+1]); }
 }
-void host_save_ppm(const char*fn){ FILE*f=fopen(fn,"wb"); fprintf(f,"P6\n%d %d\n255\n",SCR_W,SCR_H); for(int y=0;y<SCR_H;y++)for(int x=0;x<SCR_W;x++){ int r=0,g=0,b=0; for(int j=0;j<SS;j++)for(int i=0;i<SS;i++){ uint32_t p=fb[(y*SS+j)*SCR_W*SS+x*SS+i]; r+=p&255;g+=(p>>8)&255;b+=(p>>16)&255; } fputc(r/(SS*SS),f);fputc(g/(SS*SS),f);fputc(b/(SS*SS),f);} fclose(f); }
+void host_save_ppm(const char*fn){ if(!fb) return; FILE*f=fopen(fn,"wb"); if(!f) return; fprintf(f,"P6\n%d %d\n255\n",SCR_W,SCR_H); for(int y=0;y<SCR_H;y++)for(int x=0;x<SCR_W;x++){ int r=0,g=0,b=0; for(int j=0;j<SS;j++)for(int i=0;i<SS;i++){ uint32_t p=fb[(y*SS+j)*SCR_W*SS+x*SS+i]; r+=p&255;g+=(p>>8)&255;b+=(p>>16)&255; } fputc(r/(SS*SS),f);fputc(g/(SS*SS),f);fputc(b/(SS*SS),f);} fclose(f); }
 
 void gfx_depth_write(int on){ zoff=!on; zro=0; zbias=0; }
 void gfx_depth_ro(float bias){ zoff=0; zro=1; zbias=bias; }

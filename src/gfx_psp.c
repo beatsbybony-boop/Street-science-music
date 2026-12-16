@@ -14,7 +14,7 @@ static Vtx __attribute__((aligned(16))) pool[2][POOL_N];
 static int pn, pb;
 typedef struct { int w,h,rep; uint32_t *px; } Tex;
 static Tex tx[128]; static int ntx, cur=-1, mode2d;
-int gfx_frame_tris;
+int gfx_frame_tris, gfx_frame_calls, gfx_heap_kb;
 void gfx_init(void){
   sceGuInit(); sceGuStart(GU_DIRECT,list);
   sceGuDrawBuffer(GU_PSM_8888,(void*)0,BUF_W);
@@ -35,7 +35,7 @@ void gfx_init(void){
   sceGuFinish(); sceGuSync(0,0); sceDisplayWaitVblankStart(); sceGuDisplay(GU_TRUE);
 }
 void gfx_begin(uint32_t c){
-  pn=0; pb^=1; gfx_frame_tris=0; mode2d=0; cur=-1;
+  pn=0; pb^=1; gfx_frame_tris=0; gfx_frame_calls=0; gfx_heap_kb=mallinfo().uordblks/1024; mode2d=0; cur=-1;
   sceGuStart(GU_DIRECT,list);
   sceGuClearColor(c); sceGuClearDepth(0);
   sceGuClear(GU_COLOR_BUFFER_BIT|GU_DEPTH_BUFFER_BIT);
@@ -51,11 +51,12 @@ void gfx_set_cam(const float*p,const float*v){
 void gfx_model(const float*m){ sceGuSetMatrix(GU_MODEL,(const ScePspFMatrix4*)m); }
 void gfx_fog(float n,float f,uint32_t c){ if(f>0){ sceGuFog(n,f,c); sceGuEnable(GU_FOG);} else sceGuDisable(GU_FOG); }
 int gfx_tex_create(int w,int h,const uint32_t*px,int rep){
-  Tex*t=&tx[ntx]; t->w=w;t->h=h;t->rep=rep; t->px=(uint32_t*)memalign(16,w*h*4); memcpy(t->px,px,w*h*4);
+  if(ntx>=128||w<=0||h<=0||!px) return -1;
+  Tex*t=&tx[ntx]; t->w=w;t->h=h;t->rep=rep; t->px=(uint32_t*)memalign(16,w*h*4); if(!t->px) return -1; memcpy(t->px,px,w*h*4);
   sceKernelDcacheWritebackRange(t->px,w*h*4); return ntx++; }
 void gfx_tex(int id){
   cur=id;
-  if(id<0){ sceGuDisable(GU_TEXTURE_2D); return; }
+  if(id<0||id>=ntx){ sceGuDisable(GU_TEXTURE_2D); return; }
   Tex*t=&tx[id]; sceGuEnable(GU_TEXTURE_2D);
   sceGuTexMode(GU_PSM_8888,0,0,0);
   sceGuTexImage(0,t->w,t->h,t->w,t->px);
@@ -66,20 +67,20 @@ void gfx_mode2d(int on){ mode2d=on; if(on){ sceGuDisable(GU_DEPTH_TEST); sceGuDi
     static float p[16],i[16]; memset(p,0,64); p[0]=2.0f/SCR_W; p[5]=-2.0f/SCR_H; p[10]=-1; p[12]=-1; p[13]=1; p[15]=1;
     memset(i,0,64); i[0]=i[5]=i[10]=i[15]=1; gfx_set_cam(p,i); gfx_model(i); }
   else sceGuEnable(GU_DEPTH_TEST); }
-Vtx *gfx_alloc(int n){ if(pn+n>POOL_N){ n=0; pn=0; } Vtx*r=&pool[pb][pn]; pn+=n; return r; }
+Vtx *gfx_alloc(int n){ if(n<=0||pn+n>POOL_N) return NULL; Vtx*r=&pool[pb][pn]; pn+=n; return r; }
 void gfx_tris(const Vtx*v,int n){
-  if(n<3) return; n-=n%3; gfx_frame_tris+=n/3;
-  const Vtx *src=v;
-  if(!(v>=&pool[0][0] && v<&pool[0][0]+2*POOL_N)){ Vtx*d=gfx_alloc(n); memcpy(d,v,n*sizeof(Vtx)); src=d; }
+  if(!v||n<3) return; n-=n%3; gfx_frame_tris+=n/3;
+  const Vtx *src=v; uintptr_t a=(uintptr_t)v,b0=(uintptr_t)&pool[0][0],b1=(uintptr_t)&pool[0][0]+sizeof(pool);
+  if(a<b0||a>=b1||a+(uintptr_t)n*sizeof(Vtx)>b1){ Vtx*d=gfx_alloc(n); if(!d) return; memcpy(d,v,n*sizeof(Vtx)); src=d; }
   sceKernelDcacheWritebackRange((void*)src,n*sizeof(Vtx));
-  sceGuDrawArray(GU_TRIANGLES,GU_TEXTURE_32BITF|GU_COLOR_8888|GU_VERTEX_32BITF|GU_TRANSFORM_3D,n,0,src);
+  sceGuDrawArray(GU_TRIANGLES,GU_TEXTURE_32BITF|GU_COLOR_8888|GU_VERTEX_32BITF|GU_TRANSFORM_3D,n,0,src); gfx_frame_calls++;
 }
 
 void gfx_cull(int on){ if(on){ sceGuFrontFace(GU_CCW); sceGuEnable(GU_CULL_FACE); } else sceGuDisable(GU_CULL_FACE); }
 void gfx_depth_ro(float bias){ sceGuEnable(GU_DEPTH_TEST); sceGuDepthMask(1); set_proj(bias); }
 void gfx_depth_write(int on){ set_proj(0); sceGuDepthMask(on?0:1); if(on) sceGuEnable(GU_DEPTH_TEST); else sceGuDisable(GU_DEPTH_TEST); }
-void gfx_static_ready(const Vtx*v,int n){ if(n>0) sceKernelDcacheWritebackRange((void*)v,n*sizeof(Vtx)); }
+void gfx_static_ready(const Vtx*v,int n){ if(v&&n>0) sceKernelDcacheWritebackRange((void*)v,n*sizeof(Vtx)); }
 void gfx_static_tris(const Vtx*v,int n){
-  n-=n%3; gfx_frame_tris+=n/3;
-  while(n>0){ int k=n>65532?65532:n; sceGuDrawArray(GU_TRIANGLES,GU_TEXTURE_32BITF|GU_COLOR_8888|GU_VERTEX_32BITF|GU_TRANSFORM_3D,k,0,v); v+=k; n-=k; }
+  if(!v||n<3) return; n-=n%3; gfx_frame_tris+=n/3;
+  while(n>0){ int k=n>65532?65532:n; sceGuDrawArray(GU_TRIANGLES,GU_TEXTURE_32BITF|GU_COLOR_8888|GU_VERTEX_32BITF|GU_TRANSFORM_3D,k,0,v); gfx_frame_calls++; v+=k; n-=k; }
 }
