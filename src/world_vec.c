@@ -558,17 +558,22 @@ const char *street_name_at(float x,float z){
   return street_name[name]; }
 
 /* ================= meshes ================= */
-typedef struct { Vtx*v; int n,cap; int gnd; float lift; } Bk;
+typedef struct { Vtx*v; int n,cap; int gnd,dev; float lift; } Bk;
 static Vtx* bk_add(Bk*b,int k){ if(b->n+k>b->cap){ b->cap=b->cap?b->cap*2:256; while(b->cap<b->n+k)b->cap*=2; b->v=realloc(b->v,b->cap*sizeof(Vtx)); if(!b->v){ fprintf(stderr,"out of memory: scratch %d\n",b->cap); exit(1); } } Vtx*r=b->v+b->n; b->n+=k; return r; }
+static float curve_lift(float x,float z){ float h=ground_y(x,z),d=5.0f;
+  float c=(ground_y(x+d,z)+ground_y(x-d,z)+ground_y(x,z+d)+ground_y(x,z-d))*0.25f-h; if(c<0)c=-c; c*=0.6f; return c>0.5f?0.5f:c; }
 static void tri(Bk*b,V3 a,V3 bb,V3 c,uint32_t col,float uvs){
-  if(b->gnd){ a.y+=ground_y(a.x,a.z)+b->lift; bb.y+=ground_y(bb.x,bb.z)+b->lift; c.y+=ground_y(c.x,c.z)+b->lift; }
+  if(b->gnd){ a.y+=ground_y(a.x,a.z); bb.y+=ground_y(bb.x,bb.z); c.y+=ground_y(c.x,c.z);
+    if(b->lift>0&&b->dev){ /* painted layers ride a little higher where the ground curves; a function of position only, so shared corners never crack */
+      a.y+=b->lift+curve_lift(a.x,a.z); bb.y+=b->lift+curve_lift(bb.x,bb.z); c.y+=b->lift+curve_lift(c.x,c.z); }
+    else if(b->lift>0){ a.y+=b->lift; bb.y+=b->lift; c.y+=b->lift; } }
   Vtx*v=bk_add(b,3); v[0]=(Vtx){a.x*uvs,a.z*uvs,col,a.x,a.y,a.z}; v[1]=(Vtx){bb.x*uvs,bb.z*uvs,col,bb.x,bb.y,bb.z}; v[2]=(Vtx){c.x*uvs,c.z*uvs,col,c.x,c.y,c.z}; }
 static void quad_uv(Bk*b,V3 a,V3 bb,V3 c,V3 d,float u0,float v0,float u1,float v1,uint32_t col){
   Vtx*v=bk_add(b,6); v[0]=(Vtx){u0,v1,col,a.x,a.y,a.z}; v[1]=(Vtx){u1,v1,col,bb.x,bb.y,bb.z}; v[2]=(Vtx){u1,v0,col,c.x,c.y,c.z}; v[3]=v[0]; v[4]=v[2]; v[5]=(Vtx){u0,v0,col,d.x,d.y,d.z}; }
 static float tint[3]={1,1,1};
 static uint32_t lit(int r,int g,int b,float k){ int R=r*k*tint[0],G=g*k*tint[1],B=b*k*tint[2]; return RGBA(R>255?255:R,G>255?255:G,B>255?255:B,255); }
 
-enum { G_GRASS, G_PAVE, G_WATER, G_WALK, G_ROAD, G_DIRT, G_PAINT, G_RAIL, G_N };
+enum { G_GRASS, G_PAVE, G_ROCK, G_WATER, G_WALK, G_ROAD, G_DIRT, G_PAINT, G_RAIL, G_N };
 enum { S_FLAT=36, S_WMETAL, S_RSHINGLE, S_RMETAL, S_RCLAY, S_N };   /* 0..35 facade (style*2+groundfloor), then untextured, metal wall, and three roof materials */
 #define NBK (G_N+S_N+1)
 typedef struct { Bk g[G_N], s[S_N+1]; } Scratch;
@@ -713,13 +718,13 @@ static void build_xing(Scratch*c,const VXing*x){
 
 static void build_chunk(Chunk*dst,int cx,int cz,int lod){
   Scratch*c=&sc;
-  for(int i=0;i<G_N;i++){ c->g[i].n=0; c->g[i].gnd=1; c->g[i].lift=i<=G_PAVE?0.0f:0.08f; } for(int i=0;i<=S_N;i++)c->s[i].n=0;
+  for(int i=0;i<G_N;i++){ c->g[i].n=0; c->g[i].gnd=1; c->g[i].dev=i!=G_WATER; c->g[i].lift=i<=G_ROCK?0.0f:0.08f; } for(int i=0;i<=S_N;i++)c->s[i].n=0;
   float x0=cx*CH,z0=cz*CH; int near=lod==0;
   int gn=8; float gs=CH/gn;   /* matches the 10 m height grid */
   for(int j=0;j<gn;j++)for(int i=0;i<gn;i++){ V3 a=v3(x0+i*gs,0,z0+j*gs),b=v3(x0+(i+1)*gs,0,z0+j*gs),d=v3(x0+i*gs,0,z0+(j+1)*gs),e=v3(x0+(i+1)*gs,0,z0+(j+1)*gs);
     int u=(int)((x0+(i+0.5f)*gs)/5.0f),v=(int)((z0+(j+0.5f)*gs)/5.0f), paved=cover_paved[(v*COVER_N+u)/8]>>(u&7)&1;
-    float k=0.95f+(hash2(cx*16+i,cz*16+j)%10)*0.01f; int layer=paved?G_PAVE:G_GRASS;
-    uint32_t col=paved?lit(172,170,168,k):lit(226,232,208,k); tri(&c->g[layer],a,b,e,col,0.2f); tri(&c->g[layer],a,e,d,col,0.2f); }
+    float k=0.95f+(hash2(cx*16+i,cz*16+j)%10)*0.01f; int layer=paved?G_PAVE:G_GRASS; int rock=0; if(paved){ float cxm=x0+(i+0.5f)*gs,czm=z0+(j+0.5f)*gs; float sx=ground_y(cxm+gs*0.5f,czm)-ground_y(cxm-gs*0.5f,czm),sz=ground_y(cxm,czm+gs*0.5f)-ground_y(cxm,czm-gs*0.5f); if(sx*sx+sz*sz>0.09f*gs*gs){ rock=1; layer=G_ROCK; } }
+    uint32_t col=rock?lit(190,176,152,k):paved?lit(172,170,168,k):lit(226,232,208,k); tri(&c->g[layer],a,b,e,col,0.2f); tri(&c->g[layer],a,e,d,col,0.2f); }
   float step=near?5.0f:25.0f;
   for(int k=ch_piece[cz][cx];k>=0;k=pc[k].next){ const Piece*p=&pc[k]; const VLine*l=&vline[p->line]; float w=l->w_dm*0.05f;
     float len=sqrtf((p->bx-p->ax)*(p->bx-p->ax)+(p->bz-p->az)*(p->bz-p->az));
@@ -793,12 +798,12 @@ void world_draw(V3 eye,V3 fwd,float tm){
     Chunk*c=get_chunk(i,j,dist<92?0:1,tk,&budget); if(c) vis[nv++]=c; }
   gfx_blend(0);
   /* flat ground is painted back-to-front by layer, without writing depth, so nothing flickers */
-  static const int gtex[G_N]={2,1,3,1,0,4,8,-1};
+  static const int gtex[G_N]={2,1,4,3,1,0,4,8,-1};
   gfx_depth_write(1);   /* the bare terrain (grass, paving) writes depth so hills hide what is behind them */
-  for(int g=G_GRASS;g<=G_PAVE;g++){ gfx_tex(tex_ground[gtex[g]]); for(int i=0;i<nv;i++) if(vis[i]->cnt[g]) gfx_static_tris(vis[i]->buf+vis[i]->off[g],vis[i]->cnt[g]); }
+  for(int g=G_GRASS;g<=G_ROCK;g++){ gfx_tex(tex_ground[gtex[g]]); for(int i=0;i<nv;i++) if(vis[i]->cnt[g]) gfx_static_tris(vis[i]->buf+vis[i]->off[g],vis[i]->cnt[g]); }
   gfx_depth_ro(0.0004f); /* everything painted on it is depth-tested against it but never writes */
   for(int g=G_WATER;g<G_N;g++){ gfx_tex(gtex[g]<0?-1:tex_ground[gtex[g]]);
-    if(g==G_WATER&&nwtri){ for(int i=0;i+2<nwtri;i+=3){ V3 m=wtri[i]; float wy=fmaxf(ground_y(wtri[i].x,wtri[i].z),fmaxf(ground_y(wtri[i+1].x,wtri[i+1].z),ground_y(wtri[i+2].x,wtri[i+2].z)))+0.1f; float dx=m.x-eye.x,dz=m.z-eye.z; if(dx*dx+dz*dz>400.0f*400.0f) continue; Vtx*v=gfx_alloc(3); for(int k=0;k<3;k++)v[k]=(Vtx){wtri[i+k].x*0.08f,wtri[i+k].z*0.08f,lit(255,255,255,1),wtri[i+k].x,wy,wtri[i+k].z}; gfx_tris(v,3); } }
+    if(g==G_WATER&&nwtri){ for(int i=0;i+2<nwtri;i+=3){ V3 m=wtri[i]; float wy=fminf(ground_y(wtri[i].x,wtri[i].z),fminf(ground_y(wtri[i+1].x,wtri[i+1].z),ground_y(wtri[i+2].x,wtri[i+2].z)))+0.12f; float dx=m.x-eye.x,dz=m.z-eye.z; if(dx*dx+dz*dz>400.0f*400.0f) continue; Vtx*v=gfx_alloc(3); for(int k=0;k<3;k++)v[k]=(Vtx){wtri[i+k].x*0.08f,wtri[i+k].z*0.08f,lit(255,255,255,1),wtri[i+k].x,wy,wtri[i+k].z}; gfx_tris(v,3); } }
     for(int i=0;i<nv;i++) if(vis[i]->cnt[g]) gfx_static_tris(vis[i]->buf+vis[i]->off[g],vis[i]->cnt[g]); }
   gfx_depth_write(1);
   for(int s=0;s<=S_N;s++){ int any=0; for(int i=0;i<nv;i++) any|=vis[i]->cnt[G_N+s]; if(!any) continue;
