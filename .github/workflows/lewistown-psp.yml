@@ -18,6 +18,11 @@ jobs:
             mkdir -p out/t$n && cp EBOOT.PBP out/t$n/
             psp-size *.elf > out/t$n/size.txt; psp-nm -n *.elf > out/t$n/syms.txt
           done
+          for k in 0 1 2 3 4 5 6 7 8 9 10 11; do
+            rm -f src/main_psp.o *.elf EBOOT.PBP
+            make -j2 XCF="-DAUTOTEST=5 -DSPOT=$k" >/dev/null
+            mkdir -p out/s$k && cp EBOOT.PBP out/s$k/
+          done
           ls -lR out
       - uses: actions/upload-artifact@v4
         with: { name: eboots, path: out }
@@ -45,6 +50,9 @@ jobs:
           mkdir -p res
           for n in 1 2 3; do
             ./ppsspp-build/PPSSPPHeadless --graphics=software --timeout=300 --screenshot-save=res/shot$n.png out/t$n/EBOOT.PBP > res/log$n.txt 2>&1 || echo "exit $?" >> res/log$n.txt
+          done
+          for k in 0 1 2 3 4 5 6 7 8 9 10 11; do
+            ./ppsspp-build/PPSSPPHeadless --graphics=software --timeout=120 --screenshot-save=res/spot$k.png out/s$k/EBOOT.PBP > res/logspot$k.txt 2>&1 || true
           done
           ls -la res; tail -n 8 res/log*.txt
       - name: Publish
