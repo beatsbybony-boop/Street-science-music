@@ -385,6 +385,11 @@ static void build_fillets(Scratch*c,int cx,int cz){
         tri(&c->g[G_ROAD],K,pr,pa,col,0.22f); tri(&c->g[G_PAINT],pr,prr,pb,cb,0.3f); tri(&c->g[G_PAINT],pr,pb,pa,cb,0.3f); pr=pa; prr=pb; }
       #undef FW
     } } }
+#ifdef SKIPG
+#define SKIPG_CHECK(g) if((g)==SKIPG) continue;
+#else
+#define SKIPG_CHECK(g)
+#endif
 static void build_chunk(Chunk*dst,int cx,int cz,int lod){
   Scratch*c=&sc;
   for(int i=0;i<G_N;i++){ c->g[i].n=0; c->g[i].gnd=1; c->g[i].dev=i!=G_WATER; c->g[i].lift=i<=G_ROCK?0.0f:(i==G_WALK?0.07f:i==G_PAINT?0.15f:i==G_RAIL?0.11f:i==G_WATER?0.08f:0.11f); } for(int i=0;i<=S_N;i++)c->s[i].n=0;
@@ -482,9 +487,9 @@ void world_draw(V3 eye,V3 fwd,float tm){
   /* flat ground is painted back-to-front by layer, without writing depth, so nothing flickers */
   static const int gtex[G_N]={2,0,4,3,1,0,4,8,-1};
   gfx_depth_write(1);   /* the bare terrain (grass, paving) writes depth so hills hide what is behind them */
-  for(int g=G_GRASS;g<=G_ROCK;g++){ gfx_tex(tex_ground[gtex[g]]); for(int i=0;i<nv;i++) if(vis[i]->cnt[g]) gfx_static_tris(vis[i]->buf+vis[i]->off[g],vis[i]->cnt[g]); }
+  for(int g=G_GRASS;g<=G_ROCK;g++){ SKIPG_CHECK(g) gfx_tex(tex_ground[gtex[g]]); for(int i=0;i<nv;i++) if(vis[i]->cnt[g]) gfx_static_tris(vis[i]->buf+vis[i]->off[g],vis[i]->cnt[g]); }
   gfx_depth_ro(0.0004f); /* everything painted on it is depth-tested against it but never writes */
-  for(int g=G_WATER;g<G_N;g++){ gfx_tex(gtex[g]<0?-1:tex_ground[gtex[g]]);
+  for(int g=G_WATER;g<G_N;g++){ SKIPG_CHECK(g) gfx_tex(gtex[g]<0?-1:tex_ground[gtex[g]]);
     if(g==G_WATER&&nwtri){ for(int i=0;i+2<nwtri;i+=3){ V3 m=wtri[i]; float wy=fminf(ground_y(wtri[i].x,wtri[i].z),fminf(ground_y(wtri[i+1].x,wtri[i+1].z),ground_y(wtri[i+2].x,wtri[i+2].z)))+0.12f; float dx=m.x-eye.x,dz=m.z-eye.z; if(dx*dx+dz*dz>300.0f*300.0f) continue; Vtx*v=gfx_alloc(3); if(!v) continue; for(int k=0;k<3;k++)v[k]=(Vtx){wtri[i+k].x*0.08f,wtri[i+k].z*0.08f,lit(255,255,255,1),wtri[i+k].x,wy,wtri[i+k].z}; gfx_tris(v,3); } }
     for(int i=0;i<nv;i++) if(vis[i]->cnt[g]) gfx_static_tris(vis[i]->buf+vis[i]->off[g],vis[i]->cnt[g]); }
   gfx_depth_write(1);
