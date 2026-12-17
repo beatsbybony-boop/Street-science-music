@@ -180,7 +180,7 @@ void build_car(CarModel*c,int kind,uint32_t col,uint32_t trim){
   c->wheel_x=wx; c->wheel_zf=wz; c->wheel_zr=-wz; c->wheel_r=wr; c->wid=2.0f;
   Mesh*W=&c->wheel; /* wheel axis along x, centred at origin */
   m_tube(W,v3(-0.15f,0,0),v3(0.15f,0,0),wr,wr,RGBA(18,18,22,255),14,1); m_tube(W,v3(0.13f,0,0),v3(0.17f,0,0),wr*0.7f,wr*0.7f,RGBA(214,216,224,255),14,1); m_tube(W,v3(0.16f,0,0),v3(0.19f,0,0),wr*0.25f,wr*0.25f,RGBA(255,255,255,255),8,1);
-  m_tube(W,v3(-0.17f,0,0),v3(-0.13f,0,0),wr*0.7f,wr*0.7f,RGBA(214,216,224,255),14,1); /* spokes */ for(int k=0;k<5 && mdl_detail>0;k++){ float a=k*6.2831853f/5; m_box(W,v3(0.175f,sinf(a)*wr*0.35f-0.01f,cosf(a)*wr*0.35f),v3(0.01f,0.02f,wr*0.5f),RGBA(120,124,134,255)); m_blob(W,v3(0.185f,sinf(a)*wr*0.23f,cosf(a)*wr*0.23f),v3(0.018f,0.025f,0.025f),RGBA(205,208,214,255),4,6); }
+  m_tube(W,v3(-0.17f,0,0),v3(-0.13f,0,0),wr*0.7f,wr*0.7f,RGBA(214,216,224,255),14,1); /* spokes */ for(int k=0;k<5 && mdl_detail>1;k++){ float a=k*6.2831853f/5; m_box(W,v3(0.175f,sinf(a)*wr*0.35f-0.01f,cosf(a)*wr*0.35f),v3(0.01f,0.02f,wr*0.5f),RGBA(120,124,134,255)); m_blob(W,v3(0.185f,sinf(a)*wr*0.23f,cosf(a)*wr*0.23f),v3(0.018f,0.025f,0.025f),RGBA(205,208,214,255),4,6); }
   /* Wheel-arch lips follow the tyre radius instead of leaving a hard,
    * rectangular body edge above each wheel. A thin dark inner return reads
    * as the shadowed wheel well; the outer lip catches a restrained highlight. */
