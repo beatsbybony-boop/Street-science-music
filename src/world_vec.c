@@ -448,6 +448,15 @@ static void build_building(Scratch*c,const VBld*b,int near){
           const uint8_t*q=ac[hash2((int)b->v,i+9)%6u]; float d=1.5f, y0=2.85f, y1=2.35f; V3 a2=v3(a.x+nx*d,y1,a.z+nz*d),e2=v3(e.x+nx*d,y1,e.z+nz*d);
           quad_uv(&c->s[S_FLAT],a2,e2,v3(e.x,y0,e.z),v3(a.x,y0,a.z),0,0,0,0,lit(q[0],q[1],q[2],sh*1.1f));
           quad_uv(&c->s[S_FLAT],v3(a2.x,y1-0.35f,a2.z),v3(e2.x,y1-0.35f,e2.z),e2,a2,0,0,0,0,lit(q[0]*8/10,q[1]*8/10,q[2]*8/10,sh)); } }
+      if(near&&b->kind==0&&front&&len>7.0f&&(hash2((int)b->v,i+3)%3u)<2u&&s==0){   /* front porch: deck, posts and a flat roof */
+        float hwp=1.9f/len, t0p=0.5f-hwp, t1p=0.5f+hwp; V3 pa=v3(p.x+dx*t0p,0,p.z+dz*t0p),pe=v3(p.x+dx*t1p,0,p.z+dz*t1p);
+        V3 qa=v3(pa.x+nx*1.8f,0,pa.z+nz*1.8f),qe=v3(pe.x+nx*1.8f,0,pe.z+nz*1.8f); float yr=2.55f;
+        uint32_t wh=lit(214,208,196,sh),dk=lit(140,134,126,sh);
+        quad_uv(&c->s[S_FLAT],v3(pa.x,0.3f,pa.z),v3(pe.x,0.3f,pe.z),v3(qe.x,0.3f,qe.z),v3(qa.x,0.3f,qa.z),0,0,0,0,lit(150,146,140,sh));
+        quad_uv(&c->s[S_FLAT],v3(pa.x,yr,pa.z),v3(pe.x,yr,pe.z),v3(qe.x,yr,qe.z),v3(qa.x,yr,qa.z),0,0,0,0,lit(96,92,88,sh));
+        quad_uv(&c->s[S_FLAT],v3(qa.x,yr-0.3f,qa.z),v3(qe.x,yr-0.3f,qe.z),v3(qe.x,yr,qe.z),v3(qa.x,yr,qa.z),0,0,0,0,wh);
+        quad_uv(&c->s[S_FLAT],v3(qe.x,yr-0.3f,qe.z),v3(qa.x,yr-0.3f,qa.z),v3(qa.x,yr,qa.z),v3(qe.x,yr,qe.z),0,0,0,0,wh);
+        box(&c->s[S_FLAT],qa.x,1.4f,qa.z,0.1f,1.1f,0.1f,wh,dk); box(&c->s[S_FLAT],qe.x,1.4f,qe.z,0.1f,1.1f,0.1f,wh,dk); }
       if(b->kind==1){ /* parapet and cornice */
         quad_uv(&c->s[S_FLAT],v3(a.x,H,a.z),v3(e.x,H,e.z),v3(e.x,H+0.55f,e.z),v3(a.x,H+0.55f,a.z),0,0,0,0,lit(150,132,116,sh));
         if(near) quad_uv(&c->s[S_FLAT],v3(a.x+nx*0.12f,H-0.25f,a.z+nz*0.12f),v3(e.x+nx*0.12f,H-0.25f,e.z+nz*0.12f),v3(e.x+nx*0.12f,H+0.05f,e.z+nz*0.12f),v3(a.x+nx*0.12f,H+0.05f,a.z+nz*0.12f),0,0,0,0,lit(216,206,188,sh)); }
@@ -467,7 +476,21 @@ static void build_building(Scratch*c,const VBld*b,int near){
     V3 rA=v3len(v3sub(ridge0,a))<v3len(v3sub(ridge1,a))?ridge0:ridge1, rB=rA.x==ridge0.x&&rA.z==ridge0.z?ridge1:ridge0;
     if(clay){ rr=rg=rb=255; }
     roof_tri(rf,a,bb,rB,lit(rr,rg,rb,1.08f),0); roof_tri(rf,a,rB,rA,lit(rr,rg,rb,1.08f),0);
-    roof_tri(rf,cc,d,rA,lit(rr,rg,rb,0.82f),0); roof_tri(rf,cc,rA,rB,lit(rr,rg,rb,0.82f),0); }
+    roof_tri(rf,cc,d,rA,lit(rr,rg,rb,0.82f),0); roof_tri(rf,cc,rA,rB,lit(rr,rg,rb,0.82f),0);
+    if(near&&b->kind==0&&(h&1)==0&&rise>1.2f){   /* dormer window on each long slope */
+      for(int sd=0;sd<2;sd++){ V3 e0=sd?cc:a,e1=sd?d:bb; V3 em=v3((e0.x+e1.x)*0.5f,H,(e0.z+e1.z)*0.5f),rm=v3((rA.x+rB.x)*0.5f,H+rise,(rA.z+rB.z)*0.5f);
+        float f=0.5f; V3 pm=v3(em.x+(rm.x-em.x)*f,H+rise*f,em.z+(rm.z-em.z)*f);
+        float ex=e1.x-e0.x,ez=e1.z-e0.z,el=sqrtf(ex*ex+ez*ez); if(el<4.0f) continue; ex/=el; ez/=el;
+        float ox=em.x-rm.x,oz=em.z-rm.z,ol=sqrtf(ox*ox+oz*oz); if(ol<0.5f) continue; ox/=ol; oz/=ol;
+        float w=0.7f,hgt=1.1f,dp=0.9f; V3 L=v3(pm.x-ex*w,pm.y,pm.z-ez*w),R=v3(pm.x+ex*w,pm.y,pm.z+ez*w);
+        V3 Lf=v3(L.x+ox*dp,L.y,L.z+oz*dp),Rf=v3(R.x+ox*dp,R.y,R.z+oz*dp);
+        uint32_t wl=lit(236,230,218,1),gl=lit(60,76,92,1);
+        quad_uv(fl,Lf,Rf,v3(Rf.x,Rf.y+hgt,Rf.z),v3(Lf.x,Lf.y+hgt,Lf.z),0,0,0,0,wl);
+        quad_uv(fl,v3(Lf.x+ex*0.2f,Lf.y+0.25f,Lf.z+ez*0.2f),v3(Rf.x-ex*0.2f,Rf.y+0.25f,Rf.z-ez*0.2f),v3(Rf.x-ex*0.2f+ox*0.02f,Rf.y+hgt-0.2f,Rf.z-ez*0.2f+oz*0.02f),v3(Lf.x+ex*0.2f+ox*0.02f,Lf.y+hgt-0.2f,Lf.z+ez*0.2f+oz*0.02f),0,0,0,0,gl);
+        V3 ap=v3((Lf.x+Rf.x)*0.5f-ox*dp*0.9f,Lf.y+hgt+0.55f,(Lf.z+Rf.z)*0.5f-oz*dp*0.9f);
+        V3 Lt=v3(Lf.x,Lf.y+hgt,Lf.z),Rt=v3(Rf.x,Rf.y+hgt,Rf.z);
+        tri(fl,Lt,Rt,ap,lit(rr,rg,rb,1.0f),1); tri(fl,Lt,v3(L.x,L.y+hgt*0.8f,L.z),ap,lit(rr,rg,rb,0.85f),1); tri(fl,Rt,v3(R.x,R.y+hgt*0.8f,R.z),ap,lit(rr,rg,rb,0.85f),1); } } }
+
   else if(hip){ V3 top=v3(cx,H+1.7f,cz); for(int i=0;i<b->nv;i++){ V3 p=bpt(b,i),q=bpt(b,(i+1)%b->nv); p.y=q.y=H; if(clay){ rr=rg=rb=255; } roof_tri(rf,p,q,top,lit(rr,rg,rb,0.82f+0.09f*(i%4)),0); } }
   else { for(int t=0;t<b->nt;t++){ V3 p[3]; for(int k=0;k<3;k++){ p[k]=bpt(b,vbld_tri[(b->t+t)*3+k]); p[k].y=H; } roof_tri(rf,p[0],p[1],p[2],lit(rr,rg,rb,1.0f),0); }
     if(near&&b->kind==1&&b->floors>=3&&h%5==0){   /* wooden rooftop water tank on legs */
@@ -476,6 +499,10 @@ static void build_building(Scratch*c,const VBld*b,int near){
       box(fl,x,H+2.4f,z,1.0f,0.6f,1.0f,wd,dk);
       V3 t=v3(x,H+3.7f,z),p0=v3(x-1.15f,H+3.0f,z-1.15f),p1=v3(x+1.15f,H+3.0f,z-1.15f),p2=v3(x+1.15f,H+3.0f,z+1.15f),p3=v3(x-1.15f,H+3.0f,z+1.15f);
       tri(fl,p0,p1,t,ir,1); tri(fl,p1,p2,t,ir,1); tri(fl,p2,p3,t,ir,1); tri(fl,p3,p0,t,ir,1); }
+    if(near&&b->kind==1&&area>120){   /* stairwell bulkhead and vent pipes */
+      float x=cx+0.5f*(((h>>4)%5)-2),z=cz+0.5f*(((h>>9)%5)-2);
+      if((h&2)) box(fl,x+3.0f,H+1.2f,z-2.0f,1.1f,1.2f,1.4f,lit(150,136,122,1),lit(128,116,104,1));
+      for(int k=0;k<2;k++) box(fl,x-2.5f+k*1.0f,H+0.5f,z+2.2f,0.12f,0.5f,0.12f,lit(110,112,116,1),lit(90,92,96,1)); }
     if(near&&b->kind==1){ uint32_t u=lit(156,160,164,1); float x=cx-0.9f,z=cz-0.7f;  /* rooftop unit */
       quad_uv(fl,v3(x,H+0.9f,z),v3(x+1.8f,H+0.9f,z),v3(x+1.8f,H+0.9f,z+1.4f),v3(x,H+0.9f,z+1.4f),0,0,0,0,u);
       quad_uv(fl,v3(x,H,z+1.4f),v3(x+1.8f,H,z+1.4f),v3(x+1.8f,H+0.9f,z+1.4f),v3(x,H+0.9f,z+1.4f),0,0,0,0,lit(120,124,130,1)); } }
