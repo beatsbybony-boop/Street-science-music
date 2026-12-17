@@ -362,7 +362,7 @@ static void build_junctions(void){
     JE b={p->bx,p->bz,-dx/len,-dz/len,w,len,((long long)lroundf(p->bx*2)<<24)+lroundf(p->bz*2)}; je[nje++]=b; }
   qsort(je,nje,sizeof(JE),je_cmp);
   for(int i=0;i<nje;){ int j=i; while(j<nje&&je[j].key==je[i].key) j++;
-    if(j-i>=3&&j-i<=8){ int cx=(int)(je[i].x/CH),cz=(int)(je[i].z/CH); if(cx>=0&&cz>=0&&cx<NCH&&cz<NCH){ jct[njct]=(Junc){i,j-i,jhead[cz][cx]}; jhead[cz][cx]=njct++; } }
+    if(j-i>=2&&j-i<=8){ int cx=(int)(je[i].x/CH),cz=(int)(je[i].z/CH); if(cx>=0&&cz>=0&&cx<NCH&&cz<NCH){ jct[njct]=(Junc){i,j-i,jhead[cz][cx]}; jhead[cz][cx]=njct++; } }
     i=j; } }
 static void build_fillets(Scratch*c,int cx,int cz){
   if(!jbuilt) build_junctions();
@@ -370,6 +370,14 @@ static void build_fillets(Scratch*c,int cx,int cz){
     float ang[8]; for(int i=0;i<n;i++) ang[i]=atan2f(e[i].dz,e[i].dx);
     for(int i=1;i<n;i++){ JE t=e[i]; float ta=ang[i]; int k=i-1; while(k>=0&&ang[k]>ta){ e[k+1]=e[k]; ang[k+1]=ang[k]; k--; } e[k+1]=t; ang[k+1]=ta; }
     float nx=e[0].x,nz=e[0].z;
+    if(n==2){   /* a bend: fill only the outer wedge that the two side bands leave open */
+      uint32_t sc=lit(232,228,218,1); float wmax=fmaxf(e[0].w,e[1].w);
+      for(int qq=0;qq<16;qq++){ float t0=qq*0.3926991f,t1=(qq+1)*0.3926991f,tm=(t0+t1)*0.5f; int skip=0;
+        for(int k=0;k<2&&!skip;k++){ float Px=cosf(tm)*(wmax+1.2f),Pz=sinf(tm)*(wmax+1.2f); float al=Px*e[k].dx+Pz*e[k].dz,la=fabsf(Px*e[k].dz-Pz*e[k].dx); if(al>0.05f&&la<e[k].w+2.6f) skip=1; }
+        if(skip) continue; float r0=wmax-0.1f,r1=wmax+2.5f;
+        V3 a0=v3(nx+cosf(t0)*r0,0,nz+sinf(t0)*r0),a1=v3(nx+cosf(t0)*r1,0,nz+sinf(t0)*r1),b0=v3(nx+cosf(t1)*r0,0,nz+sinf(t1)*r0),b1=v3(nx+cosf(t1)*r1,0,nz+sinf(t1)*r1);
+        tri(&c->g[G_WALK],a0,a1,b1,sc,0.3f); tri(&c->g[G_WALK],a0,b1,b0,sc,0.3f); }
+      continue; }
     for(int i=0;i<n;i++){ const JE*A=&e[i],*B=&e[(i+1)%n]; float cs=A->dx*B->dx+A->dz*B->dz,cr=A->dx*B->dz-A->dz*B->dx; float sn=fabsf(cr);
       float gap=ang[(i+1)%n]-ang[i]; if(gap<=0) gap+=6.2831853f; if(gap<0.44f||gap>2.7f||sn<0.2f) continue;
       float px=-A->dz,pz=A->dx; if(px*B->dx+pz*B->dz<0){ px=-px; pz=-pz; }
@@ -410,9 +418,7 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){
       int bk=l->kind==2?G_DIRT:G_ROAD; uint32_t col=l->kind==1?lit(214,208,200,1):lit(245,245,250,1);
       strip(&c->g[bk],p,0,w,col,0.22f,step,0,len); disc(&c->g[bk],p->ax,p->az,w,col,0.22f); disc(&c->g[bk],p->bx,p->bz,w,col,0.22f);
       if(l->kind==0){ uint32_t s=lit(232,228,218,1); strip(&c->g[G_WALK],p,-w-1.2f,1.3f,s,0.3f,step,0,len); strip(&c->g[G_WALK],p,w+1.2f,1.3f,s,0.3f,step,0,len);   /* side bands only: nothing under the road to poke through it */
-        for(int e=0;e<2;e++){ float ex=e?p->bx:p->ax,ez=e?p->bz:p->az; for(int q=0;q<16;q++){ float t0=q*0.3926991f,t1=(q+1)*0.3926991f; float r0=w-0.1f,r1=w+2.5f;
-          V3 a0=v3(ex+cosf(t0)*r0,0,ez+sinf(t0)*r0),a1=v3(ex+cosf(t0)*r1,0,ez+sinf(t0)*r1),b0=v3(ex+cosf(t1)*r0,0,ez+sinf(t1)*r0),b1=v3(ex+cosf(t1)*r1,0,ez+sinf(t1)*r1);
-          tri(&c->g[G_WALK],a0,a1,b1,s,0.3f); tri(&c->g[G_WALK],a0,b1,b0,s,0.3f); } } }
+      }
       if(l->oneway){ uint32_t wh=lit(222,222,214,1);
         if(near){ if(l->w_dm>=94) for(float t=fmodf(6.0f-fmodf(p->d0,6.0f),6.0f);t<len;t+=6.0f) strip(&c->g[G_PAINT],p,0,0.07f,wh,1,5.0f,t,t+2.0f);
           for(float t=fmodf(28.0f-fmodf(p->d0+17.0f,28.0f),28.0f);t+3.2f<len;t+=28.0f){ float ux=(p->bx-p->ax)/len,uz=(p->bz-p->az)/len;
