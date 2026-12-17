@@ -20,6 +20,11 @@ typedef struct { Mesh part[BONY_N]; } Humanoid;
 void build_human(Humanoid*h,uint32_t jacket,uint32_t jacket_d,uint32_t pants,uint32_t skin,uint32_t hair,uint32_t cap,int bony);
 void draw_human(const Humanoid*h,V3 pos,float yaw,float walk,float amb,float tr,float tg,float tb,int running);
 enum { CK_LOWRIDER, CK_SEDAN, CK_POLICE, CK_PICKUP, CK_COUNT };
+/* extra body styles for build_car (visual only; physics kinds above are unchanged) */
+enum { CKS_SUV=10, CKS_HATCH, CKS_VAN, CKS_WAGON };
+/* clothing flags for build_human, set before calling it */
+enum { HS_SHORT_SLEEVES=1, HS_SHORTS=2, HS_LONG_HAIR=4, HS_BALD=8, HS_HOODIE=16, HS_VEST=32 };
+extern int hum_style;
 typedef struct { Mesh body, wheel; float wheel_x, wheel_zf, wheel_zr, wheel_r, len, wid; } CarModel;
 void build_car(CarModel*c,int kind,uint32_t color,uint32_t trim);
 void draw_car(const CarModel*c,V3 pos,float yaw,float roll,float pitch,float wheelspin,float steer,float amb,int lights,float glow);

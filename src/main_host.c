@@ -8,6 +8,7 @@ void host_save_ppm(const char*);
 static float marked_x, marked_z;
 static int have_marked_position;
 /* usage: game_host script  — script lines: "run N lx ly buttons", "shot file", "tp x y yaw", "car", "time h", "trade" */
+void game_debug_lineup(int,int,int);
 int main(int argc,char**argv){
   gfx_init(); game_init(); FILE*f=fopen(argv[1],"r"); char line[256]; unsigned prev=0;
   while(fgets(line,256,f)){ char cmd[32]; if(sscanf(line,"%31s",cmd)<1) continue;
@@ -15,6 +16,7 @@ int main(int argc,char**argv){
     else if(!strcmp(cmd,"shot")){ char fn[128]; sscanf(line,"shot %127s",fn); Pad p={0,0,0,0}; game_frame(&p,0.0f); host_save_ppm(fn); }
     else if(!strcmp(cmd,"tp")){ float x,y,yw; sscanf(line,"tp %f %f %f",&x,&y,&yw); game_debug_teleport(x,y,yw); }
     else if(!strcmp(cmd,"car")) game_debug_enter_car();
+    else if(!strcmp(cmd,"lineup")){ int f,n,pf; if(sscanf(line,"lineup %d %d %d",&f,&n,&pf)==3) game_debug_lineup(f,n,pf); }
     else if(!strcmp(cmd,"terrain-attitude-audit")){ int n=game_debug_terrain_attitude_audit(); if(n<0){fprintf(stderr,"terrain vehicle-attitude audit FAILED (%d)\n",n);return 9;} }
     else if(!strcmp(cmd,"traffic-audit")){ int n=game_debug_traffic_audit(); if(n<0){fprintf(stderr,"traffic junction audit FAILED\\n");return 4;} fprintf(stderr,"traffic junction audit passed: %d incoming junction approaches checked\\n",n); }
     else if(!strcmp(cmd,"traffic-spawn")){ int n=0;if(sscanf(line,"traffic-spawn %d",&n)!=1||game_debug_traffic_spawn(n)!=n){fprintf(stderr,"traffic spawn FAILED\\n");return 5;}fprintf(stderr,"traffic spawn passed: %d vehicles\\n",n); }

@@ -2,6 +2,7 @@
 #include <stdlib.h>
 V3 SUN={-0.45f,0.75f,-0.5f};
 int mdl_detail=2;
+int hum_style=0;
 static int need(Mesh*m,int k){ if(m->n+k>m->cap){ int nc=(m->cap?m->cap*2:256); while(nc<m->n+k)nc*=2;
     V3*np=realloc(m->p,nc*sizeof(V3)); if(!np){ mesh_free(m); return 0; } m->p=np;
     V3*nn=realloc(m->nm,nc*sizeof(V3)); if(!nn){ mesh_free(m); return 0; } m->nm=nn;
@@ -62,8 +63,8 @@ void build_human(Humanoid*h,uint32_t jacket,uint32_t jd,uint32_t pants,uint32_t 
   memset(h,0,sizeof*h); uint32_t shoe=RGBA(238,238,240,255), sole=RGBA(40,40,46,255), pl=shadec(pants,0.9f);
   for(int s=0;s<2;s++){ float sx=s?0.11f:-0.11f; Mesh*L=&h->part[s?BONY_LEG_R:BONY_LEG_L]; /* pivot at hip (0,0.92,0): coords relative to hip */
     m_tube(L,v3(sx,0,0),v3(sx*1.1f,-0.42f,0.02f),0.10f,0.082f,pants,10,1);
-    m_tube(L,v3(sx*1.1f,-0.42f,0.02f),v3(sx*1.15f,-0.80f,0),0.082f,0.062f,pl,10,1);
-    m_tube(L,v3(sx*1.15f,-0.78f,0),v3(sx*1.15f,-0.86f,0),0.072f,0.072f,shadec(pants,0.6f),8,1);
+    m_tube(L,v3(sx*1.1f,-0.42f,0.02f),v3(sx*1.15f,-0.80f,0),0.082f,0.062f,(hum_style&HS_SHORTS)?skin:pl,10,1);
+    m_tube(L,v3(sx*1.15f,-0.78f,0),v3(sx*1.15f,-0.86f,0),0.072f,0.072f,(hum_style&HS_SHORTS)?RGBA(236,236,238,255):shadec(pants,0.6f),8,1);
     m_blob(L,v3(sx*1.15f,-0.89f,0.06f),v3(0.075f,0.045f,0.14f),shoe,5,10);
     m_box(L,v3(sx*1.15f,-0.92f,0.06f),v3(0.15f,0.02f,0.27f),sole); }
   Mesh*T=&h->part[BONY_TORSO]; /* pivot at hip (0,0.92,0) */
@@ -75,7 +76,9 @@ void build_human(Humanoid*h,uint32_t jacket,uint32_t jd,uint32_t pants,uint32_t 
   m_tube(T,v3(0,0.64f,0),v3(0,0.74f,0),0.14f,0.09f,jd,12,0.9f);
   m_blob(T,v3(0,0.76f,0),v3(0.07f,0.08f,0.07f),shadec(skin,0.85f),4,8);
   m_blob(T,v3(0,0.93f,0.0f),v3(0.115f,0.135f,0.125f),skin,8,14);
-  m_blob(T,v3(0,0.98f,-0.015f),v3(0.12f,0.12f,0.13f),hair,6,14);
+  if(!(hum_style&HS_BALD)) m_blob(T,v3(0,0.98f,-0.015f),v3(0.12f,0.12f,0.13f),hair,6,14);
+  if(hum_style&HS_LONG_HAIR) m_blob(T,v3(0,0.84f,-0.075f),v3(0.125f,0.2f,0.09f),hair,6,12);
+  if(hum_style&HS_HOODIE){ m_blob(T,v3(0,0.70f,-0.10f),v3(0.17f,0.09f,0.11f),jacket,5,12); m_box(T,v3(0,0.2f,0.205f),v3(0.26f,0.1f,0.03f),jd); }
   m_blob(T,v3(-0.115f,0.92f,0),v3(0.02f,0.045f,0.035f),shadec(skin,0.85f),4,6); m_blob(T,v3(0.115f,0.92f,0),v3(0.02f,0.045f,0.035f),shadec(skin,0.85f),4,6);
   /* face: eyes, brows, nose, mouth (front, +z) */
   m_box(T,v3(-0.045f,0.945f,0.115f),v3(0.04f,0.018f,0.02f),RGBA(250,250,250,255)); m_box(T,v3(0.045f,0.945f,0.115f),v3(0.04f,0.018f,0.02f),RGBA(250,250,250,255));
@@ -88,10 +91,10 @@ void build_human(Humanoid*h,uint32_t jacket,uint32_t jd,uint32_t pants,uint32_t 
     m_blob(T,v3(0,0.36f,-0.19f),v3(0.15f,0.22f,0.08f),RGBA(44,66,156,255),6,12); m_blob(T,v3(0,0.28f,-0.25f),v3(0.09f,0.07f,0.03f),RGBA(30,44,110,255),4,8);
     m_blob(T,v3(0,0.5f,-0.17f),v3(0.1f,0.06f,0.03f),RGBA(245,215,60,255),4,8);
     for(int s=-1;s<=1;s+=2) m_tube(T,v3(s*0.11f,0.58f,-0.1f),v3(s*0.12f,0.2f,-0.14f),0.02f,0.02f,RGBA(24,34,90,255),6,1); }
-  else { m_tube(T,v3(0,1.0f,0),v3(0,1.07f,0),0.125f,0.115f,hair,12,1.0f); }
+  else if(!(hum_style&HS_BALD)){ m_tube(T,v3(0,1.0f,0),v3(0,1.07f,0),0.125f,0.115f,hair,12,1.0f); }
   for(int s=0;s<2;s++){ float sx=s?1:-1; Mesh*A=&h->part[s?BONY_ARM_R:BONY_ARM_L]; /* pivot at shoulder (±0.29,1.5,0) */
-    m_tube(A,v3(0,0,0),v3(sx*0.04f,-0.28f,0),0.075f,0.065f,jacket,10,1); m_tube(A,v3(sx*0.04f,-0.28f,0),v3(sx*0.03f,-0.52f,0.02f),0.065f,0.052f,jacket,10,1);
-    m_tube(A,v3(sx*0.03f,-0.50f,0.02f),v3(sx*0.03f,-0.56f,0.02f),0.06f,0.06f,jd,10,1); m_blob(A,v3(sx*0.03f,-0.62f,0.025f),v3(0.045f,0.065f,0.05f),skin,5,8); } }
+    m_tube(A,v3(0,0,0),v3(sx*0.04f,-0.28f,0),0.075f,0.065f,jacket,10,1); m_tube(A,v3(sx*0.04f,-0.28f,0),v3(sx*0.03f,-0.52f,0.02f),0.065f,0.052f,(hum_style&HS_SHORT_SLEEVES)?skin:jacket,10,1);
+    if(!(hum_style&HS_SHORT_SLEEVES)) m_tube(A,v3(sx*0.03f,-0.50f,0.02f),v3(sx*0.03f,-0.56f,0.02f),0.06f,0.06f,jd,10,1); m_blob(A,v3(sx*0.03f,-0.62f,0.025f),v3(0.045f,0.065f,0.05f),skin,5,8); } }
 void draw_human(const Humanoid*h,V3 pos,float yaw,float walk,float amb,float tr,float tg,float tb,int run){
   float M0[16],R[16],T[16],X[16],M[16]; float sw=sinf(walk)*(run?0.9f:0.6f); float bob=fabsf(cosf(walk))*0.03f*(run?1.5f:1);
   mat_trans(T,pos.x,pos.y+bob,pos.z); mat_roty(R,yaw); mat_mul(M0,T,R);
@@ -111,12 +114,23 @@ void build_car(CarModel*c,int kind,uint32_t col,uint32_t trim){
   Sec cab_sd[]={{-1.4f,0.82f,1.0f,1.02f},{-1.05f,0.76f,1.0f,1.58f},{0.35f,0.74f,1.0f,1.62f},{0.95f,0.78f,1.0f,1.4f},{1.25f,0.84f,1.0f,1.02f}};
   Sec body_pk[]={{-2.35f,0.92f,0.40f,1.0f},{-2.2f,1.0f,0.34f,1.1f},{0.2f,1.02f,0.34f,1.1f},{1.6f,1.0f,0.34f,1.0f},{2.2f,0.92f,0.36f,0.86f},{2.35f,0.86f,0.4f,0.74f}};
   Sec cab_pk[]={{0.1f,0.9f,1.1f,1.12f},{0.45f,0.82f,1.1f,1.85f},{1.2f,0.8f,1.1f,1.9f},{1.55f,0.86f,1.1f,1.5f},{1.8f,0.9f,1.1f,1.1f}};
-  Mesh*B=&c->body; float wz=1.45f,wr=0.42f,wx=0.98f;
+  Sec body_suv[]={{-2.3f,0.88f,0.34f,0.95f},{-2.2f,0.96f,0.30f,1.08f},{-1.0f,0.98f,0.28f,1.12f},{1.0f,0.98f,0.28f,1.12f},{1.8f,0.96f,0.28f,1.08f},{2.2f,0.90f,0.32f,0.98f},{2.32f,0.84f,0.38f,0.88f}};
+  Sec cab_suv[]={{-2.15f,0.90f,1.08f,1.10f},{-2.0f,0.86f,1.08f,1.82f},{0.5f,0.86f,1.12f,1.86f},{1.1f,0.86f,1.12f,1.62f},{1.5f,0.90f,1.12f,1.14f}};
+  Sec body_hb[]={{-2.3f,0.80f,0.32f,0.82f},{-2.2f,0.90f,0.28f,0.94f},{-1.0f,0.92f,0.27f,0.98f},{1.0f,0.92f,0.27f,0.98f},{1.8f,0.90f,0.27f,0.92f},{2.2f,0.84f,0.30f,0.84f},{2.3f,0.78f,0.34f,0.78f}};
+  Sec cab_hb[]={{-2.25f,0.80f,0.94f,0.96f},{-2.1f,0.80f,0.94f,1.52f},{0.2f,0.80f,0.98f,1.58f},{0.95f,0.82f,0.98f,1.40f},{1.35f,0.86f,0.98f,1.00f}};
+  Sec body_van[]={{-2.3f,0.90f,0.34f,1.0f},{-2.2f,0.98f,0.30f,1.1f},{-1.0f,1.0f,0.28f,1.14f},{1.2f,1.0f,0.28f,1.1f},{2.0f,0.96f,0.30f,0.98f},{2.3f,0.88f,0.36f,0.88f}};
+  Sec cab_van[]={{-2.2f,0.92f,1.1f,1.14f},{-2.1f,0.90f,1.1f,1.96f},{0.8f,0.90f,1.12f,1.98f},{1.5f,0.92f,1.02f,1.5f},{1.95f,0.94f,0.98f,1.02f}};
+  Sec cab_wg[]={{-2.15f,0.84f,0.94f,0.98f},{-2.0f,0.82f,0.94f,1.5f},{0.4f,0.82f,0.98f,1.56f},{1.0f,0.84f,0.98f,1.38f},{1.4f,0.88f,0.98f,1.0f}};
+  Mesh*B=&c->body; float wz=1.45f,wr=0.42f,wx=0.98f; float zsc=1.0f; int style=kind>=CKS_SUV;
   if(kind==CK_LOWRIDER){ m_loft(B,body_lr,7,0,col,glass,col,0.5f); m_loft(B,cab_lr,5,1,col,glass,shadec(col,0.8f),0.9f); c->len=4.6f; }
   else if(kind==CK_PICKUP){ m_loft(B,body_pk,6,0,col,glass,col,0.4f); m_loft(B,cab_pk,5,1,col,glass,col,0.7f); wz=1.55f;wr=0.5f; c->len=4.7f;
     m_box(B,v3(0,1.1f,-1.35f),v3(1.9f,0.05f,1.8f),RGBA(60,60,64,255)); /* bed floor */ m_box(B,v3(-0.95f,1.1f,-1.35f),v3(0.06f,0.4f,1.8f),dk); m_box(B,v3(0.95f,1.1f,-1.35f),v3(0.06f,0.4f,1.8f),dk); m_box(B,v3(0,1.1f,-2.3f),v3(1.9f,0.4f,0.06f),dk); }
+  else if(kind==CKS_SUV){ m_loft(B,body_suv,7,0,col,glass,col,0.5f); m_loft(B,cab_suv,5,1,col,glass,col,0.8f); wr=0.47f; c->len=4.7f; }
+  else if(kind==CKS_HATCH){ m_loft(B,body_hb,7,0,col,glass,col,0.45f); m_loft(B,cab_hb,5,1,col,glass,col,0.8f); zsc=0.88f; c->len=4.0f; }
+  else if(kind==CKS_WAGON){ m_loft(B,body_sd,7,0,col,glass,col,0.45f); m_loft(B,cab_wg,5,1,col,glass,col,0.8f); zsc=1.02f; c->len=4.6f; }
+  else if(kind==CKS_VAN){ m_loft(B,body_van,6,0,col,glass,col,0.45f); m_loft(B,cab_van,5,1,col,glass,col,0.7f); wr=0.45f; zsc=1.06f; c->len=4.9f; }
   else { m_loft(B,body_sd,7,0,col,glass,col,0.45f); m_loft(B,cab_sd,5,1,col,glass,kind==CK_POLICE?RGBA(240,240,244,255):shadec(col,0.85f),0.8f); c->len=4.5f; }
-  m_box(B,v3(0,0.28f,-2.36f),v3(1.9f,0.15f,0.12f),chrome); m_box(B,v3(0,0.28f,2.30f),v3(1.8f,0.15f,0.12f),chrome);
+  { uint32_t bc=(kind==CK_LOWRIDER)?chrome:shadec(col,0.85f); m_box(B,v3(0,0.28f,-2.36f),v3(1.9f,0.15f,0.12f),bc); m_box(B,v3(0,0.28f,2.30f),v3(1.8f,0.15f,0.12f),bc); m_box(B,v3(0,0.17f,2.32f),v3(1.7f,0.05f,0.1f),RGBA(28,28,32,255)); m_box(B,v3(0,0.17f,-2.38f),v3(1.8f,0.05f,0.1f),RGBA(28,28,32,255)); }
   m_box(B,v3(0,0.45f,-2.34f),v3(0.5f,0.2f,0.03f),RGBA(235,235,225,255));
   for(int s=-1;s<=1;s+=2){ m_box(B,v3(s*0.68f,0.6f,-2.30f),v3(0.5f,0.17f,0.06f),RGBA(255,50,56,255)); 
     m_box(B,v3(s*0.6f,0.6f,2.30f),v3(0.34f,0.2f,0.05f),RGBA(255,246,200,255)); m_box(B,v3(s*0.35f,0.17f,-2.38f),v3(0.12f,0.12f,0.2f),RGBA(90,90,100,255)); }
@@ -162,6 +176,7 @@ void build_car(CarModel*c,int kind,uint32_t col,uint32_t trim){
   }
   /* trim stripe */
   if(trim){ m_box(B,v3(0,0.97f,1.0f),v3(0.5f,0.02f,1.0f),trim); }
+  if(zsc!=1.0f){ for(int i=0;i<B->n;i++) B->p[i].z*=zsc; wz*=zsc; }
   c->wheel_x=wx; c->wheel_zf=wz; c->wheel_zr=-wz; c->wheel_r=wr; c->wid=2.0f;
   Mesh*W=&c->wheel; /* wheel axis along x, centred at origin */
   m_tube(W,v3(-0.15f,0,0),v3(0.15f,0,0),wr,wr,RGBA(18,18,22,255),14,1); m_tube(W,v3(0.13f,0,0),v3(0.17f,0,0),wr*0.7f,wr*0.7f,RGBA(214,216,224,255),14,1); m_tube(W,v3(0.16f,0,0),v3(0.19f,0,0),wr*0.25f,wr*0.25f,RGBA(255,255,255,255),8,1);

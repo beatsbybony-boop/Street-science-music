@@ -13,8 +13,10 @@ typedef struct { int used; V3 p; float yaw, walk, hp, turn, down, speed; int loo
 static const char *good_name[N_GOODS]={"COKE","SPEED","ACID","SHROOMS","WEED","LUDES","HEROIN"};
 static const int glo[N_GOODS]={15000,1500,1000,600,300,10,5000}, ghi[N_GOODS]={29000,4400,4400,1500,900,60,14000};
 static const uint8_t gbias[6][N_GOODS]={{100,100,100,100,100,100,100},{105,135,90,100,95,100,115},{95,100,100,110,125,90,90},{125,90,130,100,100,100,105},{80,95,95,90,85,130,125},{100,85,90,75,80,80,80}};
-#define N_MODELS 12
-static CarModel models[N_MODELS], models_far[N_MODELS]; static Humanoid bony, npc[6], npc_far[6];
+#define N_MODELS 19
+#define MDL_POLICE 15
+#define MDL_LOW 16
+static CarModel models[N_MODELS], models_far[N_MODELS]; static Humanoid bony, npc[12], npc_far[12];
 static Mesh tree_far_m, tree_m, lamp_m, hydrant_m, speedway_m;
 static Car cars[N_CARS]; static Ped peds[N_PEDS];
 static struct { V3 p; float yaw, hp; int car; float punch; int dead; float dead_t; float walk; } pl;
@@ -121,7 +123,9 @@ static void build_props(void){
   }
 }
 /* ---------- cars ---------- */
-static const uint32_t carcol[]={RGBA(190,40,40,255),RGBA(40,70,160,255),RGBA(230,230,230,255),RGBA(30,30,34,255),RGBA(60,120,70,255),RGBA(220,190,60,255),RGBA(120,120,128,255),RGBA(150,90,40,255)};
+static const uint32_t carcol[]={RGBA(226,228,230,255),RGBA(150,154,160,255),RGBA(26,26,30,255),RGBA(34,48,88,255),RGBA(112,30,38,255),RGBA(34,66,52,255),RGBA(184,170,138,255),RGBA(88,108,130,255)};
+static const struct{int style;uint32_t col;} mspec[N_MODELS]={{CK_SEDAN,RGBA(226,228,230,255)},{CK_SEDAN,RGBA(150,154,160,255)},{CK_SEDAN,RGBA(26,26,30,255)},{CK_SEDAN,RGBA(34,48,88,255)},{CK_SEDAN,RGBA(112,30,38,255)},{CK_SEDAN,RGBA(34,66,52,255)},{CKS_SUV,RGBA(142,146,152,255)},{CKS_SUV,RGBA(28,28,32,255)},{CKS_SUV,RGBA(220,222,226,255)},{CKS_HATCH,RGBA(166,34,36,255)},{CKS_HATCH,RGBA(88,108,130,255)},{CKS_VAN,RGBA(222,224,226,255)},{CKS_VAN,RGBA(176,158,120,255)},{CK_PICKUP,RGBA(108,30,30,255)},{CK_PICKUP,RGBA(218,220,222,255)},{CK_POLICE,RGBA(24,26,34,255)},{CK_LOWRIDER,RGBA(84,38,112,255)},{CKS_WAGON,RGBA(170,150,112,255)},{CK_SEDAN,RGBA(184,170,138,255)}};
+static const int civ_mdl[]={0,1,2,3,4,5,6,7,8,9,10,11,12,17,18,0,1,2,6,9};
 static float kind_vmax(int k){ return k==CK_POLICE?36:k==CK_LOWRIDER?27:k==CK_PICKUP?26:31; }
 static Car* car_new(int kind,int ai,V3 p,float yaw,uint32_t col){
   int slot=-1, wreck=-1;
@@ -129,7 +133,7 @@ static Car* car_new(int kind,int ai,V3 p,float yaw,uint32_t col){
   if(slot<0) slot=wreck;
   if(slot<0) return NULL;
   Car*c=&cars[slot]; memset(c,0,sizeof*c); c->used=1; c->kind=kind; c->ai=ai; c->p=p; c->yaw=yaw; c->hp=100; c->col=col; c->lane=1.8f; c->na=c->nb=-1;
-  c->mdl=kind==CK_POLICE?8:kind==CK_LOWRIDER?9:kind==CK_PICKUP?10:0; return c; }
+  { unsigned hh=(unsigned)(fabsf(p.x)*7.3f+fabsf(p.z)*3.1f)*2654435761u; hh^=hh>>15; c->mdl=kind==CK_POLICE?MDL_POLICE:kind==CK_LOWRIDER?MDL_LOW:kind==CK_PICKUP?13+(int)(hh&1):civ_mdl[(hh>>3)%(sizeof civ_mdl/sizeof*civ_mdl)]; } return c; }
 static int model_for(int kind,uint32_t col){ if(kind==CK_POLICE) return 8; if(kind==CK_LOWRIDER) return 9; if(kind==CK_PICKUP) return 10+((col&7)&1); for(int i=0;i<8;i++) if(carcol[i]==col) return i; return 0; }
 static int traffic_spawn_blocked(V3 p,float yaw){
   float sn=sinf(yaw),cs=cosf(yaw); const float L[3]={-1.7f,0,1.7f};
@@ -157,11 +161,11 @@ static void spawn_traffic(V3 around){
     }
     if(!ok) continue;
     int k=R()%10<2?CK_PICKUP:R()%10<2?CK_LOWRIDER:CK_SEDAN; uint32_t col=k==CK_LOWRIDER?RGBA(122,52,170,255):carcol[R()%8];
-    Car*c=car_new(k,AI_TRAFFIC,pos,yaw,col); if(!c) return; c->na=n; c->nb=nb; c->t=t; c->v=8; c->mdl=model_for(k,col); return; } }
+    Car*c=car_new(k,AI_TRAFFIC,pos,yaw,col); if(!c) return; c->na=n; c->nb=nb; c->t=t; c->v=8; return; } }
 static void spawn_cop(V3 around){ /* pick among nodes 50-95 m away; sampling the whole 4500-node map at random almost never hit the ring */
   int pick=-1,seen=0; node_bins_init(); int bx0,bz0,bx1,bz1; if(!node_bin_range(around.x,around.z,95.0f,&bx0,&bz0,&bx1,&bz1)) return;
   for(int bz=bz0;bz<=bz1;bz++)for(int bx=bx0;bx<=bx1;bx++)for(int n=node_bin_head[bz*NODE_BIN_N+bx];n>=0;n=node_bin_next[n]){ float dx=node_pos[n][0]/NODE_SUB*TS-around.x,dz=node_pos[n][1]/NODE_SUB*TS-around.z; float d2=dx*dx+dz*dz; if(d2<50*50||d2>95*95) continue; seen++; if(R()%seen==0) pick=n; }
-  if(pick<0) return; V3 np=tilev(node_pos[pick][0]/NODE_SUB,node_pos[pick][1]/NODE_SUB); Car*c=car_new(CK_POLICE,AI_COP,np,0,RGBA(24,26,34,255)); if(c){ c->mdl=8; c->v=10; } }
+  if(pick<0) return; V3 np=tilev(node_pos[pick][0]/NODE_SUB,node_pos[pick][1]/NODE_SUB); Car*c=car_new(CK_POLICE,AI_COP,np,0,RGBA(24,26,34,255)); if(c){ c->mdl=MDL_POLICE; c->v=10; } }
 static int near_car(V3 p,float r){ int b=-1; float bd=r; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai!=AI_PLAYER&&cars[i].ai!=AI_WRECK){ float d=v3len(v3sub(cars[i].p,p)); if(d<bd){bd=d;b=i;} } return b; }
 static int car_hits_solid(const Car*c){ float s=sinf(c->yaw),co=cosf(c->yaw); float L[3]={-1.7f,0,1.7f}; for(int k=0;k<3;k++){ for(int sx=-1;sx<=1;sx+=2){ float x=c->p.x+s*L[k]+co*sx*0.85f, z=c->p.z+co*L[k]-s*sx*0.85f; if(solid_at(x,z)) return 1; } } return 0; }
 /* Read the four tyre contact heights so cars follow the LiDAR road surface
@@ -428,7 +432,7 @@ static void peds_flee_from(V3 p,float radius,float t){
   for(int i=0;i<N_PEDS;i++) if(peds[i].used&&peds[i].down<=0){ V3 d=v3sub(peds[i].p,p); float d2=d.x*d.x+d.z*d.z; if(d2<radius*radius){ peds[i].flee=t; if(d2>0.01f) peds[i].yaw=atan2f(d.x,d.z); } }
 }
 static void ped_hit_by_car(Ped*p,Car*c){ if(p->down>0) return; p->down=8; p->hp=0; if(c->ai==AI_PLAYER){ heat+=1.2f; say("HIT AND RUN!"); } shake=0.2f; peds_flee_from(c->p,12.0f,6.0f); }
-static void spawn_ped(V3 around){ for(int i=0;i<N_PEDS;i++) if(!peds[i].used){ for(int t=0;t<20;t++){ float a=RF()*6.28f,d=18+RF()*45; float x=around.x+cosf(a)*d,z=around.z+sinf(a)*d; int tx=(int)floorf(x/TS),ty=(int)floorf(z/TS); if(tx<0||ty<0||tx>=MAP_W||ty>=MAP_H) continue; int tg=MAP_GROUND(tx,ty); if(!tile_walk(tx,ty)&&!(tg==T_GRASS&&!MAP_HT(tx,ty)&&(R()&3)==0)) continue; Ped*p=&peds[i]; memset(p,0,sizeof*p); p->used=1; p->p=v3(x,ground_y(x,z),z); p->yaw=RF()*6.28f; p->cloth=R()%6; p->hp=20; p->speed=1.0f+RF()*0.6f; return; } return; } }
+static void spawn_ped(V3 around){ for(int i=0;i<N_PEDS;i++) if(!peds[i].used){ for(int t=0;t<20;t++){ float a=RF()*6.28f,d=18+RF()*45; float x=around.x+cosf(a)*d,z=around.z+sinf(a)*d; int tx=(int)floorf(x/TS),ty=(int)floorf(z/TS); if(tx<0||ty<0||tx>=MAP_W||ty>=MAP_H) continue; int tg=MAP_GROUND(tx,ty); if(!tile_walk(tx,ty)&&!(tg==T_GRASS&&!MAP_HT(tx,ty)&&(R()&3)==0)) continue; Ped*p=&peds[i]; memset(p,0,sizeof*p); p->used=1; p->p=v3(x,ground_y(x,z),z); p->yaw=RF()*6.28f; p->cloth=R()%12; p->hp=20; p->speed=1.0f+RF()*0.6f; return; } return; } }
 static void ped_update(Ped*p,float dt){
   if(p->down>0){ p->down-=dt; if(p->down<=0) p->used=0; return; }
   p->turn-=dt; if(p->turn<=0){ p->turn=1+RF()*4; if(p->flee<=0) p->yaw+=(RF()-0.5f)*2.4f; }
@@ -482,18 +486,21 @@ static int load_game(void){
 }
 void game_init(void){
   world_init(); build_props(); node_bins_init();
-  mdl_detail=2; build_human(&bony,RGBA(204,44,48,255),RGBA(146,28,34,255),RGBA(50,70,128,255),RGBA(158,106,76,255),RGBA(24,18,16,255),RGBA(24,24,30,255),1);
-  static const uint32_t jk[6]={RGBA(60,90,150,255),RGBA(220,200,60,255),RGBA(90,140,90,255),RGBA(200,200,205,255),RGBA(150,70,150,255),RGBA(230,120,50,255)}, pn[6]={RGBA(40,40,50,255),RGBA(70,80,110,255),RGBA(110,100,80,255),RGBA(60,60,70,255),RGBA(80,50,40,255),RGBA(30,50,80,255)}, sk[6]={RGBA(234,190,160,255),RGBA(158,106,76,255),RGBA(110,72,50,255),RGBA(240,200,170,255),RGBA(198,140,100,255),RGBA(90,60,44,255)}, hr[6]={RGBA(40,28,20,255),RGBA(200,170,90,255),RGBA(20,18,18,255),RGBA(120,60,30,255),RGBA(70,70,76,255),RGBA(24,18,16,255)};
+  mdl_detail=2; build_human(&bony,RGBA(168,42,46,255),RGBA(120,28,34,255),RGBA(52,70,112,255),RGBA(158,106,76,255),RGBA(24,18,16,255),RGBA(24,24,30,255),1);
+  static const uint32_t jk[12]={RGBA(112,116,124,255),RGBA(40,52,84,255),RGBA(225,226,228,255),RGBA(34,34,38,255),RGBA(84,92,64,255),RGBA(116,40,48,255),RGBA(70,100,140,255),RGBA(186,150,60,255),RGBA(150,180,205,255),RGBA(60,110,84,255),RGBA(60,62,68,255),RGBA(176,152,116,255)},
+    pn[12]={RGBA(52,72,112,255),RGBA(30,30,34,255),RGBA(150,136,104,255),RGBA(80,82,88,255),RGBA(84,112,150,255),RGBA(60,44,36,255),RGBA(28,38,66,255),RGBA(150,136,104,255),RGBA(46,50,70,255),RGBA(70,70,76,255),RGBA(52,72,112,255),RGBA(40,40,44,255)},
+    sk[12]={RGBA(234,190,160,255),RGBA(158,106,76,255),RGBA(110,72,50,255),RGBA(240,200,170,255),RGBA(198,140,100,255),RGBA(90,60,44,255),RGBA(226,180,148,255),RGBA(176,122,90,255),RGBA(240,204,176,255),RGBA(124,84,58,255),RGBA(210,160,124,255),RGBA(80,54,40,255)},
+    hr[12]={RGBA(40,28,20,255),RGBA(24,18,16,255),RGBA(200,170,90,255),RGBA(120,60,30,255),RGBA(70,70,76,255),RGBA(20,18,18,255),RGBA(90,60,36,255),RGBA(30,24,20,255),RGBA(150,110,60,255),RGBA(18,16,16,255),RGBA(110,80,50,255),RGBA(200,200,204,255)};
+  static const int hst[12]={HS_HOODIE,0,HS_SHORT_SLEEVES|HS_SHORTS,HS_LONG_HAIR,HS_SHORT_SLEEVES,HS_LONG_HAIR|HS_SHORT_SLEEVES,0,HS_SHORTS|HS_SHORT_SLEEVES,HS_LONG_HAIR,HS_BALD|HS_SHORT_SLEEVES,HS_HOODIE,HS_BALD};
   for(int d=0;d<2;d++){ mdl_detail=d?0:1; Humanoid*set=d?npc_far:npc;
-    for(int i=0;i<6;i++) build_human(&set[i],jk[i],jk[i]&0xFF7F7F7F,pn[i],sk[i],hr[i],0,0); }
+    for(int i=0;i<12;i++){ hum_style=hst[i]; build_human(&set[i],jk[i],jk[i]&0xFF7F7F7F,pn[i],sk[i],hr[i],0,0); } } hum_style=0;
   for(int d=0;d<2;d++){ mdl_detail=d?0:1; CarModel*set=d?models_far:models;
-  for(int i=0;i<8;i++) build_car(&set[i],CK_SEDAN,carcol[i],0);
-  build_car(&set[8],CK_POLICE,RGBA(24,26,34,255),0); build_car(&set[9],CK_LOWRIDER,RGBA(122,52,170,255),RGBA(226,200,90,255)); build_car(&set[10],CK_PICKUP,carcol[1],0); build_car(&set[11],CK_PICKUP,carcol[5],0); }
+  for(int i=0;i<N_MODELS;i++) build_car(&set[i],mspec[i].style,mspec[i].col,i==MDL_LOW?RGBA(226,200,90,255):0); }
   mdl_detail=2;
   G.cash=2000; G.debt=5500; G.day=1; G.space=100; G.last_spot=-1; roll_prices(); load_game();
   respawn(house_pos()); pl.yaw=3.14159f; cam_yaw=3.14159f;
   int road_node=0; float road_dist=1.0e9f; for(int n=0;n<N_NODES;n++){ V3 q=tilev(node_pos[n][0]/NODE_SUB,node_pos[n][1]/NODE_SUB); float d=v3len(v3sub(q,pl.p)); if(d<road_dist){road_dist=d;road_node=n;} } int road_next=-1; float road_len=-1; for(int k=0;k<6;k++){ int n=node_link[road_node][k]; if(n<0)continue; V3 q=tilev(node_pos[n][0]/NODE_SUB,node_pos[n][1]/NODE_SUB); float d=v3len(v3sub(q,tilev(node_pos[road_node][0]/NODE_SUB,node_pos[road_node][1]/NODE_SUB))); if(d>road_len){road_len=d;road_next=n;} } V3 car_spawn=tilev(node_pos[road_node][0]/NODE_SUB,node_pos[road_node][1]/NODE_SUB),car_dir=v3(0,0,1); if(road_next>=0){ V3 q=tilev(node_pos[road_next][0]/NODE_SUB,node_pos[road_next][1]/NODE_SUB); car_dir=v3norm(v3sub(q,car_spawn)); } V3 lane_off=v3(-car_dir.z*1.8f,0,car_dir.x*1.8f); car_spawn=v3add(car_spawn,lane_off); if(solid_at(car_spawn.x,car_spawn.z))car_spawn=v3sub(car_spawn,v3mul(lane_off,2)); Car*c=car_new(CK_LOWRIDER,AI_PARKED,car_spawn,atan2f(car_dir.x,car_dir.z),RGBA(122,52,170,255)); if(c)c->mdl=9;
-  for(int i=0;i<N_PARKED;i++){ Car*pc=car_new(parked_pos[i][0]==2?CK_PICKUP:CK_SEDAN,AI_PARKED,tilev(parked_pos[i][1]+0.5f,parked_pos[i][2]+0.5f),parked_pos[i][3]*6.2831853f/4096,carcol[i%8]); if(pc) pc->mdl=pc->kind==CK_PICKUP?10:model_for(CK_SEDAN,pc->col); }
+  for(int i=0;i<N_PARKED;i++){ Car*pc=car_new(parked_pos[i][0]==2?CK_PICKUP:CK_SEDAN,AI_PARKED,tilev(parked_pos[i][1]+0.5f,parked_pos[i][2]+0.5f),parked_pos[i][3]*6.2831853f/4096,carcol[i%8]); }
 }
 /* ---------- drawing helpers ---------- */
 static float cam_r[3],cam_u[3];
@@ -533,7 +540,13 @@ void game_debug_get_position(float *x,float *z){
 }
 void game_debug_set_time(float h){ gtime=h*60; }
 void game_debug_enter_car(void){ int c=near_car(pl.p,40); if(c>=0){ pl.car=c; cars[c].ai=AI_PLAYER; } }
-void game_debug_host_car_at(float tx,float ty,float yaw){ if(pl.car>=0&&pl.car<N_CARS&&cars[pl.car].used)cars[pl.car].ai=AI_PARKED; pl.p=tilev(tx,ty); pl.yaw=yaw; cam_yaw=yaw; Car*c=car_new(CK_LOWRIDER,AI_PLAYER,pl.p,yaw,RGBA(122,52,170,255)); if(c){c->mdl=9;pl.car=(int)(c-cars);} }
+void game_debug_host_car_at(float tx,float ty,float yaw){ if(pl.car>=0&&pl.car<N_CARS&&cars[pl.car].used)cars[pl.car].ai=AI_PARKED; pl.p=tilev(tx,ty); pl.yaw=yaw; cam_yaw=yaw; Car*c=car_new(CK_LOWRIDER,AI_PLAYER,pl.p,yaw,RGBA(122,52,170,255)); if(c){c->mdl=MDL_LOW;pl.car=(int)(c-cars);} }
+#ifdef HOSTDBG
+void game_debug_lineup(int first,int n,int peds_flag){ V3 f=v3(sinf(pl.yaw),0,cosf(pl.yaw)),r=v3(f.z,0,-f.x);
+  for(int i=0;i<n;i++){ float off=(i-(n-1)*0.5f)*2.5f; V3 p=v3add(pl.p,v3add(v3mul(f,peds_flag?4.5f:10.0f),v3mul(r,off*(peds_flag?0.5f:2.1f))));
+    if(peds_flag){ for(int k=0;k<N_PEDS;k++) if(!peds[k].used){ memset(&peds[k],0,sizeof peds[k]); peds[k].used=1; peds[k].p=p; peds[k].yaw=pl.yaw+3.14159f; peds[k].hp=100; peds[k].cloth=first+i; break; } }
+    else { Car*c=car_new(CK_SEDAN,AI_PARKED,p,pl.yaw+1.5708f,0); if(c){ c->mdl=first+i; } } } }
+#endif
 void game_debug_open_trade(void){ open_trade(0); }
 void game_debug_open_trade_at(int s){ open_trade(s); }
 void game_debug_trade_message(const char*a,const char*b,const char*c){ say_lines(a,b,c); }
