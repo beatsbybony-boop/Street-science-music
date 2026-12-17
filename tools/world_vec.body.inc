@@ -348,7 +348,7 @@ static void build_props(Scratch*c,int cx,int cz){
         box(b,x+(xdom?0.75f:0),g+0.22f,z+(xdom?0:0.75f),0.05f,0.22f,0.05f,lit(60,60,64,1),lit(46,46,50,1)); box(b,x-(xdom?0.75f:0),g+0.22f,z-(xdom?0:0.75f),0.05f,0.22f,0.05f,lit(60,60,64,1),lit(46,46,50,1)); } } } }
 static void build_chunk(Chunk*dst,int cx,int cz,int lod){
   Scratch*c=&sc;
-  for(int i=0;i<G_N;i++){ c->g[i].n=0; c->g[i].gnd=1; c->g[i].dev=i!=G_WATER; c->g[i].lift=i<=G_ROCK?0.0f:0.08f; } for(int i=0;i<=S_N;i++)c->s[i].n=0;
+  for(int i=0;i<G_N;i++){ c->g[i].n=0; c->g[i].gnd=1; c->g[i].dev=i!=G_WATER; c->g[i].lift=i<=G_ROCK?0.0f:(i==G_WALK?0.07f:i==G_PAINT?0.15f:i==G_RAIL?0.11f:i==G_WATER?0.08f:0.11f); } for(int i=0;i<=S_N;i++)c->s[i].n=0;
   float x0=cx*CH,z0=cz*CH; int near=lod==0;
   int gn=near?16:8; float gs=CH/gn;   /* aligned to the 10 m height grid; near chunks use 5 m cells so paved/grass edges follow the aerial photo */
   for(int j=0;j<gn;j++)for(int i=0;i<gn;i++){ V3 a=v3(x0+i*gs,0,z0+j*gs),b=v3(x0+(i+1)*gs,0,z0+j*gs),d=v3(x0+i*gs,0,z0+(j+1)*gs),e=v3(x0+(i+1)*gs,0,z0+(j+1)*gs);
