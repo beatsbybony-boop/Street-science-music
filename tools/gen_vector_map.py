@@ -369,6 +369,14 @@ exg = 2*s[..., 1]-s[..., 0]-s[..., 2]
 dt = np.hypot(*np.meshgrid(xs-HALF, xs-HALF)) < 320
 paved = ((exg < 17) & (s.mean(2) > 70)) | (dt & (exg < 30))
 paved = np.asarray(Image.fromarray((paved*255).astype(np.uint8)).filter(__import__("PIL.ImageFilter", fromlist=["x"]).MedianFilter(3))) > 127
+# tidy the mask: drop specks and small yard blotches (shadows, bare soil, driveways) and round off jagged edges, keep real lots
+from scipy import ndimage as _ndi
+_lab, _nl = _ndi.label(paved)
+_sz = np.bincount(_lab.ravel(), minlength=_nl+1)
+_keep = _sz >= 40; _keep[0] = False
+paved = _keep[_lab]
+paved = _ndi.binary_opening(paved, structure=np.ones((3, 3), bool))
+paved = _ndi.median_filter(paved.astype(np.uint8), size=5) > 0
 cover = np.packbits(paved, axis=1, bitorder="little").flatten().tolist()
 print("paved share %.2f" % paved.mean())
 

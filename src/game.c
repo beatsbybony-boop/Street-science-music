@@ -617,13 +617,13 @@ void game_frame(const Pad*p,float dt){
   gfx_mode2d(1); { Vtx q[6]; float h=SCR_H*0.62f; q[0]=(Vtx){0,0,top,0,0,0};q[1]=(Vtx){0,0,top,SCR_W,0,0};q[2]=(Vtx){0,0,hor,SCR_W,h,0};q[3]=q[0];q[4]=q[2];q[5]=(Vtx){0,0,hor,0,h,0}; gfx_tex(-1); gfx_tris(q,6);
     /* sun glow near horizon at golden hour */
     { static int cloud_t=-1,sun_t=-1; static float drift;
-      if(cloud_t<0){ static uint32_t cp[64*32],sp[32*32];
+      if(cloud_t<0){ static uint32_t cp[64*32],sp[64*64];
         for(int y=0;y<32;y++)for(int x=0;x<64;x++){ float fx=(x-32)/32.0f,fy=(y-20)/14.0f; float d=0; /* three overlapping puffs, flat bottom */
           float p1=1-((fx+0.45f)*(fx+0.45f)/0.18f+(fy+0.15f)*(fy+0.15f)/0.7f), p2=1-((fx)*(fx)/0.30f+(fy+0.45f)*(fy+0.45f)/0.9f), p3=1-((fx-0.5f)*(fx-0.5f)/0.16f+(fy+0.1f)*(fy+0.1f)/0.6f);
           d=fmaxf(p1,fmaxf(p2,p3)); if(fy>0.35f) d*=fmaxf(0,1-(fy-0.35f)*4); if(d<0)d=0; if(d>1)d=1; d=d*d*(3-2*d);
           int sh=255-(int)(60*fmaxf(0,fy+0.2f)); cp[y*64+x]=RGBA(sh,sh,sh>250?255:sh+4,(int)(d*235)); }
-        for(int y=0;y<32;y++)for(int x=0;x<32;x++){ float r=sqrtf((x-15.5f)*(x-15.5f)+(y-15.5f)*(y-15.5f))/16; float a=r>=1?0:(1-r); a=a*a; if(r<0.18f) a=1; sp[y*32+x]=RGBA(255,244,205,(int)(a*255)); }
-        cloud_t=gfx_tex_create(64,32,cp,0); sun_t=gfx_tex_create(32,32,sp,0); }
+        for(int y=0;y<64;y++)for(int x=0;x<64;x++){ float r=sqrtf((x-31.5f)*(x-31.5f)+(y-31.5f)*(y-31.5f))/32; float a=r>=1?0:expf(-r*r*7.0f)*(1-r*r); if(r<0.14f) a=1; sp[y*64+x]=RGBA(255,244,205,(int)(a*255)); }
+        cloud_t=gfx_tex_create(64,32,cp,0); sun_t=gfx_tex_create(64,64,sp,0); }
       drift+=dt*0.004f; float pxr=264.0f; float hy=h; gfx_blend(1);
       float kd=daylight; uint32_t cc=lerpc_rgb(RGBA(120,110,150,255),RGBA(255,255,255,255),kd); int ca=(int)(40+190*kd); if(daylight>0.3f&&daylight<0.75f){ cc=lerpc_rgb(cc,RGBA(255,196,170,255),0.5f); }
       if(daylight>0.15f){ /* sun, due south-west, a little above the haze */
