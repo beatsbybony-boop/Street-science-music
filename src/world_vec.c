@@ -399,7 +399,7 @@ static void strip(Bk*b,const Piece*p,float off,float half,uint32_t col,float uvs
       V3 a=v3(p->ax+dx*t0+nx*o0,0,p->az+dz*t0+nz*o0),bb=v3(p->ax+dx*t1+nx*o0,0,p->az+dz*t1+nz*o0),c=v3(p->ax+dx*t1+nx*o1,0,p->az+dz*t1+nz*o1),d=v3(p->ax+dx*t0+nx*o1,0,p->az+dz*t0+nz*o1);
       tri(b,a,bb,c,col,uvs); tri(b,a,c,d,col,uvs); } } }
 static void disc(Bk*b,float x,float z,float r,uint32_t col,float uvs){
-  for(int i=0;i<8;i++){ float a0=i*0.7853982f,a1=(i+1)*0.7853982f; tri(b,v3(x,0,z),v3(x+cosf(a0)*r,0,z+sinf(a0)*r),v3(x+cosf(a1)*r,0,z+sinf(a1)*r),col,uvs); } }
+  for(int i=0;i<16;i++){ float a0=i*0.3926991f,a1=(i+1)*0.3926991f; tri(b,v3(x,0,z),v3(x+cosf(a0)*r,0,z+sinf(a0)*r),v3(x+cosf(a1)*r,0,z+sinf(a1)*r),col,uvs); } }
 
 static void roof_tri(Bk*b,V3 a,V3 bb,V3 c,uint32_t col,int depth){
   float ab=v3len(v3sub(bb,a)),bc=v3len(v3sub(c,bb)),ca=v3len(v3sub(a,c)); float mx=fmaxf(ab,fmaxf(bc,ca));
@@ -569,6 +569,45 @@ static void build_props(Scratch*c,int cx,int cz){
       else { uint32_t wd=lit(138,92,52,1),wd2=lit(104,68,38,1); float hx_=xdom?0.9f:0.25f,hz_=xdom?0.25f:0.9f; box(b,x,g+0.45f,z,hx_,0.06f,hz_,wd,wd2);
         box(b,x-(xdom?0:side*-0.0f)-(xdom?0:0),g+0.75f,z,xdom?0.9f:0.05f,0.22f,xdom?0.05f:0.9f,wd,wd2);
         box(b,x+(xdom?0.75f:0),g+0.22f,z+(xdom?0:0.75f),0.05f,0.22f,0.05f,lit(60,60,64,1),lit(46,46,50,1)); box(b,x-(xdom?0.75f:0),g+0.22f,z-(xdom?0:0.75f),0.05f,0.22f,0.05f,lit(60,60,64,1),lit(46,46,50,1)); } } } }
+
+/* ---- rounded intersection corners: find every node where 3+ streets meet and fill a fillet between each pair of neighbouring streets ---- */
+typedef struct{ float x,z,dx,dz,w,len; long long key; } JE;
+typedef struct{ int s,n,next; } Junc;
+static JE *je; static Junc *jct; static int nje,njct; static int jhead[NCH][NCH]; static int jbuilt;
+static int je_cmp(const void*a,const void*b){ long long x=((const JE*)a)->key,y=((const JE*)b)->key; return x<y?-1:x>y; }
+static void build_junctions(void){
+  jbuilt=1; for(int z=0;z<NCH;z++)for(int x=0;x<NCH;x++) jhead[z][x]=-1;
+  int cnt=0; for(int i=0;i<npc;i++) if(vline[pc[i].line].kind==0) cnt+=2;
+  je=malloc(sizeof(JE)*(cnt+1)); jct=malloc(sizeof(Junc)*(cnt/2+1)); if(!je||!jct){ nje=njct=0; return; }
+  for(int i=0;i<npc;i++){ const Piece*p=&pc[i]; const VLine*l=&vline[p->line]; if(l->kind!=0) continue;
+    float dx=p->bx-p->ax,dz=p->bz-p->az,len=sqrtf(dx*dx+dz*dz); if(len<1.0f) continue; float w=l->w_dm*0.05f;
+    JE a={p->ax,p->az,dx/len,dz/len,w,len,((long long)lroundf(p->ax*2)<<24)+lroundf(p->az*2)}; je[nje++]=a;
+    JE b={p->bx,p->bz,-dx/len,-dz/len,w,len,((long long)lroundf(p->bx*2)<<24)+lroundf(p->bz*2)}; je[nje++]=b; }
+  qsort(je,nje,sizeof(JE),je_cmp);
+  for(int i=0;i<nje;){ int j=i; while(j<nje&&je[j].key==je[i].key) j++;
+    if(j-i>=3&&j-i<=8){ int cx=(int)(je[i].x/CH),cz=(int)(je[i].z/CH); if(cx>=0&&cz>=0&&cx<NCH&&cz<NCH){ jct[njct]=(Junc){i,j-i,jhead[cz][cx]}; jhead[cz][cx]=njct++; } }
+    i=j; } }
+static void build_fillets(Scratch*c,int cx,int cz){
+  if(!jbuilt) build_junctions();
+  for(int q=jhead[cz][cx];q>=0;q=jct[q].next){ JE e[8]; int n=jct[q].n; for(int i=0;i<n;i++) e[i]=je[jct[q].s+i];
+    float ang[8]; for(int i=0;i<n;i++) ang[i]=atan2f(e[i].dz,e[i].dx);
+    for(int i=1;i<n;i++){ JE t=e[i]; float ta=ang[i]; int k=i-1; while(k>=0&&ang[k]>ta){ e[k+1]=e[k]; ang[k+1]=ang[k]; k--; } e[k+1]=t; ang[k+1]=ta; }
+    float nx=e[0].x,nz=e[0].z;
+    for(int i=0;i<n;i++){ const JE*A=&e[i],*B=&e[(i+1)%n]; float cs=A->dx*B->dx+A->dz*B->dz,cr=A->dx*B->dz-A->dz*B->dx; float sn=fabsf(cr);
+      float gap=ang[(i+1)%n]-ang[i]; if(gap<=0) gap+=6.2831853f; if(gap<0.44f||gap>2.7f||sn<0.2f) continue;
+      float px=-A->dz,pz=A->dx; if(px*B->dx+pz*B->dz<0){ px=-px; pz=-pz; }
+      float w1=A->w,w2=B->w,rho=3.4f; float s1=0,s2=0; int ok=0;
+      for(int it=0;it<4;it++){ s1=(w2+rho+(w1+rho)*cs)/sn; s2=(w1+rho+(w2+rho)*cs)/sn; if(s1<A->len*0.9f&&s2<B->len*0.9f){ ok=1; break; } rho*=0.7f; }
+      if(!ok) continue;
+      float Kx=(w2+w1*cs)/sn,Ky=w1, cxl=s1,cyl=w1+rho;
+      #define FW(X,Y) v3(nx+A->dx*(X)+px*(Y),0,nz+A->dz*(X)+pz*(Y))
+      float a0=atan2f(cs,-sn),a1=4.712389f; /* from theta+pi/2 down to 3pi/2 */
+      if(a0<0) a0+=6.2831853f; a0=a1-(3.14159265f-acosf(cs)); float sweep=a1-a0; const int M=6;
+      V3 K=FW(Kx,Ky); uint32_t col=lit(245,245,250,1),cb=lit(255,252,244,1); V3 pr=FW(cxl+rho*cosf(a0),cyl+rho*sinf(a0)),prr=FW(cxl+(rho+0.3f)*cosf(a0),cyl+(rho+0.3f)*sinf(a0));
+      for(int m=1;m<=M;m++){ float a=a0+sweep*m/M; V3 pa=FW(cxl+rho*cosf(a),cyl+rho*sinf(a)),pb=FW(cxl+(rho+0.3f)*cosf(a),cyl+(rho+0.3f)*sinf(a));
+        tri(&c->g[G_ROAD],K,pr,pa,col,0.22f); tri(&c->g[G_PAINT],pr,prr,pb,cb,0.3f); tri(&c->g[G_PAINT],pr,pb,pa,cb,0.3f); pr=pa; prr=pb; }
+      #undef FW
+    } } }
 static void build_chunk(Chunk*dst,int cx,int cz,int lod){
   Scratch*c=&sc;
   for(int i=0;i<G_N;i++){ c->g[i].n=0; c->g[i].gnd=1; c->g[i].dev=i!=G_WATER; c->g[i].lift=i<=G_ROCK?0.0f:(i==G_WALK?0.07f:i==G_PAINT?0.15f:i==G_RAIL?0.11f:i==G_WATER?0.08f:0.11f); } for(int i=0;i<=S_N;i++)c->s[i].n=0;
@@ -603,6 +642,7 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){
     for(int k=ch_piece[cz][cx];k>=0;k=pc[k].next){ const Piece*p=&pc[k]; const VLine*l=&vline[p->line]; if(l->kind!=0) continue; float w=l->w_dm*0.05f;
       float len=sqrtf((p->bx-p->ax)*(p->bx-p->ax)+(p->bz-p->az)*(p->bz-p->az));
       strip(&c->g[G_WALK],p,-w-0.14f,0.14f,curb,0.3f,step,0,len); strip(&c->g[G_WALK],p,w+0.14f,0.14f,curb,0.3f,step,0,len); }
+    build_fillets(c,cx,cz);
     for(int i=0;i<N_XING;i++) if((int)(vxing[i].x*MAP_U/CH)==cx&&(int)(vxing[i].z*MAP_U/CH)==cz) build_xing(c,&vxing[i]); }
   if(near) build_props(c,cx,cz);
   for(int b=ch_bld[cz][cx];b>=0;b=bld_next[b]){ const VBld*vb=&vbld[b]; int n0[S_N+1]; for(int i=0;i<=S_N;i++) n0[i]=c->s[i].n;
