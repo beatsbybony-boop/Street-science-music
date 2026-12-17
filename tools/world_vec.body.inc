@@ -409,7 +409,10 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){
     else {
       int bk=l->kind==2?G_DIRT:G_ROAD; uint32_t col=l->kind==1?lit(214,208,200,1):lit(245,245,250,1);
       strip(&c->g[bk],p,0,w,col,0.22f,step,0,len); disc(&c->g[bk],p->ax,p->az,w,col,0.22f); disc(&c->g[bk],p->bx,p->bz,w,col,0.22f);
-      if(l->kind==0){ uint32_t s=lit(232,228,218,1); strip(&c->g[G_WALK],p,0,w+2.5f,s,0.3f,step,0,len); disc(&c->g[G_WALK],p->ax,p->az,w+2.5f,s,0.3f); disc(&c->g[G_WALK],p->bx,p->bz,w+2.5f,s,0.3f); }
+      if(l->kind==0){ uint32_t s=lit(232,228,218,1); strip(&c->g[G_WALK],p,-w-1.2f,1.3f,s,0.3f,step,0,len); strip(&c->g[G_WALK],p,w+1.2f,1.3f,s,0.3f,step,0,len);   /* side bands only: nothing under the road to poke through it */
+        for(int e=0;e<2;e++){ float ex=e?p->bx:p->ax,ez=e?p->bz:p->az; for(int q=0;q<16;q++){ float t0=q*0.3926991f,t1=(q+1)*0.3926991f; float r0=w-0.1f,r1=w+2.5f;
+          V3 a0=v3(ex+cosf(t0)*r0,0,ez+sinf(t0)*r0),a1=v3(ex+cosf(t0)*r1,0,ez+sinf(t0)*r1),b0=v3(ex+cosf(t1)*r0,0,ez+sinf(t1)*r0),b1=v3(ex+cosf(t1)*r1,0,ez+sinf(t1)*r1);
+          tri(&c->g[G_WALK],a0,a1,b1,s,0.3f); tri(&c->g[G_WALK],a0,b1,b0,s,0.3f); } } }
       if(l->oneway){ uint32_t wh=lit(222,222,214,1);
         if(near){ if(l->w_dm>=94) for(float t=fmodf(6.0f-fmodf(p->d0,6.0f),6.0f);t<len;t+=6.0f) strip(&c->g[G_PAINT],p,0,0.07f,wh,1,5.0f,t,t+2.0f);
           for(float t=fmodf(28.0f-fmodf(p->d0+17.0f,28.0f),28.0f);t+3.2f<len;t+=28.0f){ float ux=(p->bx-p->ax)/len,uz=(p->bz-p->az)/len;
