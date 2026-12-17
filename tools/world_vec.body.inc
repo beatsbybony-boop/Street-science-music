@@ -296,6 +296,7 @@ static void box(Bk*b,float x,float y,float z,float hx,float hy,float hz,uint32_t
 /* Soldiers' and Sailors' Monument on the island in Monument Square */
 #define MONU_X (MAP_W*TS*0.5f+28.0f)
 #define MONU_Z (MAP_H*TS*0.5f+14.0f)
+#define MONU_GRASS_R 11.0f
 static void build_monument(Scratch*c){ Bk*b=&c->s[S_FLAT]; uint32_t a=lit(196,190,176,1),d=lit(158,152,140,1),br=lit(86,110,90,1);
   box(b,MONU_X,0.3f,MONU_Z,2.6f,0.3f,2.6f,a,d); box(b,MONU_X,0.9f,MONU_Z,1.8f,0.3f,1.8f,a,d); box(b,MONU_X,2.4f,MONU_Z,1.0f,1.2f,1.0f,a,d);
   box(b,MONU_X,7.0f,MONU_Z,0.45f,3.4f,0.45f,a,d); box(b,MONU_X,10.6f,MONU_Z,0.7f,0.2f,0.7f,a,d); box(b,MONU_X,11.7f,MONU_Z,0.28f,0.9f,0.28f,br,br); }
@@ -351,9 +352,9 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){
   float x0=cx*CH,z0=cz*CH; int near=lod==0;
   int gn=near?16:8; float gs=CH/gn;   /* aligned to the 10 m height grid; near chunks use 5 m cells so paved/grass edges follow the aerial photo */
   for(int j=0;j<gn;j++)for(int i=0;i<gn;i++){ V3 a=v3(x0+i*gs,0,z0+j*gs),b=v3(x0+(i+1)*gs,0,z0+j*gs),d=v3(x0+i*gs,0,z0+(j+1)*gs),e=v3(x0+(i+1)*gs,0,z0+(j+1)*gs);
-    int u=(int)((x0+(i+0.5f)*gs)/5.0f),v=(int)((z0+(j+0.5f)*gs)/5.0f), paved=cover_paved[(v*COVER_N+u)/8]>>(u&7)&1;
+    int u=(int)((x0+(i+0.5f)*gs)/5.0f),v=(int)((z0+(j+0.5f)*gs)/5.0f), paved=cover_paved[(v*COVER_N+u)/8]>>(u&7)&1; { float mx=x0+(i+0.5f)*gs-MONU_X,mz=z0+(j+0.5f)*gs-MONU_Z; if(mx*mx+mz*mz<MONU_GRASS_R*MONU_GRASS_R) paved=0; }
     float k=0.95f+(hash2(cx*16+i,cz*16+j)%10)*0.01f; int layer=paved?G_PAVE:G_GRASS; int rock=0; if(paved){ float cxm=x0+(i+0.5f)*gs,czm=z0+(j+0.5f)*gs; float sx=ground_y(cxm+gs*0.5f,czm)-ground_y(cxm-gs*0.5f,czm),sz=ground_y(cxm,czm+gs*0.5f)-ground_y(cxm,czm-gs*0.5f); if(sx*sx+sz*sz>0.09f*gs*gs){ rock=1; layer=G_ROCK; } }
-    uint32_t col=rock?lit(170,166,128,k):paved?lit(172,170,168,k):lit(226,232,208,k); tri(&c->g[layer],a,b,e,col,0.2f); tri(&c->g[layer],a,e,d,col,0.2f); }
+    uint32_t col=rock?lit(170,166,128,k):paved?lit(158,156,154,k):lit(226,232,208,k); tri(&c->g[layer],a,b,e,col,0.2f); tri(&c->g[layer],a,e,d,col,0.2f); }
   float step=near?5.0f:25.0f;
   for(int k=ch_piece[cz][cx];k>=0;k=pc[k].next){ const Piece*p=&pc[k]; const VLine*l=&vline[p->line]; float w=l->w_dm*0.05f;
     float len=sqrtf((p->bx-p->ax)*(p->bx-p->ax)+(p->bz-p->az)*(p->bz-p->az));
@@ -439,7 +440,7 @@ void world_draw(V3 eye,V3 fwd,float tm){
   for(int a=0;a<nc;a++){ Chunk*c=get_chunk(ci[a],cj[a],cd[a]<80.0f?0:1,tk,&budget); if(c) vis[nv++]=c; }
   gfx_blend(0);
   /* flat ground is painted back-to-front by layer, without writing depth, so nothing flickers */
-  static const int gtex[G_N]={2,1,4,3,1,0,4,8,-1};
+  static const int gtex[G_N]={2,0,4,3,1,0,4,8,-1};
   gfx_depth_write(1);   /* the bare terrain (grass, paving) writes depth so hills hide what is behind them */
   for(int g=G_GRASS;g<=G_ROCK;g++){ gfx_tex(tex_ground[gtex[g]]); for(int i=0;i<nv;i++) if(vis[i]->cnt[g]) gfx_static_tris(vis[i]->buf+vis[i]->off[g],vis[i]->cnt[g]); }
   gfx_depth_ro(0.0004f); /* everything painted on it is depth-tested against it but never writes */

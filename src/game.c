@@ -600,7 +600,7 @@ void game_frame(const Pad*p,float dt){
   { static int fr; if(++fr%10==0) fprintf(stderr,"f%d car=%d p=(%.1f,%.1f) hp=%.0f carhp=%.0f v=%.1f heat=%.1f\n",fr,pl.car,ppos.x/TS,ppos.z/TS,pl.hp,pl.car>=0?cars[pl.car].hp:0,pl.car>=0?cars[pl.car].v:0,heat); }
 #endif
   /* ---------- render ---------- */
-  ppos=pl.car>=0?cars[pl.car].p:pl.p; uint32_t top,hor; sky_color(&top,&hor); gfx_begin(hor);
+  ppos=pl.car>=0?cars[pl.car].p:pl.p; uint32_t top,hor; sky_color(&top,&hor); { uint32_t gr=((hor&255)*40/100)|((((hor>>8)&255)*52/100)<<8)|((((hor>>16)&255)*30/100)<<16)|0xFF000000u; gfx_begin(gr); }  /* clear to dark grass so any hairline gap between ground triangles shows green, not bright haze */
   float P[16],V[16],I[16]; mat_persp(P,0.95f,(float)SCR_W/SCR_H,0.4f,300); float yawv=cam_yaw;
   /* Smooth the speed-based chase-camera pullback so acceleration and
    * braking do not make the camera pop between discrete distances. */

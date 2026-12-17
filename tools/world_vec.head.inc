@@ -181,26 +181,30 @@ static void facade_post(uint32_t*p,int style,int night,int gf,int house){
     for(int k=0;k<len;k++){ int c=nm[k]-32; for(int yy=0;yy<12;yy++)for(int xx=0;xx<8;xx++){ if(font_px[c*96+yy*8+xx]){ int px=x0+k*8+xx,py=2+yy; if(px>=5&&px<59&&py>=2&&py<=13) p[py*64+px]=tc; } } } }
   if(!gf){ for(int k=0;k<2;k++) if(rnd()%100<30){ int x0=k?40:12; for(int y=52;y<58;y++)for(int x=x0;x<x0+12;x++) p[y*64+x]=PX(150,154,160); } }
 }
+static void make_seamless(uint32_t*b){ /* cross-fade with a half-tile-shifted copy so the tile edges match and no lines show where tiles meet */
+  uint32_t t[64*64]; memcpy(t,b,sizeof t);
+  for(int y=0;y<64;y++)for(int x=0;x<64;x++){ float wx=sinf(3.14159265f*(x+0.5f)/64),wy=sinf(3.14159265f*(y+0.5f)/64); float w=wx*wx*wy*wy; uint32_t p=t[y*64+x],q=t[((y+32)&63)*64+((x+32)&63)]; uint32_t o=0;
+    for(int sh=0;sh<24;sh+=8){ float c=((p>>sh)&255)*w+((q>>sh)&255)*(1-w); o|=(uint32_t)(c+0.5f)<<sh; } b[y*64+x]=o|0xFF000000u; } }
 static void make_textures(void){
   uint32_t buf[64*64]; int n=64;
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(0,x,y);
   { long sm=0; for(int i=0;i<64*64;i++) sm+=buf[i]&255; int mean=(int)(sm/(64*64)); /* calmer, darker asphalt: less photo contrast, closer to a PSP-era road */
     for(int i=0;i<64*64;i++){ int r=buf[i]&255,g=(buf[i]>>8)&255,b=(buf[i]>>16)&255; r=(mean+(r-mean)*55/100)*92/100; g=(mean+(g-mean)*55/100)*92/100; b=(mean+(b-mean)*55/100)*96/100; buf[i]=PX(clampi(r),clampi(g),clampi(b)); } }
-  tex_ground[0]=gfx_tex_create(n,n,buf,1); /* generated weathered asphalt */
+  make_seamless(buf); tex_ground[0]=gfx_tex_create(n,n,buf,1); /* generated weathered asphalt */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(1,x,y);
-  tex_ground[1]=gfx_tex_create(n,n,buf,1); /* photo-derived sidewalk concrete */
+  make_seamless(buf); tex_ground[1]=gfx_tex_create(n,n,buf,1); /* photo-derived sidewalk concrete */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(6,x,y);
-  tex_ground[2]=gfx_tex_create(n,n,buf,1); /* natural grass */
+  make_seamless(buf); tex_ground[2]=gfx_tex_create(n,n,buf,1); /* natural grass */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++){int w=(int)(sinf(x*0.4f+y*0.2f)*10+sinf(y*0.55f)*8);buf[y*64+x]=PX(clampi(40+w),clampi(86+w),clampi(124+w));}
   tex_ground[3]=gfx_tex_create(n,n,buf,1); /* water */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(7,x,y);
-  tex_ground[4]=gfx_tex_create(n,n,buf,1); /* packed dirt */
+  make_seamless(buf); tex_ground[4]=gfx_tex_create(n,n,buf,1); /* packed dirt */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(10,x,y);
-  tex_ground[5]=gfx_tex_create(n,n,buf,1); /* compacted gravel variation */
+  make_seamless(buf); tex_ground[5]=gfx_tex_create(n,n,buf,1); /* compacted gravel variation */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(8,x,y);
-  tex_ground[6]=gfx_tex_create(n,n,buf,1); /* plaza stone */
+  make_seamless(buf); tex_ground[6]=gfx_tex_create(n,n,buf,1); /* plaza stone */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(6,x,y);
-  tex_ground[7]=gfx_tex_create(n,n,buf,1); /* maintained turf */
+  make_seamless(buf); tex_ground[7]=gfx_tex_create(n,n,buf,1); /* maintained turf */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(5,x,y);
   detail_tile(buf,5,215,0); tex_roof=gfx_tex_create(n,n,buf,1);          /* shingles */
   detail_tile(buf,13,222,0); tex_roof_metal=gfx_tex_create(n,n,buf,1);   /* corrugated metal roof, tinted by the aerial colour */
