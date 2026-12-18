@@ -1,12 +1,12 @@
 TARGET = StreetSciencePSP
 # World is built from real Lewistown footprints and streets (tools/gen_vector_map.py).
-OBJS = src/main_psp.o src/game.o src/world_vec.o src/model.o src/gfx_psp.o src/map_vec_data.o
+OBJS = src/main_psp.o src/game.o src/world_vec.o src/model.o src/gfx_psp.o src/audio.o src/map_vec_data.o
 INCDIR =
 CFLAGS = $(XCF) -O2 -G0 -Wall -fno-strict-aliasing -Wno-unused-function -Wno-unused-variable -Wno-misleading-indentation
 CXXFLAGS = $(CFLAGS) -fno-exceptions -fno-rtti
 ASFLAGS = $(CFLAGS)
 LIBDIR =
-LIBS = -lpspgu -lpspge -lpspdisplay -lpspctrl -lpsppower -lm
+LIBS = -lpspgu -lpspge -lpspdisplay -lpspmp3 -lpspaudio -lpsputility -lpspctrl -lpsppower -lm
 EXTRA_TARGETS = EBOOT.PBP
 PSP_EBOOT_TITLE = Street Science PSP
 PSP_EBOOT_ICON = ICON0.PNG

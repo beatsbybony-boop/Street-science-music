@@ -5,6 +5,7 @@
 #include <pspgu.h>
 #include "gfx.h"
 #include "game.h"
+#include "audio.h"
 #include <stdio.h>
 #include <malloc.h>
 #include <stdlib.h>
@@ -19,6 +20,12 @@ int main(int argc, char **argv) {
   setup_callbacks(); scePowerSetClockFrequency(333, 333, 166);
   sceCtrlSetSamplingCycle(0); sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
   gfx_init(); game_init();
+#if !defined(AUTOTEST) || AUTOTEST == 6
+  audio_init();
+#endif
+#ifndef AUTOTEST
+  game_open_menu();
+#endif
 #ifdef AUTOTEST
   int frame = 0; u64 t0 = 0;
   { int lo = 0, hi = 40000; while (lo < hi) { int mid = (lo + hi + 1) / 2; void *p = malloc(mid * 1024); if (p) { free(p); lo = mid; } else hi = mid - 1; }
@@ -40,8 +47,9 @@ int main(int argc, char **argv) {
     }
     if (AUTOTEST == 2) { if (frame == 3) game_debug_enter_car(); if (frame > 6) { b = B_CROSS; ly = -1; if (frame > 160) lx = 0.25f; } }
     if (AUTOTEST == 4) { if (frame == 5) b = B_TRI; if (frame == 150) { game_debug_open_trade_at(1); game_debug_trade_message("NEW DAY","TOWN IS FLOODED WITH WEED. DIRT CHEAP.",NULL); } }
+    if (AUTOTEST == 6 && frame == 120) game_debug_enter_car();
     if (frame == 30) t0 = sceKernelGetSystemTimeWide();
-    if (frame >= 180) { float secs = (sceKernelGetSystemTimeWide() - t0) / 1000000.0f; printf("AUTOTEST %d: 150 frames in %.2f emulated s (%.1f fps), heap used %d KB, tris %d, calls %d\n", AUTOTEST, secs, 150 / secs, mallinfo().uordblks/1024, gfx_frame_tris, gfx_frame_calls); running = 0; }
+    if (frame >= (AUTOTEST == 6 ? 900 : 180)) { float secs = (sceKernelGetSystemTimeWide() - t0) / 1000000.0f; printf("AUTOTEST %d: 150 frames in %.2f emulated s (%.1f fps), heap used %d KB, tris %d, calls %d\n", AUTOTEST, secs, 150 / secs, mallinfo().uordblks/1024, gfx_frame_tris, gfx_frame_calls); running = 0; }
     frame++;
 #endif
     Pad p = { lx, ly, b, b & ~prev }; prev = b;

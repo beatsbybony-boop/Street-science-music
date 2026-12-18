@@ -28,6 +28,7 @@ int main(int argc,char**argv){
     else if(!strcmp(cmd,"cop-status")){ float nr; int n=game_debug_cop_status(&nr); fprintf(stderr,"cops=%d nearest=%.1f\n",n,nr); }
     else if(!strcmp(cmd,"trade")) game_debug_open_trade();
     else if(!strcmp(cmd,"tradeat")){ int s; if(sscanf(line,"tradeat %d",&s)!=1){fprintf(stderr,"bad tradeat command\n");return 2;} game_debug_open_trade_at(s); }
+    else if(!strcmp(cmd,"menu")){ game_open_menu(); }
     else if(!strcmp(cmd,"trademsg")){ game_debug_trade_message("NEW DAY","TOWN IS FLOODED WITH WEED. DIRT CHEAP.",NULL); }
     else if(!strcmp(cmd,"mark-position")){ game_debug_get_position(&marked_x,&marked_z); have_marked_position=1; }
     else if(!strcmp(cmd,"expect-moved")){ float minimum,x,z; if(sscanf(line,"expect-moved %f",&minimum)!=1||minimum<0){fprintf(stderr,"bad expect-moved command\\n");return 2;} if(!have_marked_position){fprintf(stderr,"expect-moved called before mark-position\\n");return 2;} game_debug_get_position(&x,&z); float dx=x-marked_x,dz=z-marked_z,dist2=dx*dx+dz*dz; if(dist2<minimum*minimum){fprintf(stderr,"movement assertion failed: displacement=%.3f m minimum=%.3f m\\n",sqrtf(dist2),minimum);return 7;} fprintf(stderr,"movement assertion passed: displacement=%.3f m\\n",sqrtf(dist2)); }
