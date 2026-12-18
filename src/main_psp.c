@@ -35,7 +35,7 @@ int main(int argc, char **argv) {
     lx = 0; ly = 0; b = 0;
     if (frame == 0) { game_debug_set_time(13.0f); if (AUTOTEST == 1) game_debug_teleport(1018.6f, 1042.0f, 2.21f); if (AUTOTEST == 3) game_debug_set_time(20.0f); if (AUTOTEST == 4) game_debug_open_trade_at(0);
 #ifdef SPOT
-      if (AUTOTEST == 5) { static const float L[6][2] = {{900,1100},{1100,1100},{1150,1000},{850,1000},{1000,1150},{1050,900}}; game_debug_set_time((SPOT & 1) ? 20.0f : 13.0f); game_debug_teleport(L[SPOT / 2][0], L[SPOT / 2][1], 1.0f); }
+      if (AUTOTEST == 5) { static const float L[12][2] = {{700,700},{1300,700},{1600,900},{500,1100},{1500,1300},{800,1400},{1200,1500},{1000,600},{1400,1100},{650,1250},{1100,800},{950,1300}}; game_debug_set_time(13.0f); game_debug_teleport(L[SPOT][0], L[SPOT][1], 1.0f); }
 #endif
     }
     if (AUTOTEST == 2) { if (frame == 3) game_debug_enter_car(); if (frame > 6) { b = B_CROSS; ly = -1; if (frame > 160) lx = 0.25f; } }

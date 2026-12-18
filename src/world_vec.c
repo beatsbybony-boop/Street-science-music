@@ -595,11 +595,12 @@ static void build_fillets(Scratch*c,int cx,int cz){
     float nx=e[0].x,nz=e[0].z;
     if(n==2){   /* a bend: fill only the outer wedge that the two side bands leave open */
       uint32_t sc=lit(232,228,218,1); float wmax=fmaxf(e[0].w,e[1].w);
-      for(int qq=0;qq<16;qq++){ float t0=qq*0.3926991f,t1=(qq+1)*0.3926991f,tm=(t0+t1)*0.5f; int skip=0;
-        for(int k=0;k<2&&!skip;k++){ float Px=cosf(tm)*(wmax+1.2f),Pz=sinf(tm)*(wmax+1.2f); float al=Px*e[k].dx+Pz*e[k].dz,la=fabsf(Px*e[k].dz-Pz*e[k].dx); if(al>0.05f&&la<e[k].w+2.6f) skip=1; }
-        if(skip) continue; float r0=wmax-0.1f,r1=wmax+2.5f;
-        V3 a0=v3(nx+cosf(t0)*r0,0,nz+sinf(t0)*r0),a1=v3(nx+cosf(t0)*r1,0,nz+sinf(t0)*r1),b0=v3(nx+cosf(t1)*r0,0,nz+sinf(t1)*r0),b1=v3(nx+cosf(t1)*r1,0,nz+sinf(t1)*r1);
-        tri(&c->g[G_WALK],a0,a1,b1,sc,0.3f); tri(&c->g[G_WALK],a0,b1,b0,sc,0.3f); }
+      float a1=ang[0],a2=ang[1]; if(a2<a1){ float t=a1; a1=a2; a2=t; } float d=a2-a1,from,sweep;
+      if(d<3.14159265f){ from=a2+1.5707963f; sweep=3.14159265f-d; } else { from=a1+1.5707963f; sweep=d-3.14159265f; }
+      if(sweep>0.02f){ int M=(int)(sweep/0.2f)+1; float r0=wmax-0.1f,r1=wmax+2.5f;
+        for(int qq=0;qq<M;qq++){ float t0=from+sweep*qq/M,t1=from+sweep*(qq+1)/M;
+          V3 a0=v3(nx+cosf(t0)*r0,0,nz+sinf(t0)*r0),aa=v3(nx+cosf(t0)*r1,0,nz+sinf(t0)*r1),b0=v3(nx+cosf(t1)*r0,0,nz+sinf(t1)*r0),b1=v3(nx+cosf(t1)*r1,0,nz+sinf(t1)*r1);
+          tri(&c->g[G_WALK],a0,aa,b1,sc,0.3f); tri(&c->g[G_WALK],a0,b1,b0,sc,0.3f); } }
       continue; }
     for(int i=0;i<n;i++){ const JE*A=&e[i],*B=&e[(i+1)%n]; float cs=A->dx*B->dx+A->dz*B->dz,cr=A->dx*B->dz-A->dz*B->dx; float sn=fabsf(cr);
       float gap=ang[(i+1)%n]-ang[i]; if(gap<=0) gap+=6.2831853f; if(gap<0.44f||gap>2.7f||sn<0.2f) continue;
