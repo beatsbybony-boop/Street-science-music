@@ -194,7 +194,7 @@ static void build_building(Scratch*c,const VBld*b,int near){
   int rr=b->roof&255,rg=(b->roof>>8)&255,rb=(b->roof>>16)&255;
   float fh=b->kind==1?3.6f:3.1f, H=b->floors*fh;
   unsigned h=hash2((int)b->v,(int)b->t);
-  float var=0.90f+(h%21)*0.01f;
+  float var=0.90f+(h%21)*0.01f; { float rv=0.86f+((h>>11)%29)*0.01f; rr=(int)(rr*rv); rg=(int)(rg*rv); rb=(int)(rb*(0.9f+((h>>16)%21)*0.01f)); if(rr>255)rr=255; if(rg>255)rg=255; if(rb>255)rb=255; }
   int st=b->style, gable=b->kind!=1&&b->nv==4, hip=b->kind!=1&&!gable&&b->nv<=8;
   float cx=0,cz=0; for(int i=0;i<b->nv;i++){ V3 p=bpt(b,i); cx+=p.x; cz+=p.z; } cx/=b->nv; cz/=b->nv;
   int long0=0; if(gable) long0=v3len(v3sub(bpt(b,1),bpt(b,0)))+v3len(v3sub(bpt(b,3),bpt(b,2)))>=v3len(v3sub(bpt(b,2),bpt(b,1)))+v3len(v3sub(bpt(b,0),bpt(b,3)));
@@ -208,7 +208,8 @@ static void build_building(Scratch*c,const VBld*b,int near){
     float nx=dz/len,nz=-dx/len;            /* outward for this winding */
     int metal=(st==13||st==14||st==16);
     float sh=(0.80f+0.20f*fabsf(nx*0.45f+nz*0.89f))*var;
-    uint32_t col=lit(255,250,242,sh);
+    static const unsigned char TN[8][3]={{255,250,242},{255,238,220},{238,244,252},{240,250,238},{255,236,236},{250,240,215},{246,244,250},{255,244,228}}; const unsigned char*tn=TN[(h>>7)&7];
+    uint32_t col=metal?lit(255,250,242,sh):lit(tn[0],tn[1],tn[2],sh);
     int bays=(int)(len/4.2f+0.5f); if(bays<1)bays=1;
     int seg=near?(int)(len/5.0f)+1:1; if(seg>bays) seg=bays;   /* each piece covers whole bays so signs are never cut mid-letter */
     int front=b->kind!=2&&len>3.5f&&street_side((p.x+q.x)*0.5f,(p.z+q.z)*0.5f,nx,nz);
