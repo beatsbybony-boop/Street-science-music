@@ -16,6 +16,7 @@ extern V3 SUN;
 extern int mdl_detail;
 /* characters / vehicles */
 enum { BONY_LEG_L, BONY_LEG_R, BONY_TORSO, BONY_ARM_L, BONY_ARM_R, BONY_N };
+void mesh_trim(Mesh*m);
 typedef struct { Mesh part[BONY_N]; } Humanoid;
 void build_human(Humanoid*h,uint32_t jacket,uint32_t jacket_d,uint32_t pants,uint32_t skin,uint32_t hair,uint32_t cap,int bony);
 void draw_human(const Humanoid*h,V3 pos,float yaw,float walk,float amb,float tr,float tg,float tb,int running);

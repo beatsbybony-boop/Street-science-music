@@ -205,3 +205,5 @@ void draw_car(const CarModel*c,V3 pos,float yaw,float roll,float pitch,float spi
     mat_trans(W1,p.x,p.y,p.z); mat_roty(S,front?steer:0); mat_rotx(Sp,spin); mat_mul(A,W1,S); mat_mul(B,A,Sp);
     if(!right){ mat_roty(Fl,3.14159265f); mat_mul(B,A,Fl); mat_mul(B,B,Sp); }
     mat_mul(M,M0,B); mesh_draw(&c->wheel,M,amb,1,1,1); } }
+
+void mesh_trim(Mesh*m){ if(!m->p||m->cap<=m->n||m->n<=0) return; int n=m->n; V3*p=realloc(m->p,n*sizeof(V3)); if(p) m->p=p; V3*q=realloc(m->nm,n*sizeof(V3)); if(q) m->nm=q; uint32_t*c=realloc(m->c,n*sizeof(uint32_t)); if(c) m->c=c; float*s=realloc(m->spec,n*sizeof(float)); if(s) m->spec=s; m->cap=n; }
