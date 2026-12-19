@@ -11,7 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-static volatile int g_mode=MUS_NONE, g_run=0, g_vol=8;
+static volatile int g_skip=0; static volatile int g_mode=MUS_NONE, g_run=0, g_vol=8;
 static const int walk_t[]={3,4,6,7,8,9}, drive_t[]={10,11,12,13,14,15,16,17,18,19,20,21,3,4,6,7,8,9};
 static int pick(int mode,int last){
   if(mode==MUS_MENU) return 2; if(mode==MUS_COPS) return 5;
@@ -35,7 +35,7 @@ static int music_thread(SceSize a,void*b){
     fill(h,f); int r=sceMp3Init(h); if(r<0){ printf("MUSIC: init failed %08x\n",r); sceMp3ReleaseMp3Handle(h); sceKernelDelayThread(500000); continue; }
     sceMp3SetLoopNum(h,0); printf("MUSIC: playing %s mode %d\n",path,want); cur_mode=want; int fade_out=0; blocks=0;
     while(g_run){
-      if(g_mode!=cur_mode) fade_out=1;
+      if(g_mode!=cur_mode||g_skip){ fade_out=1; g_skip=0; }
       float target=fade_out?0.0f:1.0f; if(gain<target){ gain+=0.012f; if(gain>target) gain=target; } else if(gain>target){ gain-=0.03f; if(gain<target) gain=target; }
       if(fade_out&&gain<=0.0f) break;
       if(sceMp3CheckStreamDataNeeded(h)>0) fill(h,f);
@@ -101,9 +101,10 @@ void audio_init(const char*self){
   g_run=1; { int t2=sceKernelCreateThread("sfx",sfx_thread,0x17,0x8000,PSP_THREAD_ATTR_USER,NULL); if(t2>=0) sceKernelStartThread(t2,0,NULL); }
   int t=sceKernelCreateThread("music",music_thread,0x18,0x10000,PSP_THREAD_ATTR_USER,NULL); if(t>=0) sceKernelStartThread(t,0,NULL); else g_run=0; }
 void audio_mode(int m){ g_mode=m; }
+void audio_skip(void){ g_skip=1; }
 void audio_volume(int v){ if(v<0)v=0; if(v>10)v=10; g_vol=v; }
 void audio_shutdown(void){ g_run=0; }
 #else
-void sfx_play(int id,float v){} void sfx_engine(float x){} void sfx_siren(float v){} void audio_sfx_volume(int v){}
+void audio_skip(void){} void sfx_play(int id,float v){} void sfx_engine(float x){} void sfx_siren(float v){} void audio_sfx_volume(int v){}
 void audio_init(const char*self){} void audio_mode(int m){} void audio_volume(int v){} void audio_shutdown(void){}
 #endif
