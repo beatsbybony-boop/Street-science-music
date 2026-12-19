@@ -553,7 +553,7 @@ void game_init(void){
     hr[NPC_N]={C3(24,20,22),C3(26,20,18),C3(30,24,22),C3(28,22,20),C3(22,20,18),C3(24,20,18),C3(60,48,40),C3(40,28,24),C3(30,22,20),C3(218,186,120),C3(50,34,28),C3(30,24,22),C3(22,18,16),C3(40,26,22),C3(24,20,18),C3(34,26,22),C3(24,20,20),C3(24,20,18),C3(36,28,24)};
   static const int hst[NPC_N]={HS_SHORT_SLEEVES,HS_SHORT_SLEEVES,HS_HOODIE,0,HS_SHORT_SLEEVES,HS_SHORT_SLEEVES,HS_HOODIE,HS_LONG_HAIR|HS_SHORTS|HS_SHORT_SLEEVES,HS_LONG_HAIR|HS_SHORT_SLEEVES,HS_LONG_HAIR|HS_SHORT_SLEEVES,HS_LONG_HAIR|HS_SHORTS|HS_SHORT_SLEEVES,0,0,HS_LONG_HAIR,HS_SHORT_SLEEVES,HS_SHORTS|HS_SHORT_SLEEVES,HS_SHORT_SLEEVES,HS_SHORT_SLEEVES,HS_SHORT_SLEEVES};
   for(int d=0;d<2;d++){ mdl_detail=d?0:1; Humanoid*set=d?npc_far:npc;
-    for(int i=0;i<NPC_N;i++){ hum_style=hst[i]; build_human(&set[i],jk[i],jk[i]&0xFF7F7F7F,pn[i],sk[i],hr[i],0,0); } } hum_style=0;
+    for(int i=0;i<12;i++){ hum_style=hst[i]; build_human(&set[i],jk[i],jk[i]&0xFF7F7F7F,pn[i],sk[i],hr[i],0,0); } } hum_style=0;
   for(int d=0;d<2;d++){ mdl_detail=d?0:1; CarModel*set=d?models_far:models;
   for(int i=0;i<N_MODELS;i++) build_car(&set[i],mspec[i].style,mspec[i].col,i==MDL_LOW?RGBA(226,200,90,255):0); }
   mdl_detail=2;
