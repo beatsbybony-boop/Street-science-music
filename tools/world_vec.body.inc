@@ -400,7 +400,8 @@ static void build_fillets(Scratch*c,int cx,int cz){
 #else
 #define SKIPG_CHECK(g)
 #endif
-static void build_chunk(Chunk*dst,int cx,int cz,int lod){
+int world_builds;
+static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++;
   Scratch*c=&sc;
   for(int i=0;i<G_N;i++){ c->g[i].n=0; c->g[i].gnd=1; c->g[i].dev=i!=G_WATER; c->g[i].lift=i<=G_ROCK?0.0f:(i==G_WALK?0.07f:i==G_PAINT?0.15f:i==G_RAIL?0.11f:i==G_WATER?0.08f:0.11f); } for(int i=0;i<=S_N;i++)c->s[i].n=0;
   float x0=cx*CH,z0=cz*CH; int near=lod==0;

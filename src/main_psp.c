@@ -5,6 +5,7 @@
 #include <pspgu.h>
 #include "gfx.h"
 #include "game.h"
+#include "world.h"
 #include "audio.h"
 #include <stdio.h>
 #include <malloc.h>
@@ -49,7 +50,7 @@ int main(int argc, char **argv) {
     if (AUTOTEST == 4) { if (frame == 5) b = B_TRI; if (frame == 150) { game_debug_open_trade_at(1); game_debug_trade_message("NEW DAY","TOWN IS FLOODED WITH WEED. DIRT CHEAP.",NULL); } }
     if (AUTOTEST == 6 && frame == 120) game_debug_enter_car();
     if (frame == 30) t0 = sceKernelGetSystemTimeWide();
-    if (frame >= (AUTOTEST == 6 ? 900 : 180)) { float secs = (sceKernelGetSystemTimeWide() - t0) / 1000000.0f; printf("AUTOTEST %d: 150 frames in %.2f emulated s (%.1f fps), heap used %d KB, tris %d, calls %d\n", AUTOTEST, secs, 150 / secs, mallinfo().uordblks/1024, gfx_frame_tris, gfx_frame_calls); running = 0; }
+    if (frame >= (AUTOTEST == 6 ? 900 : 180)) { float secs = (sceKernelGetSystemTimeWide() - t0) / 1000000.0f; printf("builds %d\n", world_builds); printf("AUTOTEST %d: 150 frames in %.2f emulated s (%.1f fps), heap used %d KB, tris %d, calls %d\n", AUTOTEST, secs, 150 / secs, mallinfo().uordblks/1024, gfx_frame_tris, gfx_frame_calls); running = 0; }
     frame++;
 #endif
     Pad p = { lx, ly, b, b & ~prev }; prev = b;
