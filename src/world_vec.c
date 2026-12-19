@@ -624,7 +624,8 @@ static void build_fillets(Scratch*c,int cx,int cz){
 #define SKIPG_CHECK(g)
 #endif
 int world_builds, world_fail, world_fi[3];
-static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++;
+static int g_empty;
+static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empty=0;
   Scratch*c=&sc;
   for(int i=0;i<G_N;i++){ c->g[i].n=0; c->g[i].gnd=1; c->g[i].dev=i!=G_WATER; c->g[i].lift=i<=G_ROCK?0.0f:(i==G_WALK?0.07f:i==G_PAINT?0.15f:i==G_RAIL?0.11f:i==G_WATER?0.08f:0.11f); } for(int i=0;i<=S_N;i++)c->s[i].n=0;
   float x0=cx*CH,z0=cz*CH; int near=lod==0;
@@ -686,7 +687,7 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++;
   /* copy into one block */
   int total=0; for(int i=0;i<NBK;i++){ const Bk*k=i<G_N?&c->g[i]:&c->s[i-G_N]; total+=k->n; }
   cache_bytes-=dst->total; free(dst->buf); dst->buf=NULL; dst->total=0; memset(dst->cnt,0,sizeof dst->cnt);
-  int bytes=total*(int)sizeof(Vtx); if(!total||bytes>CHUNK_BYTES){ world_fail++; world_fi[0]=1; world_fi[1]=bytes; return; }
+  int bytes=total*(int)sizeof(Vtx); if(!total){ g_empty=1; return; } if(bytes>CHUNK_BYTES){ world_fail++; world_fi[0]=1; world_fi[1]=bytes; return; }
   while(cache_bytes+bytes>CHUNK_BYTES){ if(!drop_oldest(dst)){ world_fail++; world_fi[0]=2; world_fi[1]=bytes; world_fi[2]=cache_bytes; return; } }
   while(!(dst->buf=malloc(bytes))){ if(!drop_oldest(dst)){ world_fail++; return; } }
   dst->total=bytes; cache_bytes+=bytes;
@@ -700,7 +701,7 @@ static Chunk* get_chunk(int cx,int cz,int lod,int tk,int*budget){
   if(c){ c->used=frame_no; return c; }
   if(!old||old->used==frame_no||*budget<=0) return NULL;
   (*budget)--; old->key=key; old->lod=lod; old->tintk=tk; old->used=frame_no; build_chunk(old,cx,cz,lod);
-  if(!old->buf){ old->used=0; return NULL; }
+  if(!old->buf){ if(g_empty) return old; old->used=0; return NULL; }
   return old; }
 
 float world_view_range(void){ float view=world_R*5.5f; if(view<150) view=150; if(view>220) view=220; return view; }
