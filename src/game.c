@@ -13,7 +13,7 @@ static void cops_shoot(void*c,float dt,float dist);
 typedef struct { int kind, ai, used; V3 p; float yaw, v, steer, spin, hp, roll, pitch; int na, nb; float t, wait; uint32_t col; int mdl; float lane; float flash; float wreck_t; float shoot; } Car;
 #define NPC_N 19
 #ifndef NPC_USE
-#define NPC_USE 19
+#define NPC_USE 18
 #endif
 typedef struct { int used; V3 p; float yaw, walk, hp, turn, down, speed; int look; int cloth; int flee; } Ped;
 static const char *good_name[N_GOODS]={"COKE","SPEED","ACID","SHROOMS","WEED","LUDES","HEROIN"};

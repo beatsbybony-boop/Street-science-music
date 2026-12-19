@@ -18,7 +18,6 @@ jobs:
             mkdir -p out/t$n && cp EBOOT.PBP out/t$n/
             psp-size *.elf > out/t$n/size.txt; psp-nm -n *.elf > out/t$n/syms.txt
           done
-          for v in 18 19; do rm -f src/*.o *.elf EBOOT.PBP; make -j2 XCF="-DAUTOTEST=1 -DNPC_USE=$v -DNPC_NOSTYLE" >/dev/null; mkdir -p out/v$v && cp EBOOT.PBP out/v$v/; done
           rm -f src/*.o *.elf EBOOT.PBP
           make -j2 XCF="-DAUTOTEST=6" >/dev/null
           mkdir -p out/t6/music && cp EBOOT.PBP out/t6/ && cp assets/music/track02.mp3 assets/music/track03.mp3 assets/music/track05.mp3 assets/music/track10.mp3 out/t6/music/
@@ -55,7 +54,6 @@ jobs:
           for n in 1 2 3; do
             ./ppsspp-build/PPSSPPHeadless --graphics=software --timeout=300 --screenshot-save=res/shot$n.png out/t$n/EBOOT.PBP > res/log$n.txt 2>&1 || echo "exit $?" >> res/log$n.txt
           done
-          for v in 18 19; do ./ppsspp-build/PPSSPPHeadless --graphics=software --timeout=120 out/v$v/EBOOT.PBP > res/logv$v.txt 2>&1 || true; done
           (cd out/t6 && $OLDPWD/ppsspp-build/PPSSPPHeadless --graphics=software --timeout=120 $PWD/EBOOT.PBP > ../../res/log6.txt 2>&1 || echo "exit $?" >> ../../res/log6.txt)
           for k in 0 1 2 3 4 5 6 7 8 9 10 11; do
             ./ppsspp-build/PPSSPPHeadless --graphics=software --timeout=120 --screenshot-save=res/spot$k.png out/s$k/EBOOT.PBP > res/logspot$k.txt 2>&1 || true
