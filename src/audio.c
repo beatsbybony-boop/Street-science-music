@@ -1,6 +1,9 @@
 /* MP3 music streamer for PSP. Tracks live in music/trackNN.mp3 next to the EBOOT. */
 #include "audio.h"
 #ifdef __PSP__
+#include <math.h>
+#endif
+#ifdef __PSP__
 #include <pspkernel.h>
 #include <pspaudio.h>
 #include <pspmp3.h>
