@@ -16,7 +16,7 @@
 #endif
 #endif
 extern int tex_shadow, tex_font, tex_glow;
-extern float daylight; extern int world_R; extern int world_builds; extern int world_fail;                 /* 1 = day, 0 = night */
+extern float daylight; extern int world_R; extern int world_builds; extern int world_fail; extern int world_fi[3];                 /* 1 = day, 0 = night */
 void world_init(void);
 void world_draw(V3 eye, V3 fwd, float time_s);
 float world_view_range(void);

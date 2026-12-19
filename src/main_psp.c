@@ -50,7 +50,7 @@ int main(int argc, char **argv) {
     if (AUTOTEST == 4) { if (frame == 5) b = B_TRI; if (frame == 150) { game_debug_open_trade_at(1); game_debug_trade_message("NEW DAY","TOWN IS FLOODED WITH WEED. DIRT CHEAP.",NULL); } }
     if (AUTOTEST == 6 && frame == 120) game_debug_enter_car();
     if (frame == 30) t0 = sceKernelGetSystemTimeWide();
-    if (frame >= (AUTOTEST == 6 ? 900 : 180)) { float secs = (sceKernelGetSystemTimeWide() - t0) / 1000000.0f; printf("builds %d fail %d\n", world_builds, world_fail); printf("AUTOTEST %d: 150 frames in %.2f emulated s (%.1f fps), heap used %d KB, tris %d, calls %d\n", AUTOTEST, secs, 150 / secs, mallinfo().uordblks/1024, gfx_frame_tris, gfx_frame_calls); running = 0; }
+    if (frame >= (AUTOTEST == 6 ? 900 : 180)) { float secs = (sceKernelGetSystemTimeWide() - t0) / 1000000.0f; printf("builds %d fail %d path %d bytes %d cache %d\n", world_builds, world_fail, world_fi[0], world_fi[1], world_fi[2]); printf("AUTOTEST %d: 150 frames in %.2f emulated s (%.1f fps), heap used %d KB, tris %d, calls %d\n", AUTOTEST, secs, 150 / secs, mallinfo().uordblks/1024, gfx_frame_tris, gfx_frame_calls); running = 0; }
     frame++;
 #endif
     float rx = 0, ry = 0; int rs = (pad.Rsrv[0] | pad.Rsrv[1]) != 0; if (rs) { rx = ((int)pad.Rsrv[0] - 128) / 128.0f; ry = ((int)pad.Rsrv[1] - 128) / 128.0f; if (rx > -0.25f && rx < 0.25f) rx = 0; if (ry > -0.25f && ry < 0.25f) ry = 0; }
