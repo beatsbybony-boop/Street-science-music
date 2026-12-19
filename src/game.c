@@ -607,7 +607,7 @@ static void draw_marker(V3 p,float tm,uint32_t col){ int n=14; Vtx*v=gfx_alloc(n
 static void tile_rgb(int x,int y,int*r,int*g,int*b){ if(x<0||y<0||x>=MAP_W||y>=MAP_H){*r=20;*g=24;*b=34;return;} if(MAP_HT(x,y)){*r=90;*g=84;*b=96;return;} int gg=MAP_GROUND(x,y); if(tile_road(x,y)){*r=200;*g=196;*b=170;return;} if(tile_water(x,y)){*r=60;*g=100;*b=170;return;} if(gg==T_GRASS||gg==T_PARK||gg==T_TURF_A||gg==T_TURF_B){*r=64;*g=104;*b=64;return;} if(gg==T_RAIL){*r=120;*g=70;*b=50;return;} *r=130;*g=130;*b=134; }
 static void outline_text(int x,int y,const char*t,uint32_t c,int sc){ draw_text(x+sc,y+sc,t,RGBA(0,0,0,255),sc); draw_text(x-sc,y+sc,t,RGBA(0,0,0,255),sc); draw_text(x+sc,y-sc,t,RGBA(0,0,0,255),sc); draw_text(x-sc,y-sc,t,RGBA(0,0,0,255),sc); draw_text(x,y,t,c,sc); }
 static void draw_radar(float cx,float cy,float rad,float yaw){
-  int N=46; float cell=rad*2/N; Vtx*v=gfx_alloc(N*N*6); if(!v) return; int k=0; V3 c=pl.car>=0?cars[pl.car].p:pl.p; float sy=sinf(yaw),cy2=cosf(yaw); float range=75;
+  int N=34; float cell=rad*2/N; Vtx*v=gfx_alloc(N*N*6); if(!v) return; int k=0; V3 c=pl.car>=0?cars[pl.car].p:pl.p; float sy=sinf(yaw),cy2=cosf(yaw); float range=75;
   for(int j=0;j<N;j++)for(int i=0;i<N;i++){ float sx=(i+0.5f-N/2)*cell,sz=(j+0.5f-N/2)*cell; if(sx*sx+sz*sz>rad*rad) continue; float fx=sx/rad*range,fz=sz/rad*range; /* screen up = forward(+yaw) */
     float rx=-cy2,rz=sy; /* screen right vector in world (x,z) = (-cos,sin) */ float fxv=sy,fzv=cy2; float wxx=c.x+rx*fx+fxv*(-fz),wzz=c.z+rz*fx+fzv*(-fz);
     int r,g,b; tile_rgb((int)floorf(wxx/TS),(int)floorf(wzz/TS),&r,&g,&b); uint32_t col=RGBA(r,g,b,255); float x0=cx+sx-cell/2,y0=cy+sz-cell/2,x1=x0+cell+0.6f,y1=y0+cell+0.6f;
