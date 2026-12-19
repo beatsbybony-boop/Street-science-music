@@ -22,7 +22,7 @@ int main(int argc, char **argv) {
   sceCtrlSetSamplingCycle(0); sceCtrlSetSamplingMode(PSP_CTRL_MODE_ANALOG);
   gfx_init(); game_init();
 #if !defined(AUTOTEST) || AUTOTEST == 6
-  audio_init();
+  audio_init(argc > 0 ? argv[0] : NULL);
 #endif
 #ifndef AUTOTEST
   game_open_menu();

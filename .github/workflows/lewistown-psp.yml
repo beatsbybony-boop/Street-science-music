@@ -11,7 +11,7 @@ jobs:
       - name: Build game and autotest EBOOTs
         run: |
           mkdir -p out/game
-          make -j2 >/dev/null && cp EBOOT.PBP out/game/
+          make -j2 MUSIC=1 >/dev/null && cp EBOOT.PBP out/game/
           for n in 1 2 3; do
             rm -f src/*.o *.elf EBOOT.PBP
             make -j2 XCF="-DAUTOTEST=$n" >/dev/null
@@ -19,8 +19,8 @@ jobs:
             psp-size *.elf > out/t$n/size.txt; psp-nm -n *.elf > out/t$n/syms.txt
           done
           rm -f src/*.o *.elf EBOOT.PBP
-          make -j2 XCF="-DAUTOTEST=6" >/dev/null
-          mkdir -p out/t6/music && cp EBOOT.PBP out/t6/ && cp assets/music/track02.mp3 assets/music/track03.mp3 assets/music/track05.mp3 assets/music/track10.mp3 out/t6/music/
+          make -j2 MUSIC=1 XCF="-DAUTOTEST=6" >/dev/null
+          mkdir -p out/t6 && cp EBOOT.PBP out/t6/
           for k in 0 1 2 3 4 5 6 7 8 9 10 11; do
             rm -f src/main_psp.o *.elf EBOOT.PBP
             make -j2 XCF="-DAUTOTEST=5 -DSPOT=$k" >/dev/null
