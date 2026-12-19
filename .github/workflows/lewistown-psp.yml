@@ -54,7 +54,7 @@ jobs:
           for n in 1 2 3; do
             ./ppsspp-build/PPSSPPHeadless --graphics=software --timeout=300 --screenshot-save=res/shot$n.png out/t$n/EBOOT.PBP > res/log$n.txt 2>&1 || echo "exit $?" >> res/log$n.txt
           done
-          (cd out/t6 && ../../ppsspp-build/PPSSPPHeadless --graphics=software --timeout=120 EBOOT.PBP > ../../res/log6.txt 2>&1 || echo "exit $?" >> ../../res/log6.txt)
+          (cd out/t6 && $OLDPWD/ppsspp-build/PPSSPPHeadless --graphics=software --timeout=120 $PWD/EBOOT.PBP > ../../res/log6.txt 2>&1 || echo "exit $?" >> ../../res/log6.txt)
           for k in 0 1 2 3 4 5 6 7 8 9 10 11; do
             ./ppsspp-build/PPSSPPHeadless --graphics=software --timeout=120 --screenshot-save=res/spot$k.png out/s$k/EBOOT.PBP > res/logspot$k.txt 2>&1 || true
           done
