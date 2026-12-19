@@ -689,7 +689,7 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empt
   cache_bytes-=dst->total; free(dst->buf); dst->buf=NULL; dst->total=0; memset(dst->cnt,0,sizeof dst->cnt);
   int bytes=total*(int)sizeof(Vtx); if(!total){ g_empty=1; return; } if(bytes>CHUNK_BYTES){ world_fail++; world_fi[0]=1; world_fi[1]=bytes; return; }
   while(cache_bytes+bytes>CHUNK_BYTES){ if(!drop_oldest(dst)){ world_fail++; world_fi[0]=2; world_fi[1]=bytes; world_fi[2]=cache_bytes; return; } }
-  while(!(dst->buf=malloc(bytes))){ if(!drop_oldest(dst)){ world_fail++; return; } }
+  while(!(dst->buf=malloc(bytes))){ if(!drop_oldest(dst)){ world_fail++; world_fi[0]=3; world_fi[1]=bytes; world_fi[2]=cache_bytes; return; } }
   dst->total=bytes; cache_bytes+=bytes;
   int at=0; for(int i=0;i<NBK;i++){ const Bk*k=i<G_N?&c->g[i]:&c->s[i-G_N]; dst->off[i]=at; dst->cnt[i]=k->n; if(k->n) memcpy(dst->buf+at,k->v,k->n*sizeof(Vtx)); at+=k->n; }
   gfx_static_ready(dst->buf,total);
