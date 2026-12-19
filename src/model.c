@@ -5,11 +5,11 @@ int mdl_detail=2;
 int hum_style=0;
 static int need(Mesh*m,int k){ if(m->n+k>m->cap){ int nc=(m->cap?m->cap*2:256); while(nc<m->n+k)nc*=2;
     V3*np=realloc(m->p,nc*sizeof(V3)); if(!np){ mesh_free(m); return 0; } m->p=np;
-    V3*nn=realloc(m->nm,nc*sizeof(V3)); if(!nn){ mesh_free(m); return 0; } m->nm=nn;
+    int8_t*nn=realloc(m->nm,nc*4); if(!nn){ mesh_free(m); return 0; } m->nm=nn;
     uint32_t*nc2=realloc(m->c,nc*4); if(!nc2){ mesh_free(m); return 0; } m->c=nc2;
-    float*ns=realloc(m->spec,nc*4); if(!ns){ mesh_free(m); return 0; } m->spec=ns; m->cap=nc; } return 1; }
-void mesh_free(Mesh*m){ free(m->p);free(m->nm);free(m->c);free(m->spec);memset(m,0,sizeof*m); }
-static void pv(Mesh*m,V3 p,V3 n,uint32_t c,float sp){ if(!m->p||m->n>=m->cap) return; m->p[m->n]=p;m->nm[m->n]=n;m->c[m->n]=c;m->spec[m->n]=sp;m->n++; }
+    m->cap=nc; } return 1; }
+void mesh_free(Mesh*m){ free(m->p);free(m->nm);free(m->c);memset(m,0,sizeof*m); }
+static void pv(Mesh*m,V3 p,V3 n,uint32_t c,float sp){ if(!m->p||m->n>=m->cap) return; m->p[m->n]=p;{ int8_t*q=&m->nm[m->n*4]; q[0]=(int8_t)lrintf(n.x*127); q[1]=(int8_t)lrintf(n.y*127); q[2]=(int8_t)lrintf(n.z*127); q[3]=sp<0?-1:(int8_t)lrintf(fminf(sp,1.0f)*120); } m->c[m->n]=c;m->n++; }
 static void tri(Mesh*m,V3 a,V3 na,V3 b,V3 nb,V3 c,V3 nc,uint32_t col,float sp){ if(!need(m,3)) return; pv(m,a,na,col,sp);pv(m,b,nb,col,sp);pv(m,c,nc,col,sp); }
 void m_quad(Mesh*m,V3 a,V3 b,V3 c,V3 d,uint32_t col,float sp){ V3 n=v3norm(v3cross(v3sub(b,a),v3sub(c,a))); tri(m,a,n,b,n,c,n,col,sp); tri(m,a,n,c,n,d,n,col,sp); }
 static void quad_n(Mesh*m,V3 a,V3 b,V3 c,V3 d,V3 na,V3 nb,V3 nc,V3 nd,uint32_t col,float sp){ tri(m,a,na,b,nb,c,nc,col,sp); tri(m,a,na,c,nc,d,nd,col,sp); }
@@ -53,7 +53,7 @@ void mesh_draw(const Mesh*m,const float*M,float amb,float tr,float tg,float tb){
   if(!m->n) return; Vtx*v=gfx_alloc(m->n); if(!v) return; gfx_model(M); gfx_tex(-1);
   /* dot(M*n,SUN) == dot(n,transpose(M)*SUN) */
   V3 ls=v3(M[0]*SUN.x+M[1]*SUN.y+M[2]*SUN.z, M[4]*SUN.x+M[5]*SUN.y+M[6]*SUN.z, M[8]*SUN.x+M[9]*SUN.y+M[10]*SUN.z);
-  for(int i=0;i<m->n;i++){ float lam=v3dot(m->nm[i],ls); if(lam<0)lam=0; uint32_t c=m->c[i]; float sp=m->spec[i];
+  for(int i=0;i<m->n;i++){ const int8_t*q=&m->nm[i*4]; float lam=(q[0]*ls.x+q[1]*ls.y+q[2]*ls.z)*(1.0f/127.0f); if(lam<0)lam=0; uint32_t c=m->c[i]; float sp=q[3]<0?-1.0f:q[3]*(1.0f/120.0f);
     float k=amb+0.8f*lam, r=(c&255)*k*tr,g=((c>>8)&255)*k*tg,b=((c>>16)&255)*k*tb;
     if(sp<0){ r=(c&255);g=((c>>8)&255);b=((c>>16)&255); } else if(sp>0){ float s=sp*255*lam*lam*lam*lam; r+=s;g+=s;b+=s; }
     v[i].x=m->p[i].x;v[i].y=m->p[i].y;v[i].z=m->p[i].z;v[i].u=v[i].v=0; v[i].col=RGBA(r>255?255:(int)r,g>255?255:(int)g,b>255?255:(int)b,255); }
@@ -206,4 +206,4 @@ void draw_car(const CarModel*c,V3 pos,float yaw,float roll,float pitch,float spi
     if(!right){ mat_roty(Fl,3.14159265f); mat_mul(B,A,Fl); mat_mul(B,B,Sp); }
     mat_mul(M,M0,B); mesh_draw(&c->wheel,M,amb,1,1,1); } }
 
-void mesh_trim(Mesh*m){ if(!m->p||m->cap<=m->n||m->n<=0) return; int n=m->n; V3*p=realloc(m->p,n*sizeof(V3)); if(p) m->p=p; V3*q=realloc(m->nm,n*sizeof(V3)); if(q) m->nm=q; uint32_t*c=realloc(m->c,n*sizeof(uint32_t)); if(c) m->c=c; float*s=realloc(m->spec,n*sizeof(float)); if(s) m->spec=s; m->cap=n; }
+void mesh_trim(Mesh*m){ if(!m->p||m->cap<=m->n||m->n<=0) return; int n=m->n; V3*p=realloc(m->p,n*sizeof(V3)); if(p) m->p=p; int8_t*q=realloc(m->nm,n*4); if(q) m->nm=q; uint32_t*c=realloc(m->c,n*sizeof(uint32_t)); if(c) m->c=c; m->cap=n; }
