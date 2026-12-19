@@ -53,8 +53,8 @@ int main(int argc, char **argv) {
     if (frame >= (AUTOTEST == 6 ? 900 : 180)) { float secs = (sceKernelGetSystemTimeWide() - t0) / 1000000.0f; printf("builds %d\n", world_builds); printf("AUTOTEST %d: 150 frames in %.2f emulated s (%.1f fps), heap used %d KB, tris %d, calls %d\n", AUTOTEST, secs, 150 / secs, mallinfo().uordblks/1024, gfx_frame_tris, gfx_frame_calls); running = 0; }
     frame++;
 #endif
-    float rx = 0, ry = 0; if (pad.Rsrv[0] | pad.Rsrv[1]) { rx = ((int)pad.Rsrv[0] - 128) / 128.0f; ry = ((int)pad.Rsrv[1] - 128) / 128.0f; if (rx > -0.25f && rx < 0.25f) rx = 0; if (ry > -0.25f && ry < 0.25f) ry = 0; }
-    Pad p = { lx, ly, b, b & ~prev, rx, ry }; prev = b;
+    float rx = 0, ry = 0; int rs = (pad.Rsrv[0] | pad.Rsrv[1]) != 0; if (rs) { rx = ((int)pad.Rsrv[0] - 128) / 128.0f; ry = ((int)pad.Rsrv[1] - 128) / 128.0f; if (rx > -0.25f && rx < 0.25f) rx = 0; if (ry > -0.25f && ry < 0.25f) ry = 0; }
+    Pad p = { lx, ly, b, b & ~prev, rx, ry, rs }; prev = b;
     u64 now = sceKernelGetSystemTimeWide(); float dt = (now - last) / 1000000.0f; last = now;
 #ifdef AUTOTEST
     dt = 1.0f / 30.0f;

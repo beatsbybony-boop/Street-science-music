@@ -1,7 +1,7 @@
 #ifndef GAME_H
 #define GAME_H
 enum { B_CROSS=1,B_CIRCLE=2,B_SQUARE=4,B_TRI=8,B_L=16,B_R=32,B_START=64,B_SELECT=128,B_UP=256,B_DOWN=512,B_LEFT=1024,B_RIGHT=2048 };
-typedef struct { float lx, ly; unsigned held, pressed; float rx, ry; } Pad;
+typedef struct { float lx, ly; unsigned held, pressed; float rx, ry; int rs; } Pad;
 void game_init(void);
 void game_open_menu(void);
 void game_frame(const Pad*p, float dt);

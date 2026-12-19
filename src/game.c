@@ -39,13 +39,14 @@ typedef struct { V3 p, v; float t; } Fl; static Fl fl[28]; static V3 ctr_o[4], c
 static float heat, heat_quiet, gtime=17.6f*60, cam_yaw=3.14159f, cam_dist=5.2f; static int state; static int menu_sel, menu_pw, save_found, opt_sel, opt_ret, opt_mus=8, opt_sfx=8;
 static void opts_save(void){ FILE*f=fopen("settings.dat","wb"); if(f){ fwrite(&opt_mus,4,1,f); fwrite(&opt_sfx,4,1,f); fclose(f); } }
 static void opts_load(void){ FILE*f=fopen("settings.dat","rb"); int a,b; if(f){ if(fread(&a,4,1,f)==1&&fread(&b,4,1,f)==1&&a>=0&&a<=10&&b>=0&&b<=10){ opt_mus=a; opt_sfx=b; } fclose(f); } audio_volume(opt_mus); audio_sfx_volume(opt_sfx); }
-static void do_opt_input(const Pad*p){ if(p->pressed&B_UP) opt_sel=(opt_sel+2)%3; if(p->pressed&B_DOWN) opt_sel=(opt_sel+1)%3; if(p->pressed&(B_UP|B_DOWN|B_LEFT|B_RIGHT)) sfx_play(SFX_CLICK,0.8f);
+static int opt_rs; static float opt_rx,opt_ry;
+static void do_opt_input(const Pad*p){ opt_rs=p->rs; opt_rx=p->rx; opt_ry=p->ry; if(p->pressed&B_UP) opt_sel=(opt_sel+2)%3; if(p->pressed&B_DOWN) opt_sel=(opt_sel+1)%3; if(p->pressed&(B_UP|B_DOWN|B_LEFT|B_RIGHT)) sfx_play(SFX_CLICK,0.8f);
   int d=((p->pressed&B_RIGHT)?1:0)-((p->pressed&B_LEFT)?1:0); if(d){ if(opt_sel==0){ opt_mus+=d; if(opt_mus<0)opt_mus=0; if(opt_mus>10)opt_mus=10; audio_volume(opt_mus); } else if(opt_sel==1){ opt_sfx+=d; if(opt_sfx<0)opt_sfx=0; if(opt_sfx>10)opt_sfx=10; audio_sfx_volume(opt_sfx); sfx_play(SFX_PISTOL,0.7f); } }
   if((p->pressed&B_CIRCLE)||((p->pressed&(B_CROSS|B_START))&&opt_sel==2)){ opts_save(); state=opt_ret; } }
 static void draw_opts(void){ draw_rect(0,0,SCR_W,SCR_H,RGBA(8,6,22,238)); const char*t="OPTIONS"; draw_text(SCR_W/2-text_w(t,3)/2,36,t,RGBA(255,225,60,255),3);
   const char*nm[3]={"MUSIC VOLUME","EFFECTS VOLUME","BACK"}; for(int i=0;i<3;i++){ int y=100+i*40; int sel=i==opt_sel; if(sel) draw_rect(70,y-8,SCR_W-140,30,RGBA(70,40,130,230)); draw_text(86,y,nm[i],sel?RGBA(255,230,90,255):RGBA(225,225,240,255),2);
     if(i<2){ int v=i?opt_sfx:opt_mus; for(int k=0;k<10;k++) draw_rect(320+k*16,y+2,12,14,k<v?RGBA(120,255,120,255):RGBA(60,60,90,255)); } }
-  t="LEFT/RIGHT ADJUST   O BACK"; draw_text(SCR_W/2-text_w(t,1)/2,SCR_H-26,t,RGBA(170,180,210,255),1); } static int state; /* 0 play 1 trade 2 end 3 busted/wasted */
+  { char rb[64]; if(opt_rs) snprintf(rb,64,"RIGHT STICK: DETECTED  X %+.2f  Y %+.2f",opt_rx,opt_ry); else snprintf(rb,64,"RIGHT STICK: NOT DETECTED - D-PAD TURNS CAMERA"); draw_text(86,226,rb,opt_rs?RGBA(120,255,120,255):RGBA(255,170,90,255),1); } t="LEFT/RIGHT ADJUST   O BACK"; draw_text(SCR_W/2-text_w(t,1)/2,SCR_H-26,t,RGBA(170,180,210,255),1); } static int state; /* 0 play 1 trade 2 end 3 busted/wasted */
 static int paused;
 static char msg[3][64]; static float msg_t; static int cursor; static char banner[64]; static float banner_t;
 static float shake, busted_t; static int spot_near=-1; static uint32_t seed=7;
@@ -510,6 +511,10 @@ static void ped_update(Ped*p,float dt){
   int okt=0; if(tx>=0&&ty>=0&&tx<MAP_W&&ty<MAP_H){ int tg=MAP_GROUND(tx,ty); okt=tile_walk(tx,ty)||(tile_road(tx,ty)&&(tg==T_XWALK_H||tg==T_XWALK_V))||(tg==T_GRASS&&!MAP_HT(tx,ty)); } if(!okt||solid_at(nx,nz)){ p->yaw+=2.0f+RF(); } else { p->p.x=nx;p->p.z=nz; p->p.y=ground_y(nx,nz);} p->walk+=sp*dt*3.2f;
   if(!p->keep&&v3len(v3sub(p->p,pl.p))>90) p->used=0; }
 /* ---------- player ---------- */
+static uint16_t spotm[6][2], svcm[5][2]; /* marker/interaction points moved off the roadway onto the nearest sidewalk */
+static void snap_point(const uint16_t*in,uint16_t*out){ int x=in[0],y=in[1]; out[0]=in[0]; out[1]=in[1]; if(!tile_road(x,y)&&tile_walk(x,y)) return;
+  for(int r=1;r<=14;r++){ int bx=-1,by=-1,bd=1<<30; for(int dy=-r;dy<=r;dy++)for(int dx=-r;dx<=r;dx++){ if(abs(dx)!=r&&abs(dy)!=r) continue; int tx=x+dx,ty=y+dy; if(tx<0||ty<0||tx>=MAP_W||ty>=MAP_H) continue; if(!tile_walk(tx,ty)||tile_road(tx,ty)||MAP_HT(tx,ty)) continue; int d=dx*dx+dy*dy; if(d<bd){ bd=d; bx=tx; by=ty; } } if(bx>=0){ out[0]=bx; out[1]=by; return; } } }
+static void snap_init(void){ for(int i=0;i<6;i++) snap_point(spot_pos[i],spotm[i]); for(int i=0;i<5;i++) snap_point(svc_pos[i],svcm[i]); }
 static V3 house_pos(void){ return tilev(svc_pos[3][0]+0.5f,svc_pos[3][1]+2.5f); }
 static void respawn(V3 at){ pl.p=at; pl.car=-1; pl.hp=100; pl.dead=0; heat=0; for(int i=0;i<N_CARS;i++) if(cars[i].ai==AI_COP) cars[i].used=0; }
 static void roll_prices(void){ for(int s=0;s<6;s++)for(int g=0;g<N_GOODS;g++){ int p=glo[g]+R()%(ghi[g]-glo[g]+1); p=p*gbias[s][g]/100; G.price[s][g]=R()%100<16?0:p; } }
@@ -584,7 +589,7 @@ hst[i]
     m_box(&wmesh[W_FLAME],v3(0,-0.2f,-0.1f),v3(0.14f,0.28f,0.14f),RGBA(190,40,36,255)); m_box(&wmesh[W_FLAME],v3(0,0,0.3f),v3(0.035f,0.035f,0.5f),RGBA(190,194,202,255)); m_box(&wmesh[W_FLAME],v3(0,0,0.58f),v3(0.055f,0.055f,0.06f),RGBA(240,140,30,255));
     m_box(&wmesh[W_ROCKET],v3(0,0.05f,0.2f),v3(0.11f,0.11f,0.9f),RGBA(84,96,64,255)); m_box(&wmesh[W_ROCKET],v3(0,0.05f,-0.25f),v3(0.14f,0.14f,0.08f),dk); m_box(&wmesh[W_ROCKET],v3(0,0.15f,0.1f),v3(0.03f,0.05f,0.05f),dk); }
   G.cash=2000; G.debt=5500; G.day=1; G.space=100; G.last_spot=-1; roll_prices(); { for(int i=0;i<N_MODELS;i++){ mesh_trim(&models[i].body); mesh_trim(&models[i].wheel); mesh_trim(&models_far[i].body); mesh_trim(&models_far[i].wheel); } for(int i=0;i<NPC_N;i++) for(int j=0;j<BONY_N;j++){ mesh_trim(&npc[i].part[j]); mesh_trim(&npc_far[i].part[j]); } for(int j=0;j<BONY_N;j++) mesh_trim(&bony.part[j]); for(int i=0;i<W_N;i++) mesh_trim(&wmesh[i]); } save_found=load_game(); opts_load();
-  respawn(house_pos()); pl.yaw=3.14159f; cam_yaw=3.14159f;
+  snap_init(); respawn(house_pos()); pl.yaw=3.14159f; cam_yaw=3.14159f;
   int road_node=0; float road_dist=1.0e9f; for(int n=0;n<N_NODES;n++){ V3 q=tilev(node_pos[n][0]/NODE_SUB,node_pos[n][1]/NODE_SUB); float d=v3len(v3sub(q,pl.p)); if(d<road_dist){road_dist=d;road_node=n;} } int road_next=-1; float road_len=-1; for(int k=0;k<6;k++){ int n=node_link[road_node][k]; if(n<0)continue; V3 q=tilev(node_pos[n][0]/NODE_SUB,node_pos[n][1]/NODE_SUB); float d=v3len(v3sub(q,tilev(node_pos[road_node][0]/NODE_SUB,node_pos[road_node][1]/NODE_SUB))); if(d>road_len){road_len=d;road_next=n;} } V3 car_spawn=tilev(node_pos[road_node][0]/NODE_SUB,node_pos[road_node][1]/NODE_SUB),car_dir=v3(0,0,1); if(road_next>=0){ V3 q=tilev(node_pos[road_next][0]/NODE_SUB,node_pos[road_next][1]/NODE_SUB); car_dir=v3norm(v3sub(q,car_spawn)); } V3 lane_off=v3(-car_dir.z*1.8f,0,car_dir.x*1.8f); car_spawn=v3add(car_spawn,lane_off); if(solid_at(car_spawn.x,car_spawn.z))car_spawn=v3sub(car_spawn,v3mul(lane_off,2)); Car*c=car_new(CK_LOWRIDER,AI_PARKED,car_spawn,atan2f(car_dir.x,car_dir.z),RGBA(122,52,170,255)); if(c)c->mdl=9;
   for(int i=0;i<N_PARKED;i++){ Car*pc=car_new(parked_pos[i][0]==2?CK_PICKUP:CK_SEDAN,AI_PARKED,tilev(parked_pos[i][1]+0.5f,parked_pos[i][2]+0.5f),parked_pos[i][3]*6.2831853f/4096,carcol[i%8]); }
 }
@@ -602,17 +607,17 @@ static void draw_marker(V3 p,float tm,uint32_t col){ int n=14; Vtx*v=gfx_alloc(n
 static void tile_rgb(int x,int y,int*r,int*g,int*b){ if(x<0||y<0||x>=MAP_W||y>=MAP_H){*r=20;*g=24;*b=34;return;} if(MAP_HT(x,y)){*r=90;*g=84;*b=96;return;} int gg=MAP_GROUND(x,y); if(tile_road(x,y)){*r=200;*g=196;*b=170;return;} if(tile_water(x,y)){*r=60;*g=100;*b=170;return;} if(gg==T_GRASS||gg==T_PARK||gg==T_TURF_A||gg==T_TURF_B){*r=64;*g=104;*b=64;return;} if(gg==T_RAIL){*r=120;*g=70;*b=50;return;} *r=130;*g=130;*b=134; }
 static void outline_text(int x,int y,const char*t,uint32_t c,int sc){ draw_text(x+sc,y+sc,t,RGBA(0,0,0,255),sc); draw_text(x-sc,y+sc,t,RGBA(0,0,0,255),sc); draw_text(x+sc,y-sc,t,RGBA(0,0,0,255),sc); draw_text(x-sc,y-sc,t,RGBA(0,0,0,255),sc); draw_text(x,y,t,c,sc); }
 static void draw_radar(float cx,float cy,float rad,float yaw){
-  int N=26; float cell=rad*2/N; Vtx*v=gfx_alloc(N*N*6); if(!v) return; int k=0; V3 c=pl.car>=0?cars[pl.car].p:pl.p; float sy=sinf(yaw),cy2=cosf(yaw); float range=75;
+  int N=46; float cell=rad*2/N; Vtx*v=gfx_alloc(N*N*6); if(!v) return; int k=0; V3 c=pl.car>=0?cars[pl.car].p:pl.p; float sy=sinf(yaw),cy2=cosf(yaw); float range=75;
   for(int j=0;j<N;j++)for(int i=0;i<N;i++){ float sx=(i+0.5f-N/2)*cell,sz=(j+0.5f-N/2)*cell; if(sx*sx+sz*sz>rad*rad) continue; float fx=sx/rad*range,fz=sz/rad*range; /* screen up = forward(+yaw) */
     float rx=-cy2,rz=sy; /* screen right vector in world (x,z) = (-cos,sin) */ float fxv=sy,fzv=cy2; float wxx=c.x+rx*fx+fxv*(-fz),wzz=c.z+rz*fx+fzv*(-fz);
     int r,g,b; tile_rgb((int)floorf(wxx/TS),(int)floorf(wzz/TS),&r,&g,&b); uint32_t col=RGBA(r,g,b,255); float x0=cx+sx-cell/2,y0=cy+sz-cell/2,x1=x0+cell+0.6f,y1=y0+cell+0.6f;
     v[k++]=(Vtx){0,0,col,x0,y0,0};v[k++]=(Vtx){0,0,col,x1,y0,0};v[k++]=(Vtx){0,0,col,x1,y1,0};v[k++]=(Vtx){0,0,col,x0,y0,0};v[k++]=(Vtx){0,0,col,x1,y1,0};v[k++]=(Vtx){0,0,col,x0,y1,0}; }
   draw_poly_fan(cx,cy,rad+3.5f,28,RGBA(18,18,22,255),0,6.2831853f); draw_poly_fan(cx,cy,rad+2.0f,28,RGBA(235,235,238,255),0,6.2831853f); draw_poly_fan(cx,cy,rad,28,RGBA(20,24,34,255),0,6.2831853f); gfx_tex(-1); gfx_tris(v,k);
   #define BLIP(wx,wz,col,sz) { float dx=(wx)-c.x,dz=(wz)-c.z; float sxx=(-cy2*dx+sy*dz)/range*rad, syy=-(sy*dx+cy2*dz)/range*rad; float dd=sqrtf(sxx*sxx+syy*syy); if(dd>rad-3){ sxx*=(rad-3)/dd; syy*=(rad-3)/dd; } draw_rect(cx+sxx-(sz)/2,cy+syy-(sz)/2,sz,sz,col); }
-  for(int s=0;s<6;s++) BLIP(spot_pos[s][0]*TS+TS/2,spot_pos[s][1]*TS+TS/2,RGBA(255,214,40,255),5)
-  if(!ms.act) BLIP(svc_pos[1][0]*TS+TS/2,svc_pos[1][1]*TS+TS/2,RGBA(80,160,255,255),5)
+  for(int s=0;s<6;s++) BLIP(spotm[s][0]*TS+TS/2,spotm[s][1]*TS+TS/2,RGBA(255,214,40,255),5)
+  if(!ms.act) BLIP(svcm[1][0]*TS+TS/2,svcm[1][1]*TS+TS/2,RGBA(80,160,255,255),5)
   if(ms.act&&ms.type!=MT_EVADE){ V3 mt_=ms.type==MT_KILL?peds[ms.tgt].p:ms.type==MT_CAR&&ms.stage==0?cars[ms.tgt].p:ms.pt[ms.stage<ms.n?ms.stage:ms.n-1]; BLIP(mt_.x,mt_.z,RGBA(60,230,255,255),6) }
-  for(int s=0;s<5;s++) if(s==3||s==4||s==2) BLIP(svc_pos[s][0]*TS+TS/2,svc_pos[s][1]*TS+TS/2,s==2?RGBA(240,240,240,255):RGBA(90,230,120,255),4)
+  for(int s=0;s<5;s++) if(s==3||s==4||s==2) BLIP(svcm[s][0]*TS+TS/2,svcm[s][1]*TS+TS/2,s==2?RGBA(240,240,240,255):RGBA(90,230,120,255),4)
   for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_COP) BLIP(cars[i].p.x,cars[i].p.z,(((int)(gtime*60))&2)?RGBA(70,110,255,255):RGBA(255,50,50,255),4)
   { /* north marker: world -z maps to screen */ float dxn=0,dzn=-1; float sxx=(-cy2*dxn+sy*dzn)/range*rad,syy=-(sy*dxn+cy2*dzn)/range*rad; float dd=sqrtf(sxx*sxx+syy*syy); if(dd>0.01f){ sxx=sxx/dd*(rad-8); syy=syy/dd*(rad-8); } draw_text((int)(cx+sxx-3),(int)(cy+syy-5),"N",RGBA(255,255,255,255),1); }
   /* player arrow (always pointing up, rotated by relative heading) */ float rel=(pl.car>=0?cars[pl.car].yaw:pl.yaw)-yaw; Vtx a[3]; float s2=sinf(rel),c2=cosf(rel); uint32_t w=RGBA(255,255,255,255);
@@ -694,8 +699,8 @@ static void draw_trade(void){
 /* ---------------- missions (given at Bony's Body Shop) ---------------- */
 static const char*mt_name[MT_N]={"PACKAGE RUN","STOLEN WHEELS","SETTLE A SCORE","SHAKE THE COPS","SPEEDWAY RUN"};
 static const int mt_pay[MT_N]={400,600,500,700,800};
-static V3 ms_spot(int i){ return tilev(spot_pos[i][0]+0.5f,spot_pos[i][1]+0.5f); }
-static V3 ms_shop(void){ return tilev(svc_pos[1][0]+0.5f,svc_pos[1][1]+3.0f); }
+static V3 ms_spot(int i){ return tilev(spotm[i][0]+0.5f,spotm[i][1]+0.5f); }
+static V3 ms_shop(void){ return tilev(svcm[1][0]+0.5f,svcm[1][1]+0.5f); }
 static float ms_len(void){ float L=0; V3 a=pl.p; for(int i=0;i<ms.n;i++){ L+=v3len(v3sub(ms.pt[i],a)); a=ms.pt[i]; } return L; }
 static void ms_end(int ok){
   if(!ms.act) return; ms.act=0; for(int i=0;i<N_PEDS;i++) peds[i].keep=0;
@@ -706,8 +711,8 @@ static void ms_start(void){
   memset(&ms,0,sizeof ms); ms.act=1; ms.type=ms_next%MT_N; ms_next++; ms.stage=0; ms.n=1;
   switch(ms.type){
     case MT_DELIVER: ms.pt[0]=ms_spot(3); ms.pt[1]=ms_spot(4); ms.n=2; break;
-    case MT_CAR: { ms.pt[0]=ms_spot(2); ms.pt[1]=tilev(svc_pos[4][0]+0.5f,svc_pos[4][1]+2.5f); ms.n=2;
-      Car*c=car_new(CK_SEDAN,AI_PARKED,v3(ms.pt[0].x+4,ms.pt[0].y,ms.pt[0].z),0,RGBA(230,190,40,255)); if(!c){ ms.act=0; say("NO ROOM FOR THE CAR."); return; } ms.tgt=(int)(c-cars); break; }
+    case MT_CAR: { ms.pt[0]=ms_spot(2); ms.pt[1]=tilev(svcm[4][0]+0.5f,svcm[4][1]+0.5f); ms.n=2;
+      Car*c=car_new(CK_SEDAN,AI_PARKED,tilev(spot_pos[2][0]+0.5f,spot_pos[2][1]+0.5f),0,RGBA(230,190,40,255)); if(!c){ ms.act=0; say("NO ROOM FOR THE CAR."); return; } ms.tgt=(int)(c-cars); break; }
     case MT_KILL: { ms.pt[0]=ms_spot(5); int i; for(i=0;i<N_PEDS;i++) if(!peds[i].used) break; if(i==N_PEDS){ ms.act=0; say("TOO CROWDED."); return; }
       Ped*p=&peds[i]; memset(p,0,sizeof*p); p->used=1; p->p=v3(ms.pt[0].x+3,ms.pt[0].y,ms.pt[0].z); p->yaw=1.0f; p->cloth=12; p->hp=60; p->speed=1.2f; p->keep=1; ms.tgt=i; break; }
     case MT_EVADE: heat=2.6f; ms.n=0; break;
@@ -762,7 +767,7 @@ static void draw_menu(void){ draw_rect(0,0,SCR_W,SCR_H,RGBA(8,6,22,238));
   t="UP/DOWN SELECT   X OK"; draw_text(SCR_W/2-text_w(t,1)/2,SCR_H-26,t,RGBA(170,180,210,255),1); }
 void game_frame(const Pad*p,float dt){
   { float ev=0,sv=0; if(state==0&&!paused&&pl.car>=0){ ev=fabsf(cars[pl.car].v)/32.0f; if(ev>1)ev=1; ev=0.1f+ev*0.9f; } if(state==0&&!paused&&!cheat_nowanted){ float md=1e9f; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_COP){ float d=v3len(v3sub(cars[i].p,pl.p)); if(d<md) md=d; } if(md<110) sv=(1.0f-md/110.0f); } sfx_engine(ev); sfx_siren(sv); }
-  audio_mode((state==5||state==6&&opt_ret==5||(state==4&&menu_pw))?MUS_MENU:(heat>=1.0f&&!cheat_nowanted)?MUS_COPS:pl.car>=0?MUS_DRIVE:MUS_WALK);
+  audio_mode((state==5||state==6&&opt_ret==5||(state==4&&menu_pw))?MUS_MENU:(heat>=1.0f&&!cheat_nowanted)?MUS_COPS:(ms.act&&ms.type==MT_RACE&&pl.car>=0)?MUS_RACE:pl.car>=0?MUS_DRIVE:MUS_WALK);
   if(dt>0.1f) dt=0.1f;
   if(state==0&&!pl.dead&&(p->pressed&B_SELECT)){ state=4; cheat_len=0; cheat_buf[0]=0; cheat_ltr=0; }
   if(state==0&&!pl.dead&&(p->pressed&B_START)) paused=!paused;
@@ -774,11 +779,11 @@ void game_frame(const Pad*p,float dt){
   Car*pc=pl.car>=0?&cars[pl.car]:NULL; V3 ppos=pc?pc->p:pl.p;
   if(!paused){
   if(state==0&&!pl.dead){
-    /* camera look: D-pad left/right or right stick */ if(p->held&B_LEFT) cam_yaw-=2.0f*dt; if(p->held&B_RIGHT) cam_yaw+=2.0f*dt; cam_yaw+=p->rx*2.6f*dt;
+    /* camera look: D-pad left/right or right stick */ if(!p->rs){ if(p->held&B_LEFT) cam_yaw-=2.0f*dt; if(p->held&B_RIGHT) cam_yaw+=2.0f*dt; } cam_yaw+=p->rx*2.8f*dt;
     if(!ms.act&&pl.car<0&&(p->pressed&B_TRI)&&v3len(v3sub(pl.p,ms_shop()))<5.0f) ms_start();
-    spot_near=-1; for(int s=0;s<6;s++){ float dx=(spot_pos[s][0]+0.5f)*TS-ppos.x,dz=(spot_pos[s][1]+0.5f)*TS-ppos.z; if(dx*dx+dz*dz<5.0f*5.0f) spot_near=s; }
+    spot_near=-1; for(int s=0;s<6;s++){ float dx=(spotm[s][0]+0.5f)*TS-ppos.x,dz=(spotm[s][1]+0.5f)*TS-ppos.z; if(dx*dx+dz*dz<5.0f*5.0f) spot_near=s; }
     if(!pc){ /* on foot */ float mx=p->lx,my=-p->ly; float mag=sqrtf(mx*mx+my*my); if(mag>1)mag=1; V3 f=v3(sinf(cam_yaw),0,cosf(cam_yaw)),rt=v3(-cosf(cam_yaw),0,sinf(cam_yaw));
-      int run=(p->held&B_CROSS)?1:0; float sp=(run?5.8f:2.3f)*mag; V3 mv=v3add(v3mul(f,my),v3mul(rt,mx)); float ml=v3len(mv);
+      int run=(p->held&B_CROSS)?1:0; float sp=(run?8.6f:3.6f)*mag; V3 mv=v3add(v3mul(f,my),v3mul(rt,mx)); float ml=v3len(mv);
       if(ml>0.1f){ V3 d=v3mul(mv,1/ml); float ty=atan2f(d.x,d.z); float dy=ty-pl.yaw; while(dy>3.14159f)dy-=6.2831853f; while(dy<-3.14159f)dy+=6.2831853f; pl.yaw+=dy*fminf(1,dt*12); V3 np=pl.p; np.x+=d.x*sp*dt; if(!solid_at(np.x+d.x*0.35f,np.z=pl.p.z)&&!solid_at(np.x,pl.p.z+0.3f)&&!solid_at(np.x,pl.p.z-0.3f)) pl.p.x=np.x; np.z=pl.p.z+d.z*sp*dt; if(!solid_at(pl.p.x,np.z+d.z*0.35f)&&!solid_at(pl.p.x+0.3f,np.z)&&!solid_at(pl.p.x-0.3f,np.z)) pl.p.z=np.z; pl.walk+=sp*dt*(run?1.9f:2.6f); } else pl.walk*=0.9f;
       pl.p.y=ground_y(pl.p.x,pl.p.z);
 
@@ -871,8 +876,8 @@ void game_frame(const Pad*p,float dt){
     }
     break;
   }
-  /* markers */ for(int s=0;s<6;s++){ float mx=(spot_pos[s][0]+0.5f)*TS,mz=(spot_pos[s][1]+0.5f)*TS; V3 mp=v3(mx,ground_y(mx,mz)+0.1f,mz); if(v3len(v3sub(mp,eye))<200) draw_marker(mp,tm,RGBA(255,210,40,255)); }
-  float hx=(svc_pos[3][0]+0.5f)*TS,hz=(svc_pos[3][1]+0.5f)*TS; V3 hp_=v3(hx,ground_y(hx,hz)+0.1f,hz); draw_marker(hp_,tm,RGBA(60,230,120,255)); mission_markers(tm);
+  /* markers */ for(int s=0;s<6;s++){ float mx=(spotm[s][0]+0.5f)*TS,mz=(spotm[s][1]+0.5f)*TS; V3 mp=v3(mx,ground_y(mx,mz)+0.1f,mz); if(v3len(v3sub(mp,eye))<200) draw_marker(mp,tm,RGBA(255,210,40,255)); }
+  float hx=(svcm[3][0]+0.5f)*TS,hz=(svcm[3][1]+0.5f)*TS; V3 hp_=v3(hx,ground_y(hx,hz)+0.1f,hz); draw_marker(hp_,tm,RGBA(60,230,120,255)); mission_markers(tm);
   /* cars */ for(int i=0;i<N_CARS;i++){ Car*c=&cars[i]; if(!c->used) continue; float dx=c->p.x-eye.x,dz=c->p.z-eye.z; float d2=dx*dx+dz*dz; if(d2>130*130) continue; if(!in_view(dx,dz,fw,6)) continue;
     float car_ground=ground_y(c->p.x,c->p.z); draw_blob_shadow(v3(c->p.x,car_ground,c->p.z),3.1f,0.45f); V3 pp=c->p; pp.y=car_ground; draw_car(d2<36*36?&models[c->mdl]:&models_far[c->mdl],pp,c->yaw,c->roll,c->pitch,c->spin,c->steer,amb,0,0);
     if(daylight<0.5f||c->ai==AI_COP){ float k=c->ai==AI_COP?1:(0.5f-daylight)*2; float s=sinf(c->yaw),co=cosf(c->yaw),cg=ground_y(c->p.x,c->p.z); gfx_blend(1); for(int sx=-1;sx<=1;sx+=2){ float hx=c->p.x+s*2.3f+co*sx*0.62f,hz=c->p.z+co*2.3f-s*sx*0.62f; V3 hl=v3(hx,ground_y(hx,hz)+0.65f,hz); if(daylight<0.5f) glow_quad(hl,0.7f,RGBA(255,246,200,(int)(200*k))); float tx=c->p.x-s*2.34f+co*sx*0.68f,tz=c->p.z-co*2.34f-s*sx*0.68f; V3 tl=v3(tx,ground_y(tx,tz)+0.65f,tz); glow_quad(tl,0.5f,RGBA(255,40,40,(int)(170*(c->ai==AI_PLAYER&&p->held&B_SQUARE?1:0.5f)))); }
@@ -903,7 +908,7 @@ void game_frame(const Pad*p,float dt){
     snprintf(b,64,"DEBT $%d",G.debt); draw_text(SCR_W-text_w(b,1)-8,46,b,RGBA(255,90,90,255),1);
     snprintf(b,64,"DAY %d/30",G.day); draw_text(SCR_W-text_w(b,1)-8,60,b,RGBA(200,220,255,255),1);
     int stars=heat>=5?5:(int)heat; for(int i=0;i<5;i++){ uint32_t c=i<stars?RGBA(255,230,60,255):RGBA(60,62,80,255); { Vtx st[30]; int k=0; for(int q=0;q<10;q++){ float a0=-1.5708f+q*0.62832f,a1=a0+0.62832f; float r0=(q&1)?3.2f:7.5f,r1=(q&1)?7.5f:3.2f; float cx=SCR_W-18-i*17,cy=86; st[k++]=(Vtx){0,0,c,cx,cy,0}; st[k++]=(Vtx){0,0,c,cx+cosf(a0)*r0,cy+sinf(a0)*r0,0}; st[k++]=(Vtx){0,0,c,cx+cosf(a1)*r1,cy+sinf(a1)*r1,0}; } gfx_tex(-1); gfx_tris(st,k); } } }
-  draw_radar(54,SCR_H-54,40,cam_yaw);
+  draw_radar(58,SCR_H-58,46,cam_yaw);
   { const char *street=street_name_at(ppos.x,ppos.z); if(street[0]){ int w=text_w(street,1); draw_rect(6,22,w+12,16,RGBA(8,10,18,140)); draw_text(12,25,street,RGBA(235,235,220,255),1); } }
   draw_rect(100,SCR_H-44,104,36,RGBA(8,10,18,150));
   draw_text(106,SCR_H-42,"HEALTH",RGBA(255,255,255,255),1);

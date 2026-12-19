@@ -12,10 +12,10 @@
 #include <string.h>
 #include <stdlib.h>
 static volatile int g_skip=0; static volatile int g_mode=MUS_NONE, g_run=0, g_vol=8;
-static const int walk_t[]={3,4,6,7,8,9}, drive_t[]={10,11,12,13,14,15,16,17,18,19,20,21,3,4,6,7,8,9};
+static const int walk_t[]={4}, drive_t[]={6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21};
 static int pick(int mode,int last){
-  if(mode==MUS_MENU) return 2; if(mode==MUS_COPS) return 5;
-  const int*l=mode==MUS_WALK?walk_t:drive_t; int n=mode==MUS_WALK?6:18; int t; int tries=0;
+  if(mode==MUS_MENU) return 2; if(mode==MUS_COPS) return 5; if(mode==MUS_WALK) return 4; if(mode==MUS_RACE) return 3;
+  const int*l=mode==MUS_WALK?walk_t:drive_t; int n=mode==MUS_WALK?1:16; int t; int tries=0;
   do{ t=l[rand()%n]; }while(t==last&&tries++<8); return t; }
 static char mp3buf[16*1024] __attribute__((aligned(64)));
 static short pcmbuf[16*(1152/2)] __attribute__((aligned(64)));
