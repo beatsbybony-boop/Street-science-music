@@ -1,0 +1,4 @@
+loaded: heap in use 7716 KB, largest free block 40000 KB
+builds 16
+AUTOTEST 5: 150 frames in 2.50 emulated s (59.9 fps), heap used 9025 KB, tris 14632, calls 169
+Screenshot saved to: res/spot8.png

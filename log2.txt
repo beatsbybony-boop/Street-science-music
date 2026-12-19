@@ -1,0 +1,4 @@
+loaded: heap in use 7716 KB, largest free block 40000 KB
+builds 40
+AUTOTEST 2: 150 frames in 2.50 emulated s (59.9 fps), heap used 10395 KB, tris 17071, calls 289
+Screenshot saved to: res/shot2.png

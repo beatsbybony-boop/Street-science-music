@@ -1,0 +1,8 @@
+MUSIC: pack found in host0:/EBOOT.PBP
+loaded: heap in use 7781 KB, largest free block 40000 KB
+MUSIC: playing track09 mode 2
+MUSIC: decoding ok, 40 blocks, gain 0.48
+MUSIC: playing track19 mode 3
+MUSIC: decoding ok, 40 blocks, gain 0.48
+builds 29
+AUTOTEST 6: 150 frames in 14.55 emulated s (10.3 fps), heap used 10548 KB, tris 17774, calls 274
