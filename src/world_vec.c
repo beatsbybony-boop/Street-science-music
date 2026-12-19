@@ -383,7 +383,7 @@ enum { S_FLAT=36, S_WMETAL, S_RSHINGLE, S_RMETAL, S_RCLAY, S_N };   /* 0..35 fac
 #define NBK (G_N+S_N+1)
 typedef struct { Bk g[G_N], s[S_N+1]; } Scratch;
 typedef struct { int key, lod, tintk, used, total; Vtx *buf; int off[NBK], cnt[NBK]; } Chunk;
-#define NCACHE 48
+#define NCACHE 72
 #define CHUNK_BYTES (6*1024*1024)
 static Chunk cache[NCACHE]; static Scratch sc; static int frame_no; static long cache_bytes;
 static void drop(Chunk*c){ cache_bytes-=c->total; free(c->buf); c->buf=NULL; c->total=0; memset(c->cnt,0,sizeof c->cnt); c->used=0; }
