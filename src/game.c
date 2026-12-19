@@ -676,8 +676,13 @@ static void do_menu_input(const Pad*p,float dt){ cam_yaw+=dt*0.12f;
     else { menu_pw=1; cheat_len=0; cheat_buf[0]=0; cheat_ltr=0; state=4; } } }
 static void draw_menu(void){ draw_rect(0,0,SCR_W,SCR_H,RGBA(8,6,22,238));
   draw_rect(0,0,SCR_W,6,RGBA(150,90,230,255)); draw_rect(0,SCR_H-6,SCR_W,6,RGBA(150,90,230,255));
-  const char*t="STREET SCIENCE"; draw_text(SCR_W/2-text_w(t,4)/2+2,34+2,t,RGBA(40,10,70,255),4); draw_text(SCR_W/2-text_w(t,4)/2,34,t,RGBA(255,255,255,255),4);
-  t="LEWISTOWN, PA"; draw_text(SCR_W/2-text_w(t,2)/2,76,t,RGBA(200,150,255,255),2);
+  static const uint32_t gc[7]={RGBA(255,60,150,255),RGBA(60,220,255,255),RGBA(255,225,60,255),RGBA(120,255,90,255),RGBA(255,130,40,255),RGBA(190,110,255,255),RGBA(255,255,255,255)};
+  const char*t="STREET SCIENCE"; int lw=text_w("W",4)+1, n=14, x0=SCR_W/2-(n*lw)/2, ci=0; static float tm; tm+=0.03f;
+  for(int i=0;i<n;i++){ char ch[2]={t[i],0}; if(t[i]==' ') continue; int x=x0+i*lw, y=26+(int)(sinf(i*0.9f+tm)*2.0f)+((i%2)?3:-1); uint32_t c=gc[ci++%7];
+    for(int dy=-3;dy<=3;dy++) for(int dx=-3;dx<=3;dx++) if(dx*dx+dy*dy>=5&&dx*dx+dy*dy<=10) draw_text(x+dx,y+dy,ch,RGBA(12,4,30,255),4);
+    draw_text(x+3,y+4,ch,RGBA(120,30,110,255),4); draw_text(x,y,ch,c,4); draw_text(x+1,y-1,ch,c,4);
+    if(i%3!=1){ int dl=6+((i*7)%13); draw_rect(x+lw/2-1,y+30,3,dl,c); draw_rect(x+lw/2-2,y+30+dl,5,3,c); } }
+  t="LEWISTOWN, PA"; draw_text(SCR_W/2-text_w(t,2)/2+1,81,t,RGBA(12,4,30,255),2); draw_text(SCR_W/2-text_w(t,2)/2,80,t,RGBA(255,225,60,255),2);
   static const char*it[3]={"NEW GAME","CONTINUE","PASSWORDS"};
   for(int i=0;i<3;i++){ int y=122+i*32; int sel=i==menu_sel; int dim=(i==1&&!save_found); uint32_t c=dim?RGBA(110,110,130,255):sel?RGBA(255,230,90,255):RGBA(225,225,240,255);
     if(sel) draw_rect(SCR_W/2-100,y-6,200,28,RGBA(70,40,130,230)); draw_text(SCR_W/2-text_w(it[i],2)/2,y,it[i],c,2); }

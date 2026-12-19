@@ -16,7 +16,7 @@ static int pick(int mode,int last){
   do{ t=l[rand()%n]; }while(t==last&&tries++<8); return t; }
 static char mp3buf[16*1024] __attribute__((aligned(64)));
 static short pcmbuf[16*(1152/2)] __attribute__((aligned(64)));
-static int fill(int h,FILE*f){ unsigned char*dst; int want,pos; if(sceMp3GetInfoToAddStreamData(h,&dst,&want,&pos)<0) return -1;
+static int fill(int h,FILE*f){ unsigned char*dst; int want=0,pos=0; if(sceMp3GetInfoToAddStreamData(h,(void*)&dst,(void*)&want,(void*)&pos)<0) return -1;
   if(fseek(f,pos,SEEK_SET)!=0) return -1; int n=(int)fread(dst,1,want,f); if(n<0) n=0; if(sceMp3NotifyAddStreamData(h,n)<0) return -1; return n; }
 static int music_thread(SceSize a,void*b){
   int ch=sceAudioChReserve(PSP_AUDIO_NEXT_CHANNEL,1152,PSP_AUDIO_FORMAT_STEREO); if(ch<0){ printf("MUSIC: no audio channel %d\n",ch); return 0; }
@@ -35,7 +35,7 @@ static int music_thread(SceSize a,void*b){
       float target=fade_out?0.0f:1.0f; if(gain<target){ gain+=0.012f; if(gain>target) gain=target; } else if(gain>target){ gain-=0.03f; if(gain<target) gain=target; }
       if(fade_out&&gain<=0.0f) break;
       if(sceMp3CheckStreamDataNeeded(h)>0) fill(h,f);
-      short*pcm; int n=sceMp3Decode(h,&pcm); if(n<=0) break;
+      short*pcm=0; int n=sceMp3Decode(h,(void*)&pcm); if(n<=0) break;
       int vol=(int)(gain*g_vol*(PSP_AUDIO_VOLUME_MAX/10)); if(vol>PSP_AUDIO_VOLUME_MAX) vol=PSP_AUDIO_VOLUME_MAX;
       sceAudioSetChannelDataLen(ch,n/4); sceAudioOutputBlocking(ch,vol,pcm);
       if(++blocks==40) printf("MUSIC: decoding ok, %d blocks, gain %.2f\n",blocks,gain);
