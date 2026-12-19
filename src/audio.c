@@ -26,7 +26,7 @@ static int music_thread(SceSize a,void*b){
     int tr=pick(want,last); last=tr; char path[48]; snprintf(path,48,"music/track%02d.mp3",tr);
     FILE*f=fopen(path,"rb"); if(!f){ printf("MUSIC: cannot open %s\n",path); sceKernelDelayThread(500000); if(!g_run) break; if(g_mode==want) { g_mode=MUS_NONE; } continue; }
     fseek(f,0,SEEK_END); int sz=(int)ftell(f); fseek(f,0,SEEK_SET);
-    SceMp3InitArg arg; memset(&arg,0,sizeof arg); arg.mp3StreamStart=0; arg.mp3StreamEnd=sz; arg.mp3Buf=mp3buf; arg.mp3BufSize=sizeof mp3buf; arg.pcmBuf=pcmbuf; arg.pcmBufSize=sizeof pcmbuf;
+    SceMp3InitArg arg; memset(&arg,0,sizeof arg); arg.mp3StreamStart=0; arg.mp3StreamEnd=sz; arg.mp3Buf=(void*)mp3buf; arg.mp3BufSize=sizeof mp3buf; arg.pcmBuf=(void*)pcmbuf; arg.pcmBufSize=sizeof pcmbuf;
     int h=sceMp3ReserveMp3Handle(&arg); if(h<0){ printf("MUSIC: reserve failed %08x\n",h); fclose(f); sceKernelDelayThread(500000); continue; }
     fill(h,f); int r=sceMp3Init(h); if(r<0){ printf("MUSIC: init failed %08x\n",r); sceMp3ReleaseMp3Handle(h); fclose(f); sceKernelDelayThread(500000); continue; }
     sceMp3SetLoopNum(h,0); printf("MUSIC: playing %s mode %d\n",path,want); cur_mode=want; int fade_out=0; blocks=0;
