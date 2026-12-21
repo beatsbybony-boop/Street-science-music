@@ -24,7 +24,8 @@ enum { CK_LOWRIDER, CK_SEDAN, CK_POLICE, CK_PICKUP, CK_COUNT };
 /* extra body styles for build_car (visual only; physics kinds above are unchanged) */
 enum { CKS_SUV=10, CKS_HATCH, CKS_VAN, CKS_WAGON };
 /* clothing flags for build_human, set before calling it */
-enum { HS_SHORT_SLEEVES=1, HS_SHORTS=2, HS_LONG_HAIR=4, HS_BALD=8, HS_HOODIE=16, HS_VEST=32 };
+enum { HS_SHORT_SLEEVES=1, HS_SHORTS=2, HS_LONG_HAIR=4, HS_BALD=8, HS_HOODIE=16, HS_VEST=32, HS_GLASSES=64, HS_HAT=128, HS_BAG=256, HS_PACK=512, HS_TIE=1024 };
+extern uint32_t hum_acc, hum_shoe;
 extern int hum_style;
 typedef struct { Mesh body, wheel; float wheel_x, wheel_zf, wheel_zr, wheel_r, len, wid; } CarModel;
 void build_car(CarModel*c,int kind,uint32_t color,uint32_t trim);

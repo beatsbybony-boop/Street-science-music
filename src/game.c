@@ -12,6 +12,12 @@ enum { AI_PARKED, AI_TRAFFIC, AI_PLAYER, AI_COP, AI_WRECK };
 static void cops_shoot(void*c,float dt,float dist);
 typedef struct { int kind, ai, used; V3 p; float yaw, v, steer, spin, hp, roll, pitch; int na, nb; float t, wait; uint32_t col; int mdl; float lane; float flash; float wreck_t; float shoot; } Car;
 #define NPC_N 19
+#ifndef NPC_NEAR_D
+#define NPC_NEAR_D 3
+#endif
+#ifndef NPC_FAR_D
+#define NPC_FAR_D 0
+#endif
 #ifndef NPC_USE
 #define NPC_USE 18
 #endif
@@ -569,14 +575,16 @@ void game_init(void){
     sk[NPC_N]={C3(126,84,60),C3(96,62,44),C3(160,110,80),C3(150,100,74),C3(100,66,48),C3(110,74,54),C3(176,128,98),C3(176,126,98),C3(170,126,98),C3(224,176,146),C3(190,140,108),C3(166,120,92),C3(190,140,110),C3(186,136,108),C3(120,80,56),C3(176,130,100),C3(96,62,44),C3(150,104,78),C3(180,138,110)},
     hr[NPC_N]={C3(24,20,22),C3(26,20,18),C3(30,24,22),C3(28,22,20),C3(22,20,18),C3(24,20,18),C3(60,48,40),C3(40,28,24),C3(30,22,20),C3(218,186,120),C3(50,34,28),C3(30,24,22),C3(22,18,16),C3(40,26,22),C3(24,20,18),C3(34,26,22),C3(24,20,20),C3(24,20,18),C3(36,28,24)};
   static const int hst[NPC_N]={HS_SHORT_SLEEVES,HS_SHORT_SLEEVES,HS_HOODIE,0,HS_SHORT_SLEEVES,HS_SHORT_SLEEVES,HS_HOODIE,HS_LONG_HAIR|HS_SHORTS|HS_SHORT_SLEEVES,HS_LONG_HAIR|HS_SHORT_SLEEVES,HS_LONG_HAIR|HS_SHORT_SLEEVES,HS_LONG_HAIR|HS_SHORTS|HS_SHORT_SLEEVES,0,0,HS_LONG_HAIR,HS_SHORT_SLEEVES,HS_SHORTS|HS_SHORT_SLEEVES,HS_SHORT_SLEEVES,HS_SHORT_SLEEVES,HS_SHORT_SLEEVES};
-  for(int d=0;d<2;d++){ mdl_detail=d?0:1; Humanoid*set=d?npc_far:npc;
+  for(int d=0;d<2;d++){ mdl_detail=d?NPC_FAR_D:NPC_NEAR_D; Humanoid*set=d?npc_far:npc;
     for(int i=0;i<NPC_USE;i++){ hum_style=
 #ifdef NPC_NOSTYLE
 0
 #else
 hst[i]
 #endif
-; build_human(&set[i],jk[i],jk[i]&0xFF7F7F7F,pn[i],sk[i],hr[i],0,0); } } hum_style=0;
+; { static const uint32_t accc[6]={C3(150,40,40),C3(40,60,110),C3(60,64,72),C3(120,84,50),C3(40,90,70),C3(190,160,60)}, shoec[5]={C3(238,238,240),C3(34,34,38),C3(120,84,56),C3(200,60,50),C3(70,74,84)};
+    int af=0; if(i%4==1||i==9) af|=HS_GLASSES; if(i%5==2) af|=HS_HAT; if(i%6==3) af|=HS_BAG; if(i%5==4||i==11) af|=HS_PACK; if(af&HS_HAT) af&=~HS_LONG_HAIR; if(i%3==0&&!(hum_style&(HS_SHORT_SLEEVES|HS_HOODIE|HS_SHORTS))) af|=HS_TIE; hum_style=(hum_style|af); hum_acc=accc[(i*5+1)%6]; hum_shoe=shoec[(i*3)%5]; }
+  build_human(&set[i],jk[i],jk[i]&0xFF7F7F7F,pn[i],sk[i],hr[i],0,0); } } hum_style=0; hum_acc=0; hum_shoe=0;
   for(int d=0;d<2;d++){ mdl_detail=d?0:1; CarModel*set=d?models_far:models;
   for(int i=0;i<N_MODELS;i++) build_car(&set[i],mspec[i].style,mspec[i].col,i==MDL_LOW?RGBA(226,200,90,255):0); }
   mdl_detail=2;
@@ -588,7 +596,11 @@ hst[i]
     m_box(&wmesh[W_SHOTGUN],v3(0,0,0.4f),v3(0.04f,0.04f,0.7f),gr); m_box(&wmesh[W_SHOTGUN],v3(0,-0.04f,-0.1f),v3(0.05f,0.08f,0.3f),wd); m_box(&wmesh[W_SHOTGUN],v3(0,-0.04f,0.35f),v3(0.06f,0.06f,0.18f),wd);
     m_box(&wmesh[W_FLAME],v3(0,-0.2f,-0.1f),v3(0.14f,0.28f,0.14f),RGBA(190,40,36,255)); m_box(&wmesh[W_FLAME],v3(0,0,0.3f),v3(0.035f,0.035f,0.5f),RGBA(190,194,202,255)); m_box(&wmesh[W_FLAME],v3(0,0,0.58f),v3(0.055f,0.055f,0.06f),RGBA(240,140,30,255));
     m_box(&wmesh[W_ROCKET],v3(0,0.05f,0.2f),v3(0.11f,0.11f,0.9f),RGBA(84,96,64,255)); m_box(&wmesh[W_ROCKET],v3(0,0.05f,-0.25f),v3(0.14f,0.14f,0.08f),dk); m_box(&wmesh[W_ROCKET],v3(0,0.15f,0.1f),v3(0.03f,0.05f,0.05f),dk); }
-  G.cash=2000; G.debt=5500; G.day=1; G.space=100; G.last_spot=-1; roll_prices(); { for(int i=0;i<N_MODELS;i++){ mesh_trim(&models[i].body); mesh_trim(&models[i].wheel); mesh_trim(&models_far[i].body); mesh_trim(&models_far[i].wheel); } for(int i=0;i<NPC_N;i++) for(int j=0;j<BONY_N;j++){ mesh_trim(&npc[i].part[j]); mesh_trim(&npc_far[i].part[j]); } for(int j=0;j<BONY_N;j++) mesh_trim(&bony.part[j]); for(int i=0;i<W_N;i++) mesh_trim(&wmesh[i]); } save_found=load_game(); opts_load();
+  G.cash=2000; G.debt=5500; G.day=1; G.space=100; G.last_spot=-1; roll_prices(); { for(int i=0;i<N_MODELS;i++){ mesh_trim(&models[i].body); mesh_trim(&models[i].wheel); mesh_trim(&models_far[i].body); mesh_trim(&models_far[i].wheel); } for(int i=0;i<NPC_N;i++) for(int j=0;j<BONY_N;j++){ mesh_trim(&npc[i].part[j]); mesh_trim(&npc_far[i].part[j]); } for(int j=0;j<BONY_N;j++) mesh_trim(&bony.part[j]);
+#ifdef HOSTDBG
+ { long a0=0,a1=0; for(int i=0;i<NPC_USE;i++) for(int j=0;j<BONY_N;j++){ a0+=npc[i].part[j].n; a1+=npc_far[i].part[j].n; } printf("NPCVERTS near %ld far %ld  (x20B = %ld / %ld KB)\n",a0,a1,a0*20/1024,a1*20/1024); }
+#endif
+ for(int i=0;i<W_N;i++) mesh_trim(&wmesh[i]); } save_found=load_game(); opts_load();
   snap_init(); respawn(house_pos()); pl.yaw=3.14159f; cam_yaw=3.14159f;
   int road_node=0; float road_dist=1.0e9f; for(int n=0;n<N_NODES;n++){ V3 q=tilev(node_pos[n][0]/NODE_SUB,node_pos[n][1]/NODE_SUB); float d=v3len(v3sub(q,pl.p)); if(d<road_dist){road_dist=d;road_node=n;} } int road_next=-1; float road_len=-1; for(int k=0;k<6;k++){ int n=node_link[road_node][k]; if(n<0)continue; V3 q=tilev(node_pos[n][0]/NODE_SUB,node_pos[n][1]/NODE_SUB); float d=v3len(v3sub(q,tilev(node_pos[road_node][0]/NODE_SUB,node_pos[road_node][1]/NODE_SUB))); if(d>road_len){road_len=d;road_next=n;} } V3 car_spawn=tilev(node_pos[road_node][0]/NODE_SUB,node_pos[road_node][1]/NODE_SUB),car_dir=v3(0,0,1); if(road_next>=0){ V3 q=tilev(node_pos[road_next][0]/NODE_SUB,node_pos[road_next][1]/NODE_SUB); car_dir=v3norm(v3sub(q,car_spawn)); } V3 lane_off=v3(-car_dir.z*1.8f,0,car_dir.x*1.8f); car_spawn=v3add(car_spawn,lane_off); if(solid_at(car_spawn.x,car_spawn.z))car_spawn=v3sub(car_spawn,v3mul(lane_off,2)); Car*c=car_new(CK_LOWRIDER,AI_PARKED,car_spawn,atan2f(car_dir.x,car_dir.z),RGBA(122,52,170,255)); if(c)c->mdl=9;
   for(int i=0;i<N_PARKED;i++){ Car*pc=car_new(parked_pos[i][0]==2?CK_PICKUP:CK_SEDAN,AI_PARKED,tilev(parked_pos[i][1]+0.5f,parked_pos[i][2]+0.5f),parked_pos[i][3]*6.2831853f/4096,carcol[i%8]); }
