@@ -567,7 +567,7 @@ static int load_game(void){
 }
 void game_init(void){
   world_init(); build_props(); node_bins_init();
-  mdl_detail=2; hum_style=HS_HOODIE; build_human(&bony,RGBA(40,40,46,255),RGBA(28,28,32,255),RGBA(44,56,88,255),RGBA(170,124,96,255),RGBA(28,22,20,255),RGBA(22,22,26,255),1); hum_style=0;
+  mdl_detail=2; hum_style=HS_HOODIE; build_human(&bony,RGBA(40,40,46,255),RGBA(28,28,32,255),RGBA(44,56,88,255),RGBA(170,124,96,255),RGBA(28,22,20,255),RGBA(22,22,26,255),1); { extern const uint32_t bony_tex[]; humanoid_skin(&bony,gfx_tex_create(512,256,bony_tex,0)); } hum_style=0;
   /* outfits taken from the Street Science NPC atlas: jacket, pants, skin, hair, style */
   #define C3(r,g,b) RGBA(r,g,b,255)
   static const uint32_t jk[NPC_N]={C3(32,40,76),C3(224,224,222),C3(52,56,78),C3(104,70,72),C3(60,110,64),C3(34,34,38),C3(176,178,184),C3(200,48,52),C3(36,36,40),C3(228,150,170),C3(236,236,238),C3(170,44,40),C3(30,30,34),C3(36,36,42),C3(196,180,150),C3(60,84,150),C3(230,230,232),C3(190,214,60),C3(40,38,38)},

@@ -2,7 +2,7 @@
 #define MODEL_H
 #include "gfx.h"
 #include "mathx.h"
-typedef struct { int n, cap; V3 *p; int8_t *nm; /* 4 bytes per vertex: normal xyz*127, specular*120 (-1 = unlit) */ uint32_t *c; } Mesh;
+typedef struct { int n, cap; V3 *p; int8_t *nm; /* 4 bytes per vertex: normal xyz*127, specular*120 (-1 = unlit) */ uint32_t *c; float *uv; /* u,v per vertex when the mesh is painted from a sheet, else NULL */ } Mesh;
 void mesh_free(Mesh*m);
 void m_box(Mesh*m,V3 c,V3 sz,uint32_t col);
 void m_tube(Mesh*m,V3 a,V3 b,float r0,float r1,uint32_t col,int seg,float sq);
@@ -18,6 +18,7 @@ extern int mdl_detail;
 enum { BONY_LEG_L, BONY_LEG_R, BONY_TORSO, BONY_ARM_L, BONY_ARM_R, BONY_SHIN_L, BONY_SHIN_R, BONY_FORE_L, BONY_FORE_R, BONY_N };
 void mesh_trim(Mesh*m);
 typedef struct { Mesh part[BONY_N]; } Humanoid;
+void humanoid_skin(Humanoid*h,int tex);
 void build_human(Humanoid*h,uint32_t jacket,uint32_t jacket_d,uint32_t pants,uint32_t skin,uint32_t hair,uint32_t cap,int bony);
 void draw_human_down(const Humanoid*h,const float*M,float amb,float tr,float tg,float tb);
 void draw_human(const Humanoid*h,V3 pos,float yaw,float walk,float amb,float tr,float tg,float tb,int running);

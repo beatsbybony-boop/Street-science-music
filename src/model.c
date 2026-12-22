@@ -17,7 +17,7 @@ static int need(Mesh*m,int k){ if(m->n+k>m->cap){ int nc=(m->cap?m->cap*2:256); 
     int8_t*nn=realloc(m->nm,nc*4); if(!nn){ mesh_free(m); return 0; } m->nm=nn;
     uint32_t*nc2=realloc(m->c,nc*4); if(!nc2){ mesh_free(m); return 0; } m->c=nc2;
     m->cap=nc; } return 1; }
-void mesh_free(Mesh*m){ free(m->p);free(m->nm);free(m->c);memset(m,0,sizeof*m); }
+void mesh_free(Mesh*m){ free(m->p);free(m->nm);free(m->c);free(m->uv);memset(m,0,sizeof*m); }
 static void pv(Mesh*m,V3 p,V3 n,uint32_t c,float sp){ if(!m->p||m->n>=m->cap) return; m->p[m->n]=p;{ int8_t*q=&m->nm[m->n*4]; q[0]=(int8_t)lrintf(n.x*127); q[1]=(int8_t)lrintf(n.y*127); q[2]=(int8_t)lrintf(n.z*127); q[3]=sp<0?-1:(int8_t)lrintf(fminf(sp,1.0f)*120); } m->c[m->n]=c;m->n++; }
 static void tri(Mesh*m,V3 a,V3 na,V3 b,V3 nb,V3 c,V3 nc,uint32_t col,float sp){ if(!need(m,3)) return; pv(m,a,na,col,sp);pv(m,b,nb,col,sp);pv(m,c,nc,col,sp); }
 void m_quad(Mesh*m,V3 a,V3 b,V3 c,V3 d,uint32_t col,float sp){ V3 n=v3norm(v3cross(v3sub(b,a),v3sub(c,a))); tri(m,a,n,b,n,c,n,col,sp); tri(m,a,n,c,n,d,n,col,sp); }
@@ -58,15 +58,17 @@ void m_loft(Mesh*m,const Sec*s,int n,int kind,uint32_t body,uint32_t glass,uint3
       V3 A=a,B=b,C=c,D=d; if(v3dot(v3cross(v3sub(b,a),v3sub(d,a)),nn)<0){A=b;B=a;C=d;D=c;}
       quad_n(m,A,B,C,D,nn,nn,nn,nn,col,spec); }
   for(int k=0;k<2;k++){ int i=k?n-1:0; V3 nn=v3(0,0,k?1:-1); uint32_t col=kind==0?body:glass; for(int e=1;e+1<np;e++){ if(k) tri(m,ring[i][0],nn,ring[i][e],nn,ring[i][e+1],nn,col,0); else tri(m,ring[i][0],nn,ring[i][e+1],nn,ring[i][e],nn,col,0);} } }
+static int skin_tex=-1;
 void mesh_draw(const Mesh*m,const float*M,float amb,float tr,float tg,float tb){
-  if(!m->n) return; Vtx*v=gfx_alloc(m->n); if(!v) return; gfx_model(M); gfx_tex(-1);
+  if(!m->n) return; Vtx*v=gfx_alloc(m->n); if(!v) return; gfx_model(M); gfx_tex(m->uv?skin_tex:-1);
   /* dot(M*n,SUN) == dot(n,transpose(M)*SUN) */
   V3 ls=v3(M[0]*SUN.x+M[1]*SUN.y+M[2]*SUN.z, M[4]*SUN.x+M[5]*SUN.y+M[6]*SUN.z, M[8]*SUN.x+M[9]*SUN.y+M[10]*SUN.z);
   for(int i=0;i<m->n;i++){ const int8_t*q=&m->nm[i*4]; float lam=(q[0]*ls.x+q[1]*ls.y+q[2]*ls.z)*(1.0f/127.0f); if(lam<0)lam=0; uint32_t c=m->c[i]; float sp=q[3]<0?-1.0f:q[3]*(1.0f/120.0f);
     float k=amb+0.8f*lam, r=(c&255)*k*tr,g=((c>>8)&255)*k*tg,b=((c>>16)&255)*k*tb;
-    if(sp<0){ r=(c&255);g=((c>>8)&255);b=((c>>16)&255); } else if(sp>0){ float s=sp*255*lam*lam*lam*lam; r+=s;g+=s;b+=s; }
-    v[i].x=m->p[i].x;v[i].y=m->p[i].y;v[i].z=m->p[i].z;v[i].u=v[i].v=0; v[i].col=RGBA(r>255?255:(int)r,g>255?255:(int)g,b>255?255:(int)b,255); }
-  gfx_tris(v,m->n); }
+    if(m->uv){ r=g=b=255*k; r*=tr; g*=tg; b*=tb; }
+    else if(sp<0){ r=(c&255);g=((c>>8)&255);b=((c>>16)&255); } else if(sp>0){ float s=sp*255*lam*lam*lam*lam; r+=s;g+=s;b+=s; }
+    v[i].x=m->p[i].x;v[i].y=m->p[i].y;v[i].z=m->p[i].z;if(m->uv){ v[i].u=m->uv[i*2]; v[i].v=m->uv[i*2+1]; } else v[i].u=v[i].v=0; v[i].col=RGBA(r>255?255:(int)r,g>255?255:(int)g,b>255?255:(int)b,255); }
+  gfx_tris(v,m->n); if(m->uv) gfx_tex(-1); }
 /* ---------------- humanoid (feet at y=0, faces +z) ---------------- */
 /* Lofted body parts: a stack of cross-section rings skinned into one smooth surface.
    y = height, x/z = ring centre, rx = half width, f/b = depth to the front/back, c = colour of the band above this ring. */
@@ -163,6 +165,23 @@ void build_human(Humanoid*h,uint32_t jacket,uint32_t jd,uint32_t pants,uint32_t 
       if(pi==BONY_TORSO){ float t=(q.y+0.02f)/0.4f; if(t<0)t=0; if(t>1)t=1; if(q.y>0.076f&&q.y<0.62f) k*=0.9f+0.1f*t; } else if(pi==BONY_LEG_L||pi==BONY_LEG_R){ if(q.y<-0.76f) k*=0.94f; }
       uint32_t c=m->c[i]; int r=(int)((c&255)*k),g=(int)(((c>>8)&255)*k),b=(int)(((c>>16)&255)*k); if(r>255)r=255; if(g>255)g=255; if(b>255)b=255; m->c[i]=RGBA(r,g,b,c>>24); } }
   for(int k=0;k<2;k++){ mesh_split(&h->part[BONY_LEG_L+k],&h->part[BONY_SHIN_L+k],KNEE_Y); mesh_split(&h->part[BONY_ARM_L+k],&h->part[BONY_FORE_L+k],ELBOW_Y); } }
+/* Same front/back sheet layout as tools/export_character.py: keep the two in step. */
+void humanoid_skin(Humanoid*h,int tex){
+  if(tex<0) return; skin_tex=tex;
+  float y0=1e9f,y1=-1e9f; float off[BONY_N][2];
+  for(int k=0;k<BONY_N;k++){ off[k][0]=0; off[k][1]=0.92f; if(k==BONY_ARM_L||k==BONY_FORE_L){ off[k][0]=-0.215f; off[k][1]=1.47f; } if(k==BONY_ARM_R||k==BONY_FORE_R){ off[k][0]=0.215f; off[k][1]=1.47f; }
+    for(int i=0;i<h->part[k].n;i++){ float y=h->part[k].p[i].y+off[k][1]; y0=fminf(y0,y); y1=fmaxf(y1,y); } }
+  float S=930.0f/(y1-y0);
+  for(int k=0;k<BONY_N;k++){ Mesh*m=&h->part[k]; if(!m->n) continue; m->uv=malloc(m->n*2*sizeof(float)); if(!m->uv) continue;
+    int arm=k==BONY_ARM_L||k==BONY_ARM_R||k==BONY_FORE_L||k==BONY_FORE_R, torso=k==BONY_TORSO;
+    for(int i=0;i+2<m->n;i+=3){ float sx=0,sz=0,nz=0; for(int j=0;j<3;j++){ sx+=m->p[i+j].x+off[k][0]; sz+=m->p[i+j].z; nz+=m->nm[(i+j)*4+2]; }
+      int r=m->c[i]&255,g=(m->c[i]>>8)&255,b=(m->c[i]>>16)&255;
+      int pack=torso&&sz/3<-0.08f&&((abs(r-44)<=3&&abs(g-66)<=3&&abs(b-156)<=3)||(abs(r-28)<=3&&abs(g-42)<=3&&abs(b-101)<=3));
+      float spread=torso?0:(arm?0.075f:0.012f)*(sx<0?-1.0f:1.0f);
+      for(int j=0;j<3;j++){ float x=m->p[i+j].x+off[k][0]+spread,y=m->p[i+j].y+off[k][1],u,v;
+        if(pack){ u=1320-x*S*1.5f; v=512-(y-1.30f)*S*1.5f; }
+        else { u=nz>=0?300+x*S:860-x*S; v=970-(y-y0)*S; }
+        m->uv[(i+j)*2]=u/1536.0f; m->uv[(i+j)*2+1]=v/1024.0f; } } } }
 /* rotate about a horizontal axis through (0,y,z) of the parent frame */
 static void joint(float*out,const float*parent,float y,float z,float ang){ float A[16],R[16],B[16],T1[16]; mat_trans(A,0,y,z); mat_rotx(R,ang); mat_trans(B,0,-y,-z); mat_mul(T1,parent,A); mat_mul(T1,T1,R); mat_mul(out,T1,B); }
 /* pose: hip/shoulder swing sw (positive = left leg back), knee and elbow bends */
