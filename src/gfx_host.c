@@ -28,6 +28,7 @@ void gfx_set_cam(const float*p,const float*v){ memcpy(P,p,64); memcpy(Vw,v,64); 
 void gfx_model(const float*m){ memcpy(M,m,64); }
 void gfx_fog(float n,float f,uint32_t c){ fogon=f>0; fnear=n; ffar=f; fcol=c; }
 int gfx_tex_create(int w,int h,const uint32_t*px,int rep){ if(ntx>=MAXTEX||w<=0||h<=0||!px) return -1; uint32_t*m=malloc(w*h*4); if(!m) return -1; tx[ntx].w=w;tx[ntx].h=h;tx[ntx].rep=rep;tx[ntx].px=m;memcpy(tx[ntx].px,px,w*h*4);return ntx++; }
+int gfx_tex_static(int w,int h,const uint32_t*px){ return gfx_tex_create(w,h,px,0); }
 void gfx_tex(int id){ cur=(id>=0&&id<ntx)?id:-1; }
 void gfx_blend(int on){ blend=on; }
 static int cullon; void gfx_cull(int on){ cullon=on; }

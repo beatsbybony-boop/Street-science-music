@@ -12,6 +12,7 @@ void gfx_set_cam(const float *proj, const float *view);
 void gfx_model(const float *m);
 void gfx_fog(float znear, float zfar, uint32_t col);   /* zfar<=0 disables */
 int  gfx_tex_create(int w, int h, const uint32_t *rgba, int repeat);
+int  gfx_tex_static(int w, int h, const uint32_t *rgba);   /* like gfx_tex_create (clamped) but uses the pixels where they are: 16-byte aligned, never freed */
 void gfx_tex(int id);                                   /* -1 = untextured */
 void gfx_tris(const Vtx *v, int n);                     /* n vertices (3 per tri) */
 void gfx_mode2d(int on);                                /* pixel coords, no depth */

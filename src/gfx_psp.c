@@ -54,6 +54,9 @@ int gfx_tex_create(int w,int h,const uint32_t*px,int rep){
   if(ntx>=128||w<=0||h<=0||!px) return -1;
   Tex*t=&tx[ntx]; t->w=w;t->h=h;t->rep=rep; t->px=(uint32_t*)memalign(16,w*h*4); if(!t->px) return -1; memcpy(t->px,px,w*h*4);
   sceKernelDcacheWritebackRange(t->px,w*h*4); return ntx++; }
+int gfx_tex_static(int w,int h,const uint32_t*px){
+  if(ntx>=128||!px) return -1;
+  Tex*t=&tx[ntx]; t->w=w;t->h=h;t->rep=0; t->px=(uint32_t*)px; sceKernelDcacheWritebackRange(t->px,w*h*4); return ntx++; }
 void gfx_tex(int id){
   cur=id;
   if(id<0||id>=ntx){ sceGuDisable(GU_TEXTURE_2D); return; }
