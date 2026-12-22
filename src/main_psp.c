@@ -28,7 +28,7 @@ int main(int argc, char **argv) {
   game_open_menu();
 #endif
 #ifdef AUTOTEST
-  int frame = 0; u64 t0 = 0;
+  int frame = 0, slow = 0; u64 t0 = 0; float worst = 0;
   { int lo = 0, hi = 40000; while (lo < hi) { int mid = (lo + hi + 1) / 2; void *p = malloc(mid * 1024); if (p) { free(p); lo = mid; } else hi = mid - 1; }
     printf("loaded: heap in use %d KB, largest free block %d KB\n", mallinfo().uordblks/1024, lo); }
 #endif
@@ -50,13 +50,14 @@ int main(int argc, char **argv) {
     if (AUTOTEST == 4) { if (frame == 5) b = B_TRI; if (frame == 150) { game_debug_open_trade_at(1); game_debug_trade_message("NEW DAY","TOWN IS FLOODED WITH WEED. DIRT CHEAP.",NULL); } }
     if (AUTOTEST == 6 && frame == 120) game_debug_enter_car();
     if (frame == 30) t0 = sceKernelGetSystemTimeWide();
-    if (frame >= (AUTOTEST == 6 ? 900 : 180)) { float secs = (sceKernelGetSystemTimeWide() - t0) / 1000000.0f; printf("freemem %d KB maxfree %d KB\n", (int)(sceKernelTotalFreeMemSize()/1024), (int)(sceKernelMaxFreeMemSize()/1024)); printf("builds %d fail %d path %d bytes %d cache %d\n", world_builds, world_fail, world_fi[0], world_fi[1], world_fi[2]); printf("AUTOTEST %d: 150 frames in %.2f emulated s (%.1f fps), heap used %d KB, tris %d, calls %d\n", AUTOTEST, secs, 150 / secs, mallinfo().uordblks/1024, gfx_frame_tris, gfx_frame_calls); running = 0; }
+    if (frame >= (AUTOTEST == 6 ? 900 : 180)) { float secs = (sceKernelGetSystemTimeWide() - t0) / 1000000.0f; printf("freemem %d KB maxfree %d KB\n", (int)(sceKernelTotalFreeMemSize()/1024), (int)(sceKernelMaxFreeMemSize()/1024)); printf("builds %d fail %d path %d bytes %d cache %d\n", world_builds, world_fail, world_fi[0], world_fi[1], world_fi[2]); printf("AUTOTEST %d: %d frames in %.2f emulated s (%.1f fps), slow frames %d, worst %.1f ms, heap used %d KB, tris %d, calls %d\n", AUTOTEST, frame - 30, secs, (frame - 30) / secs, slow, worst * 1000.0f, mallinfo().uordblks/1024, gfx_frame_tris, gfx_frame_calls); running = 0; }
     frame++;
 #endif
     float rx = 0, ry = 0; int rs = (pad.Rsrv[0] | pad.Rsrv[1]) != 0; if (rs) { rx = ((int)pad.Rsrv[0] - 128) / 128.0f; ry = ((int)pad.Rsrv[1] - 128) / 128.0f; if (rx > -0.25f && rx < 0.25f) rx = 0; if (ry > -0.25f && ry < 0.25f) ry = 0; }
     Pad p = { lx, ly, b, b & ~prev, rx, ry, rs }; prev = b;
     u64 now = sceKernelGetSystemTimeWide(); float dt = (now - last) / 1000000.0f; last = now;
 #ifdef AUTOTEST
+    if (frame > 31) { if (dt > worst) worst = dt; if (dt > 0.025f) slow++; } /* slow = missed a 60 Hz refresh */
     dt = 1.0f / 30.0f;
 #endif
     game_frame(&p, dt);
