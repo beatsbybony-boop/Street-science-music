@@ -413,6 +413,165 @@ static int street_side(float x,float z,float nx,float nz){
   return 0; }
 
 static void box(Bk*b,float x,float y,float z,float hx,float hy,float hz,uint32_t c,uint32_t c2);
+/* ---------------- downtown landmarks, modelled by hand ----------------
+   Footprints are matched by position (county GIS addresses): 1 and 3 West Market St, 16 West Market St,
+   17 North Main St, 6 South Main St. Details follow written descriptions; exact colours are estimates. */
+typedef struct { Bk*b; V3 o,r,f; float k; } Face;   /* a wall seen from outside: origin at its left end, r = right, f = out */
+static V3 fpt(const Face*w,float u,float y,float d){ return v3(w->o.x+w->r.x*u+w->f.x*d,y,w->o.z+w->r.z*u+w->f.z*d); }
+/* rectangle on a wall, cut into pieces small enough for the PSP */
+static void frect(const Face*w,float u0,float u1,float y0,float y1,float d,uint32_t col){
+  int nu=(int)((u1-u0)/4.5f)+1,ny=(int)((y1-y0)/4.5f)+1;
+  for(int i=0;i<nu;i++)for(int j=0;j<ny;j++){ float a=u0+(u1-u0)*i/nu,e=u0+(u1-u0)*(i+1)/nu,c=y0+(y1-y0)*j/ny,g=y0+(y1-y0)*(j+1)/ny;
+    quad_uv(w->b,fpt(w,a,c,d),fpt(w,e,c,d),fpt(w,e,g,d),fpt(w,a,g,d),0,0,0,0,col); } }
+static void fslab(const Face*w,float u0,float u1,float y0,float y1,float d,uint32_t top,uint32_t front){   /* ledge, awning, marquee */
+  frect(w,u0,u1,y0,y1,d,front);
+  quad_uv(w->b,fpt(w,u0,y1,0),fpt(w,u1,y1,0),fpt(w,u1,y1,d),fpt(w,u0,y1,d),0,0,0,0,top);
+  quad_uv(w->b,fpt(w,u0,y0,0),fpt(w,u1,y0,0),fpt(w,u1,y0,d),fpt(w,u0,y0,d),0,0,0,0,front);
+  quad_uv(w->b,fpt(w,u0,y0,0),fpt(w,u0,y0,d),fpt(w,u0,y1,d),fpt(w,u0,y1,0),0,0,0,0,front);
+  quad_uv(w->b,fpt(w,u1,y0,d),fpt(w,u1,y0,0),fpt(w,u1,y1,0),fpt(w,u1,y1,d),0,0,0,0,front); }
+static void fwin(const Face*w,float uc,float y0,float wd,float ht,float d,uint32_t frame,uint32_t glass,int arch){
+  float a=uc-wd*0.5f,e=uc+wd*0.5f,y1=y0+ht;
+  frect(w,a-0.12f,e+0.12f,y0-0.14f,y1+0.1f,d,frame); frect(w,a,e,y0,y1,d+0.05f,glass);
+  frect(w,uc-0.035f,uc+0.035f,y0,y1,d+0.09f,frame); frect(w,a,e,y0+ht*0.5f-0.035f,y0+ht*0.5f+0.035f,d+0.09f,frame);
+  if(arch) for(int i=0;i<4;i++){ float t0=3.14159f*i/4,t1=3.14159f*(i+1)/4,R=wd*0.5f,Q=R+0.14f;
+    tri(w->b,fpt(w,uc,y1,d+0.05f),fpt(w,uc+cosf(t0)*R,y1+sinf(t0)*R,d+0.05f),fpt(w,uc+cosf(t1)*R,y1+sinf(t1)*R,d+0.05f),glass,0);
+    quad_uv(w->b,fpt(w,uc+cosf(t0)*R,y1+sinf(t0)*R,d+0.08f),fpt(w,uc+cosf(t0)*Q,y1+sinf(t0)*Q,d+0.08f),fpt(w,uc+cosf(t1)*Q,y1+sinf(t1)*Q,d+0.08f),fpt(w,uc+cosf(t1)*R,y1+sinf(t1)*R,d+0.08f),0,0,0,0,frame); } }
+/* a regular prism (columns, tower drums) and a pointed cap (domes) */
+static void prism(Bk*b,float x,float z,float y0,float y1,float r0,float r1,int n,float a0,uint32_t c,uint32_t c2){
+  for(int i=0;i<n;i++){ float t=a0+6.28318f*i/n,u=a0+6.28318f*(i+1)/n;
+    V3 A=v3(x+cosf(t)*r0,y0,z+sinf(t)*r0),B=v3(x+cosf(u)*r0,y0,z+sinf(u)*r0),C=v3(x+cosf(u)*r1,y1,z+sinf(u)*r1),D=v3(x+cosf(t)*r1,y1,z+sinf(t)*r1);
+    quad_uv(b,A,B,C,D,0,0,0,0,(i&1)?c:c2); tri(b,D,C,v3(x,y1,z),c,0); } }
+/* gable roof over a rectangle running back from a front wall */
+static void gable_roof(const Face*w,float u0,float u1,float back,float H,float rise,uint32_t ca,uint32_t cb,uint32_t pedi){
+  float um=(u0+u1)*0.5f; int n=(int)(back/4.5f)+1;
+  for(int i=0;i<n;i++){ float d0=-back*i/n,d1=-back*(i+1)/n;
+    quad_uv(w->b,fpt(w,u0,H,d0),fpt(w,um,H+rise,d0),fpt(w,um,H+rise,d1),fpt(w,u0,H,d1),0,0,0,0,ca);
+    quad_uv(w->b,fpt(w,um,H+rise,d0),fpt(w,u1,H,d0),fpt(w,u1,H,d1),fpt(w,um,H+rise,d1),0,0,0,0,cb); }
+  tri(w->b,fpt(w,u0,H,0),fpt(w,u1,H,0),fpt(w,um,H+rise,0),pedi,0); tri(w->b,fpt(w,u1,H,-back),fpt(w,u0,H,-back),fpt(w,um,H+rise,-back),pedi,0); }
+static const uint8_t lm_font[7][5]={{7,4,6,4,7},{5,7,7,5,5},{6,5,6,5,6},{2,5,7,5,5},{7,4,7,1,7},{7,4,7,1,7},{5,5,2,2,2}}; /* E M B A S S Y */
+
+enum { LM_COURT, LM_WARD, LM_WOLLNER, LM_MCCOY, LM_EMBASSY, LM_N };
+static const struct { float x,z,fx,fz; } lm_at[LM_N]={ {-10.6f,-8.0f,0.6f,0.8f}, {-26.0f,2.9f,0.6f,0.8f}, {6.7f,65.4f,-0.62f,-0.78f}, {-3.7f,-65.0f,-0.78f,0.62f}, {55.0f,71.7f,0.79f,-0.61f} };
+
+static void build_landmark(Scratch*c,const VBld*b,int near,int id){
+  Bk*B=&c->s[S_FLAT]; int night=tint[0]<0.62f;
+  V3 P[32]; int n=0; int nv=b->nv>28?28:b->nv;
+  double ar2=0; for(int i=0;i<nv;i++){ V3 p=bpt(b,i),q=bpt(b,(i+1)%nv); ar2+=(double)p.x*q.z-(double)q.x*p.z; } int rev=ar2<0;
+  for(int i=0;i<nv;i++) P[n++]=rev?bpt(b,(nv-i)%nv):bpt(b,i);
+  if(id==LM_WOLLNER){ /* cut the corner that looks onto the square */
+    float sx=MAP_W*TS*0.5f,sz=MAP_H*TS*0.5f; int best=0; for(int i=1;i<n;i++) if(hypotf(P[i].x-sx,P[i].z-sz)<hypotf(P[best].x-sx,P[best].z-sz)) best=i;
+    V3 C=P[best],A=P[(best+n-1)%n],D=P[(best+1)%n]; V3 a=v3add(C,v3mul(v3norm(v3sub(A,C)),2.2f)),d=v3add(C,v3mul(v3norm(v3sub(D,C)),2.2f));
+    for(int i=n;i>best+1;i--) P[i]=P[i-1]; P[best]=a; P[best+1]=d; n++; }
+  static const float HT[LM_N]={9.6f,11.4f,11.2f,7.2f,11.0f};
+  static const uint8_t WALL[LM_N][3]={{152,70,54},{198,166,114},{146,60,46},{164,86,62},{138,72,52}};
+  float H=HT[id];
+  uint32_t white=lit(236,232,220,1), cream=lit(226,212,176,1), stone=lit(168,162,150,1), dark=lit(44,40,40,1);
+  uint32_t glass=night?RGBA(236,196,108,255):lit(58,74,96,1), roof=lit(72,72,80,1), roof2=lit(96,94,100,1);
+  /* front wall: the outermost long edge facing the right way */
+  float fx=lm_at[id].fx,fz=lm_at[id].fz,best=-1e9f; int fe=0;
+  for(int i=0;i<n;i++){ V3 p=P[i],q=P[(i+1)%n]; float dx=q.x-p.x,dz=q.z-p.z,len=hypotf(dx,dz); if(len<4) continue;
+    if((dz/len)*fx+(-dx/len)*fz<0.7f) continue; float d=(p.x+q.x)*0.5f*fx+(p.z+q.z)*0.5f*fz; if(d>best){ best=d; fe=i; } }
+  Face F; float FW;
+  { V3 p=P[fe],q=P[(fe+1)%n]; float dx=q.x-p.x,dz=q.z-p.z,len=hypotf(dx,dz); F.b=B; F.o=q; F.r=v3(-dx/len,0,-dz/len); F.f=v3(dz/len,0,-dx/len); FW=len; }
+  /* walls and the dressing that runs all the way round */
+  for(int i=0;i<n;i++){ V3 p=P[i],q=P[(i+1)%n]; float dx=q.x-p.x,dz=q.z-p.z,len=hypotf(dx,dz); if(len<0.3f) continue;
+    Face w={B,q,v3(-dx/len,0,-dz/len),v3(dz/len,0,-dx/len),0};
+    float sh=0.80f+0.20f*fabsf(w.f.x*0.45f+w.f.z*0.89f);
+    uint32_t wc=lit(WALL[id][0],WALL[id][1],WALL[id][2],sh);
+    frect(&w,0,len,0,H+(id==LM_COURT||id==LM_MCCOY?0:0.7f),0,wc);
+    if(id==LM_COURT){ frect(&w,0,len,H-0.75f,H,0.12f,white); frect(&w,0,len,0,0.6f,0.08f,stone); }
+    else if(id==LM_WARD) frect(&w,0,len,H+0.45f,H+0.7f,0.12f,cream);
+    else if(id==LM_WOLLNER){ frect(&w,0,len,0,0.95f,0.14f,stone); frect(&w,0,len,H-0.7f,H,0.3f,lit(78,96,82,1));
+      if(near){ for(float u=0.25f;u<len-0.2f;u+=0.55f) frect(&w,u,u+0.22f,H-0.95f,H-0.7f,0.28f,lit(78,96,82,1));       /* dentils */
+        for(float u=0.1f;u<len-0.6f;u+=1.3f) frect(&w,u,u+0.7f,H+0.7f,H+1.1f,0,wc); } }                              /* crenellated parapet */
+    else if(id==LM_EMBASSY) frect(&w,0,len,H,H+0.3f,0.14f,cream);
+    if(!near||len<2.6f) continue;
+    int bays=(int)(len/(id==LM_WARD?4.0f:id==LM_COURT?3.6f:3.1f)); if(bays<1) bays=1; float bw=len/bays;
+    for(int k=0;k<bays;k++){ float u=(k+0.5f)*bw;
+      if(id==LM_COURT){ fwin(&w,u,1.3f,1.25f,2.3f,0.04f,white,glass,0); frect(&w,u-0.13f,u+0.13f,3.6f,4.0f,0.12f,white);   /* keystone */
+        fwin(&w,u,5.4f,1.25f,2.0f,0.04f,white,glass,1); }
+      else if(id==LM_WARD){ frect(&w,k*bw,k*bw+0.45f,0,H+0.7f,0.22f,lit(212,182,130,sh)); frect(&w,k*bw,k*bw+0.45f,H+0.7f,H+1.05f,0.26f,cream);
+        frect(&w,u-bw*0.34f,u+bw*0.34f,0.3f,3.0f,0.05f,glass); frect(&w,u-0.04f,u+0.04f,0.3f,3.0f,0.09f,dark);
+        fslab(&w,u-bw*0.38f,u+bw*0.38f,3.05f,3.45f,0.9f,lit(40,104,66,1),lit(30,84,52,1));                            /* green awning */
+        fwin(&w,u,4.0f,bw*0.55f,1.0f,0.05f,dark,glass,0);                                                            /* mezzanine */
+        frect(&w,u-bw*0.36f,u+bw*0.36f,5.25f,6.25f,0.1f,lit(96,140,128,1));                                           /* glazed tile, diamond motif */
+        tri(B,fpt(&w,u-0.55f,5.75f,0.14f),fpt(&w,u,5.32f,0.14f),fpt(&w,u+0.55f,5.75f,0.14f),cream,0);
+        tri(B,fpt(&w,u-0.55f,5.75f,0.14f),fpt(&w,u+0.55f,5.75f,0.14f),fpt(&w,u,6.18f,0.14f),cream,0);
+        fslab(&w,u-bw*0.33f,u+bw*0.33f,6.4f,10.3f,0.35f,cream,lit(198,166,114,sh));                                   /* two-storey bay */
+        fwin(&w,u,6.7f,bw*0.48f,1.5f,0.38f,dark,glass,0); fwin(&w,u,8.6f,bw*0.48f,1.4f,0.38f,dark,glass,0); }
+      else if(id==LM_WOLLNER){ frect(&w,u-bw*0.46f,u+bw*0.46f,0.95f,3.5f,0.08f,lit(112,76,46,1));                      /* wood storefront */
+        frect(&w,u-bw*0.36f,u+bw*0.36f,1.25f,3.05f,0.12f,glass); fslab(&w,u-bw*0.5f,u+bw*0.5f,3.5f,3.85f,0.3f,lit(140,100,64,1),lit(112,76,46,1));
+        fwin(&w,u,4.7f,1.15f,1.75f,0.04f,stone,glass,1); fwin(&w,u,8.0f,1.15f,1.45f,0.04f,stone,glass,1); }
+      else if(id==LM_MCCOY){ int door=(i==fe&&k==0); if(door){ frect(&w,u-0.75f,u+0.75f,0,2.75f,0.06f,white); frect(&w,u-0.55f,u+0.55f,0,2.35f,0.1f,lit(52,70,60,1)); }
+        else fwin(&w,u,1.0f,0.95f,1.7f,0.04f,white,glass,0);
+        fwin(&w,u,4.2f,0.95f,1.6f,0.04f,white,glass,0);
+        frect(&w,u-0.95f,u-0.62f,4.2f,5.8f,0.06f,dark); frect(&w,u+0.62f,u+0.95f,4.2f,5.8f,0.06f,dark); }
+      else if(i!=fe){ fwin(&w,u,6.0f,1.0f,1.8f,0.04f,cream,glass,0); } } }
+  /* roofs */
+  for(int t=0;t<b->nt;t++){ V3 p[3]; for(int k=0;k<3;k++){ p[k]=bpt(b,vbld_tri[(b->t+t)*3+k]); p[k].y=H-0.02f; } tri(B,p[0],p[1],p[2],roof,0); }
+  float mid=FW*0.5f;
+  if(id==LM_COURT){
+    gable_roof(&F,-0.2f,FW+0.2f,30,H,2.5f,roof,roof2,white);
+    float pd=2.3f;                                                              /* portico: four Ionic columns under a pediment */
+    for(int s=0;s<3;s++) fslab(&F,0.2f,FW-0.2f,0.18f*s,0.18f*(s+1),pd+0.9f-0.35f*s,stone,stone);
+    for(int k=0;k<4;k++){ float u=0.9f+(FW-1.8f)*k/3.0f; V3 q=fpt(&F,u,0,pd);
+      prism(B,q.x,q.z,0.54f,H-1.5f,0.38f,0.31f,near?8:5,0,white,lit(206,202,192,1));
+      if(near){ prism(B,q.x,q.z,0.54f,0.8f,0.5f,0.5f,6,0,white,white); box(B,q.x,H-1.38f,q.z,0.45f,0.14f,0.45f,white,white); } }
+    fslab(&F,0.1f,FW-0.1f,H-1.25f,H,pd+0.45f,white,white);
+    tri(B,fpt(&F,0.0f,H,pd+0.5f),fpt(&F,FW,H,pd+0.5f),fpt(&F,mid,H+2.7f,pd+0.5f),white,0);
+    tri(B,fpt(&F,1.0f,H+0.25f,pd+0.55f),fpt(&F,FW-1.0f,H+0.25f,pd+0.55f),fpt(&F,mid,H+2.2f,pd+0.55f),lit(206,202,192,1),0);
+    quad_uv(B,fpt(&F,0,H,0),fpt(&F,0,H,pd+0.5f),fpt(&F,mid,H+2.7f,pd+0.5f),fpt(&F,mid,H+2.7f,0),0,0,0,0,roof);
+    quad_uv(B,fpt(&F,mid,H+2.7f,0),fpt(&F,mid,H+2.7f,pd+0.5f),fpt(&F,FW,H,pd+0.5f),fpt(&F,FW,H,0),0,0,0,0,roof2);
+    for(int s=-1;s<=1;s++){ float u=mid+s*3.3f; if(s){ fwin(&F,u,1.3f,1.25f,2.3f,0.04f,white,glass,0); fwin(&F,u,5.4f,1.25f,2.0f,0.04f,white,glass,1); } }
+    frect(&F,mid-1.0f,mid+1.0f,0.5f,3.6f,0.1f,white); frect(&F,mid-0.7f,mid+0.7f,0.54f,3.1f,0.14f,lit(84,52,34,1));
+    tri(B,fpt(&F,mid-1.2f,3.6f,0.18f),fpt(&F,mid+1.2f,3.6f,0.18f),fpt(&F,mid,4.3f,0.18f),white,0);
+    fwin(&F,mid,5.4f,1.25f,2.0f,0.04f,white,glass,1);
+    /* three-tier tower: plain base, clock stage, hexagonal cupola with a silvered dome */
+    V3 T=fpt(&F,mid,0,-5.0f); float a0=atan2f(F.f.z,F.f.x)+0.7854f;
+    prism(B,T.x,T.z,H,H+3.00f,3.1f,3.1f,4,a0,white,lit(214,210,198,1));
+    prism(B,T.x,T.z,H+3.00f,H+3.26f,3.4f,3.4f,4,a0,stone,stone);
+    prism(B,T.x,T.z,H+3.26f,H+5.70f,2.6f,2.6f,4,a0,white,lit(214,210,198,1));
+    prism(B,T.x,T.z,H+5.70f,H+6.00f,3.0f,3.0f,4,a0,stone,stone);
+    for(int k=0;k<4;k++){ float t=a0+0.7854f+1.5708f*k; Face cf={B,v3(T.x,0,T.z),v3(sinf(t),0,-cosf(t)),v3(cosf(t),0,sinf(t)),0}; float ap=2.6f*0.7071f+0.06f, yc=H+4.50f;
+      for(int s=0;s<8;s++){ float t0=6.28318f*s/8,t1=6.28318f*(s+1)/8; tri(B,fpt(&cf,0,yc,ap),fpt(&cf,cosf(t0)*1.05f,yc+sinf(t0)*1.05f,ap),fpt(&cf,cosf(t1)*1.05f,yc+sinf(t1)*1.05f,ap),lit(250,248,238,1),0); }
+      frect(&cf,-0.06f,0.06f,yc,yc+0.8f,ap+0.05f,dark); frect(&cf,0,0.6f,yc-0.06f,yc+0.06f,ap+0.05f,dark);
+      frect(&cf,-ap,-ap+0.3f,H+3.26f,H+5.70f,ap,stone); frect(&cf,ap-0.3f,ap,H+3.26f,H+5.70f,ap,stone); }
+    prism(B,T.x,T.z,H+6.00f,H+7.65f,1.6f,1.6f,6,0,white,lit(120,120,130,1));
+    prism(B,T.x,T.z,H+7.65f,H+7.88f,1.95f,1.95f,6,0,stone,stone);
+    { uint32_t sv=lit(206,212,220,1),sv2=lit(166,172,184,1); prism(B,T.x,T.z,H+7.88f,H+8.55f,1.75f,1.35f,6,0,sv,sv2); prism(B,T.x,T.z,H+8.55f,H+9.07f,1.35f,0.6f,6,0,sv,sv2); prism(B,T.x,T.z,H+9.07f,H+9.38f,0.6f,0.1f,6,0,sv,sv2);
+      box(B,T.x,H+9.90f,T.z,0.07f,0.7f,0.07f,dark,dark); } }
+  else if(id==LM_WARD){
+    fslab(&F,mid-3.2f,mid+3.2f,H+0.7f,H+2.1f,0.2f,cream,lit(198,166,114,1));                 /* raised centre of the parapet */
+    frect(&F,mid-2.6f,mid+2.6f,H+1.0f,H+1.35f,0.24f,lit(96,140,128,1));
+    /* the "Spirit of Progress": a figure holding up a torch */
+    frect(&F,mid-0.3f,mid+0.3f,H+1.5f,H+2.9f,0.3f,white); frect(&F,mid-0.18f,mid+0.18f,H+2.9f,H+3.3f,0.3f,white);
+    tri(B,fpt(&F,mid+0.2f,H+2.6f,0.32f),fpt(&F,mid+0.9f,H+3.6f,0.32f),fpt(&F,mid+0.35f,H+2.3f,0.32f),white,0);
+    tri(B,fpt(&F,mid+0.75f,H+3.55f,0.34f),fpt(&F,mid+1.15f,H+3.55f,0.34f),fpt(&F,mid+0.95f,H+4.1f,0.34f),lit(250,160,40,1),0); }
+  else if(id==LM_WOLLNER){
+    for(int i=0;i<n;i++){ V3 p=P[i],q=P[(i+1)%n]; float dx=q.x-p.x,dz=q.z-p.z,len=hypotf(dx,dz); if(len<2.6f||len>3.6f) continue;     /* pediment and door on the cut corner */
+      Face w={B,q,v3(-dx/len,0,-dz/len),v3(dz/len,0,-dx/len),0};
+      tri(B,fpt(&w,0,H,0.34f),fpt(&w,len,H,0.34f),fpt(&w,len*0.5f,H+1.9f,0.34f),lit(78,96,82,1),0);
+      frect(&w,len*0.5f-0.7f,len*0.5f+0.7f,0,3.0f,0.17f,lit(112,76,46,1)); frect(&w,len*0.5f-0.45f,len*0.5f+0.45f,0.2f,2.5f,0.21f,glass); break; } }
+  else if(id==LM_MCCOY){
+    gable_roof(&F,0,FW,13,H,2.6f,roof,roof2,lit(164,86,62,0.9f));
+    for(float d=-2.0f;d>-13;d-=9.0f){ V3 q=fpt(&F,FW*0.5f,0,d); box(B,q.x,H+2.9f,q.z,0.45f,0.9f,0.45f,lit(140,66,48,1),lit(112,52,38,1)); } }
+  else {   /* Embassy: stone trim, big arched window, lit marquee */
+    frect(&F,0,0.6f,0,H,0.12f,cream); frect(&F,FW-0.6f,FW,0,H,0.12f,cream);
+    fwin(&F,mid,6.0f,3.2f,2.4f,0.05f,cream,glass,1);
+    fwin(&F,mid-3.2f,6.2f,0.9f,1.9f,0.05f,cream,glass,1); fwin(&F,mid+3.2f,6.2f,0.9f,1.9f,0.05f,cream,glass,1);
+    tri(B,fpt(&F,0,H+0.3f,0.2f),fpt(&F,FW,H+0.3f,0.2f),fpt(&F,mid,H+2.4f,0.2f),cream,0);
+    frect(&F,0.7f,FW-0.7f,0,3.0f,0.05f,lit(96,66,44,1));
+    for(int s=-1;s<=1;s+=2) frect(&F,mid+s*2.4f-1.0f,mid+s*2.4f+1.0f,0.1f,2.6f,0.09f,glass);
+    { V3 q=fpt(&F,mid,0,0.9f); prism(B,q.x,q.z,0,2.4f,0.75f,0.75f,8,0,lit(108,72,44,1),lit(88,56,34,1)); prism(B,q.x,q.z,1.2f,2.0f,0.77f,0.77f,8,0,glass,glass); }  /* octagonal ticket booth */
+    float md=2.2f,mu0=mid-4.7f,mu1=mid+4.7f;
+    fslab(&F,mu0,mu1,3.2f,4.9f,md,lit(150,40,36,1),lit(236,224,190,1));
+    { uint32_t blue=RGBA(40,80,210,255), orange=RGBA(250,140,30,255), bulb=RGBA(255,238,150,255);
+      float cw=0.17f, x0=mid-(7*4*cw-cw)*0.5f;
+      for(int g=0;g<7;g++)for(int r=0;r<5;r++)for(int k=0;k<3;k++) if(lm_font[g][r]&(4>>k)) frect(&F,x0+(g*4+k)*cw,x0+(g*4+k+1)*cw,4.45f-r*0.19f-0.19f,4.45f-r*0.19f,md+0.04f,blue);
+      for(int s=-1;s<=1;s+=2){ float uc=mid+s*3.5f; for(int k=0;k<7;k++){ float t=3.14159f*k/6; tri(B,fpt(&F,uc,3.55f,md+0.04f),fpt(&F,uc+cosf(t)*1.0f-0.09f,3.55f+sinf(t)*1.0f,md+0.04f),fpt(&F,uc+cosf(t)*1.0f+0.09f,3.55f+sinf(t)*1.0f,md+0.04f),orange,0); } }
+      if(near) for(float u=mu0+0.2f;u<mu1-0.1f;u+=0.42f){ frect(&F,u,u+0.14f,3.26f,3.4f,md+0.05f,bulb); frect(&F,u,u+0.14f,4.72f,4.86f,md+0.05f,bulb); } } }
+}
+
 static void build_building(Scratch*c,const VBld*b,int near){
   int rr=b->roof&255,rg=(b->roof>>8)&255,rb=(b->roof>>16)&255;
   float fh=b->kind==1?3.6f:3.1f, H=b->floors*fh;
@@ -420,6 +579,7 @@ static void build_building(Scratch*c,const VBld*b,int near){
   float var=0.90f+(h%21)*0.01f; { float rv=0.86f+((h>>11)%29)*0.01f; rr=(int)(rr*rv); rg=(int)(rg*rv); rb=(int)(rb*(0.9f+((h>>16)%21)*0.01f)); if(rr>255)rr=255; if(rg>255)rg=255; if(rb>255)rb=255; }
   int st=b->style, gable=b->kind!=1&&b->nv==4, hip=b->kind!=1&&!gable&&b->nv<=8;
   float cx=0,cz=0; for(int i=0;i<b->nv;i++){ V3 p=bpt(b,i); cx+=p.x; cz+=p.z; } cx/=b->nv; cz/=b->nv;
+  { float mx=cx-MAP_W*TS*0.5f,mz=cz-MAP_H*TS*0.5f; if(fabsf(mx)<90&&fabsf(mz)<110) for(int i=0;i<LM_N;i++) if(fabsf(mx-lm_at[i].x)<1.5f&&fabsf(mz-lm_at[i].z)<1.5f){ build_landmark(c,b,near,i); return; } }
   int long0=0; if(gable) long0=v3len(v3sub(bpt(b,1),bpt(b,0)))+v3len(v3sub(bpt(b,3),bpt(b,2)))>=v3len(v3sub(bpt(b,2),bpt(b,1)))+v3len(v3sub(bpt(b,0),bpt(b,3)));
   V3 ridge0={0},ridge1={0}; float rise=0;
   if(gable){ int s=long0?1:0; /* the two short edges start at s and s+2 */

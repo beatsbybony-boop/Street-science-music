@@ -42,7 +42,7 @@ static float shot_t, flash_t, bat_t, flame_acc; static V3 tr_o[6], tr_e[6]; stat
 typedef struct { int on; V3 p, v; float life; } Rocket; static Rocket rk[2]; typedef struct { V3 p; float t; } Expl; static Expl ex[3];
 typedef struct { V3 p, v; float t; } Fl; static Fl fl[28]; static V3 ctr_o[4], ctr_e[4]; static float ctr_t[4];
 #define WHAS(w) (G.wh[w]||cheat_guns)
-static float heat, heat_quiet, gtime=17.6f*60, cam_yaw=3.14159f, cam_dist=5.2f; static int state; static int menu_sel, menu_pw, save_found, opt_sel, opt_ret, opt_mus=8, opt_sfx=8;
+static float heat, heat_quiet, gtime=17.6f*60, cam_yaw=3.14159f, cam_dist=5.2f, cam_tilt=0; static int state; static int menu_sel, menu_pw, save_found, opt_sel, opt_ret, opt_mus=8, opt_sfx=8;
 static void opts_save(void){ FILE*f=fopen("settings.dat","wb"); if(f){ fwrite(&opt_mus,4,1,f); fwrite(&opt_sfx,4,1,f); fclose(f); } }
 static void opts_load(void){ FILE*f=fopen("settings.dat","rb"); int a,b; if(f){ if(fread(&a,4,1,f)==1&&fread(&b,4,1,f)==1&&a>=0&&a<=10&&b>=0&&b<=10){ opt_mus=a; opt_sfx=b; } fclose(f); } audio_volume(opt_mus); audio_sfx_volume(opt_sfx); }
 static int opt_rs; static float opt_rx,opt_ry;
@@ -792,6 +792,7 @@ void game_frame(const Pad*p,float dt){
   if(!paused){
   if(state==0&&!pl.dead){
     /* camera look: D-pad left/right or right stick */ if(!p->rs){ if(p->held&B_LEFT) cam_yaw-=2.0f*dt; if(p->held&B_RIGHT) cam_yaw+=2.0f*dt; } cam_yaw+=p->rx*2.8f*dt;
+    { float ry=p->rs?p->ry:0, want=ry<-0.25f?-ry*7.0f:ry>0.25f?-ry*2.0f:0; cam_tilt+=(want-cam_tilt)*fminf(1.0f,dt*5.0f); }   /* right stick up/down: look at the rooftops */
     if(!ms.act&&pl.car<0&&(p->pressed&B_TRI)&&v3len(v3sub(pl.p,ms_shop()))<5.0f) ms_start();
     spot_near=-1; for(int s=0;s<6;s++){ float dx=(spotm[s][0]+0.5f)*TS-ppos.x,dz=(spotm[s][1]+0.5f)*TS-ppos.z; if(dx*dx+dz*dz<5.0f*5.0f) spot_near=s; }
     if(!pc){ /* on foot */ float mx=p->lx,my=-p->ly; float mag=sqrtf(mx*mx+my*my); if(mag>1)mag=1; V3 f=v3(sinf(cam_yaw),0,cosf(cam_yaw)),rt=v3(-cosf(cam_yaw),0,sinf(cam_yaw));
@@ -842,7 +843,7 @@ void game_frame(const Pad*p,float dt){
     for(int i=0;i<=10;i++){ float t=1.0f-0.09f*i; V3 q=v3add(tgt,v3mul(v3sub(want,tgt),t)); float gy=ground_y(q.x,q.z)+0.8f; if(q.y<gy) q.y=gy; if(!solid_at(q.x,q.z)){ eye=q; found=1; break; } }
     if(!found){ eye=v3sub(v3add(tgt,v3(0,1.8f,0)),v3mul(fw,1.2f)); float gy=ground_y(eye.x,eye.z)+0.8f; if(eye.y<gy) eye.y=gy; }
     float floor_y=ground_y(eye.x,eye.z)+0.8f; if(eye.y<floor_y) eye.y=floor_y; }
-  mat_lookat(V,eye,v3add(tgt,v3mul(fw,6)),v3(0,1,0)); cam_r[0]=V[0];cam_r[1]=V[4];cam_r[2]=V[8]; cam_u[0]=V[1];cam_u[1]=V[5];cam_u[2]=V[9];
+  mat_lookat(V,eye,v3add(v3add(tgt,v3mul(fw,6)),v3(0,cam_tilt,0)),v3(0,1,0)); cam_r[0]=V[0];cam_r[1]=V[4];cam_r[2]=V[8]; cam_u[0]=V[1];cam_u[1]=V[5];cam_u[2]=V[9];
   gfx_mode2d(1); { Vtx q[6]; float h=SCR_H*0.62f; q[0]=(Vtx){0,0,top,0,0,0};q[1]=(Vtx){0,0,top,SCR_W,0,0};q[2]=(Vtx){0,0,hor,SCR_W,h,0};q[3]=q[0];q[4]=q[2];q[5]=(Vtx){0,0,hor,0,h,0}; gfx_tex(-1); gfx_tris(q,6);
     /* sun glow near horizon at golden hour */
     { static int cloud_t=-1,sun_t=-1; static float drift;
