@@ -71,9 +71,16 @@ void mesh_draw(const Mesh*m,const float*M,float amb,float tr,float tg,float tb){
 /* Lofted body parts: a stack of cross-section rings skinned into one smooth surface.
    y = height, x/z = ring centre, rx = half width, f/b = depth to the front/back, c = colour of the band above this ring. */
 typedef struct { float y,x,z,rx,f,b; uint32_t c; } Ring;
+#define KNEE_Y (-0.41f)
+#define ELBOW_Y (-0.285f)
+/* move every triangle at or below a joint into its own mesh so it can bend */
+static void mesh_split(Mesh*src,Mesh*low,float y){ int keep=0; for(int i=0;i+2<src->n;i+=3){ int under=src->p[i].y<=y+0.002f&&src->p[i+1].y<=y+0.002f&&src->p[i+2].y<=y+0.002f;
+    if(under){ if(!need(low,3)) under=0; else for(int k=0;k<3;k++){ int j=low->n++; low->p[j]=src->p[i+k]; low->c[j]=src->c[i+k]; memcpy(&low->nm[j*4],&src->nm[(i+k)*4],4); } }
+    if(!under){ for(int k=0;k<3;k++){ int j=keep++; if(j!=i+k){ src->p[j]=src->p[i+k]; src->c[j]=src->c[i+k]; memcpy(&src->nm[j*4],&src->nm[(i+k)*4],4); } } } }
+  src->n=keep; }
 static void m_body(Mesh*m,const Ring*in,int nin,int sides){
   Ring r[16]; int n=0;
-  for(int i=0;i<nin&&n<16;i++){ if(mdl_detail==0 && i!=0 && i!=nin-1 && (i&1) && in[i].c==in[i-1].c) continue; r[n++]=in[i]; }
+  for(int i=0;i<nin&&n<16;i++){ if(mdl_detail==0 && i!=0 && i!=nin-1 && (i&1) && in[i].c==in[i-1].c && fabsf(in[i].y-KNEE_Y)>0.001f && fabsf(in[i].y-ELBOW_Y)>0.001f) continue; r[n++]=in[i]; }
   if(mdl_detail==0){ if(sides>5) sides=5; } else if(mdl_detail!=2){ if(sides>NPC_SIDES+2) sides=NPC_SIDES+2; }
   V3 P[16][16],N[16][16];
   for(int i=0;i<n;i++)for(int k=0;k<sides;k++){ float a=6.2831853f*(k+0.5f)/sides,c=cosf(a),sn=sinf(a);
@@ -154,17 +161,30 @@ void build_human(Humanoid*h,uint32_t jacket,uint32_t jd,uint32_t pants,uint32_t 
   /* fabric: per-vertex brightness noise and darker waist/hem so cloth does not read as flat plastic */
   for(int pi=0;pi<BONY_N;pi++){ Mesh*m=&h->part[pi]; if(!m->p) continue; for(int i=0;i<m->n;i++){ V3 q=m->p[i]; unsigned hh=((unsigned)(int)(q.x*517.f)*73856093u)^((unsigned)(int)(q.y*911.f)*19349663u)^((unsigned)(int)(q.z*733.f)*83492791u); float nz=((hh>>8)&255)/255.0f-0.5f; float k=1.0f+nz*0.07f;
       if(pi==BONY_TORSO){ float t=(q.y+0.02f)/0.4f; if(t<0)t=0; if(t>1)t=1; if(q.y>0.076f&&q.y<0.62f) k*=0.9f+0.1f*t; } else if(pi==BONY_LEG_L||pi==BONY_LEG_R){ if(q.y<-0.76f) k*=0.94f; }
-      uint32_t c=m->c[i]; int r=(int)((c&255)*k),g=(int)(((c>>8)&255)*k),b=(int)(((c>>16)&255)*k); if(r>255)r=255; if(g>255)g=255; if(b>255)b=255; m->c[i]=RGBA(r,g,b,c>>24); } } }
+      uint32_t c=m->c[i]; int r=(int)((c&255)*k),g=(int)(((c>>8)&255)*k),b=(int)(((c>>16)&255)*k); if(r>255)r=255; if(g>255)g=255; if(b>255)b=255; m->c[i]=RGBA(r,g,b,c>>24); } }
+  for(int k=0;k<2;k++){ mesh_split(&h->part[BONY_LEG_L+k],&h->part[BONY_SHIN_L+k],KNEE_Y); mesh_split(&h->part[BONY_ARM_L+k],&h->part[BONY_FORE_L+k],ELBOW_Y); } }
+/* rotate about a horizontal axis through (0,y,z) of the parent frame */
+static void joint(float*out,const float*parent,float y,float z,float ang){ float A[16],R[16],B[16],T1[16]; mat_trans(A,0,y,z); mat_rotx(R,ang); mat_trans(B,0,-y,-z); mat_mul(T1,parent,A); mat_mul(T1,T1,R); mat_mul(out,T1,B); }
+/* pose: hip/shoulder swing sw (positive = left leg back), knee and elbow bends */
+static void human_pose(const Humanoid*h,const float*M0,float sw,const float*knee,const float*elbow,float lean_a,float amb,float tr,float tg,float tb){
+  float hipm[16],T[16],lean[16],torso[16],P[16],R[16],U[16],V[16];
+  mat_trans(T,0,0.92f,0); mat_mul(hipm,M0,T); mat_rotx(lean,lean_a); mat_mul(torso,hipm,lean);
+  mesh_draw(&h->part[BONY_TORSO],torso,amb,tr,tg,tb);
+  for(int s=0;s<2;s++){ float side=s?1.0f:-1.0f;
+    mat_rotx(R,s?-sw:sw); mat_mul(U,hipm,R); mesh_draw(&h->part[BONY_LEG_L+s],U,amb,tr,tg,tb);
+    joint(V,U,-0.41f,0.050f,knee[s]); mesh_draw(&h->part[BONY_SHIN_L+s],V,amb,tr,tg,tb);
+    mat_trans(P,side*0.215f,1.47f-0.92f,0); mat_mul(U,torso,P); mat_rotx(R,s?sw*0.9f:-sw*0.9f); mat_mul(U,U,R); mesh_draw(&h->part[BONY_ARM_L+s],U,amb,tr,tg,tb);
+    joint(V,U,-0.285f,-0.035f,-elbow[s]); mesh_draw(&h->part[BONY_FORE_L+s],V,amb,tr,tg,tb); } }
+/* lying on the ground: the same joints, limbs straight */
+void draw_human_down(const Humanoid*h,const float*M,float amb,float tr,float tg,float tb){ static const float kn[2]={0.15f,0.5f},el[2]={0.2f,0.6f}; human_pose(h,M,0.12f,kn,el,0.0f,amb,tr,tg,tb); }
 void draw_human(const Humanoid*h,V3 pos,float yaw,float walk,float amb,float tr,float tg,float tb,int run){
-  float M0[16],R[16],T[16],X[16],M[16]; float sw=sinf(walk)*(run?0.9f:0.6f); float bob=fabsf(cosf(walk))*0.03f*(run?1.5f:1);
+  float M0[16],R[16],T[16]; float sn=sinf(walk),cs=cosf(walk); float gait=fabsf(walk); if(gait>1) gait=1; /* the player's phase eases to 0 when standing */
+  float sw=sn*(run?0.9f:0.52f); float bob=fabsf(cs)*0.03f*(run?1.5f:1)*gait;
+  float knee[2],elbow[2];
+  for(int s=0;s<2;s++){ float lift=s?cs:-cs; if(lift<0) lift=0; float fwd=s?-sn:sn; if(fwd<0) fwd=0;
+    knee[s]=0.04f+gait*lift*(run?1.6f:0.95f); elbow[s]=run?0.12f+gait*(1.15f+0.3f*fwd):0.12f+gait*(0.12f+0.35f*fwd); }
   mat_trans(T,pos.x,pos.y+bob,pos.z); mat_roty(R,yaw); mat_mul(M0,T,R);
-  float lean[16]; mat_rotx(lean,run?0.10f:0.03f);
-  for(int i=0;i<BONY_N;i++){ float P[16],Rx[16],U[16]; V3 piv; float ang=0;
-    switch(i){case BONY_LEG_L: piv=v3(0,0.92f,0); ang=sw; break; case BONY_LEG_R: piv=v3(0,0.92f,0); ang=-sw; break;
-      case BONY_TORSO: piv=v3(0,0.92f,0); ang=0; break; case BONY_ARM_L: piv=v3(-0.215f,1.47f,0); ang=-sw*0.9f; break; default: piv=v3(0.215f,1.47f,0); ang=sw*0.9f; }
-    mat_trans(P,piv.x,piv.y,piv.z); if(i==BONY_TORSO){ memcpy(Rx,lean,64);} else mat_rotx(Rx,ang);
-    mat_mul(U,P,Rx); if(i==BONY_ARM_L||i==BONY_ARM_R){ /* arms hang from torso lean too */ float tl[16],P0[16]; mat_trans(P0,0,0.92f,0); mat_mul(tl,P0,lean); float t2[16],iP[16]; mat_trans(iP,piv.x,piv.y-0.92f,piv.z); mat_mul(t2,iP,Rx); mat_mul(U,tl,t2); }
-    mat_mul(M,M0,U); mesh_draw(&h->part[i],M,amb,tr,tg,tb); } }
+  human_pose(h,M0,sw,knee,elbow,run?0.12f:0.03f,amb,tr,tg,tb); }
 /* ---------------- vehicles (rear -z, nose +z, wheels y=r) ---------------- */
 void build_car(CarModel*c,int kind,uint32_t col,uint32_t trim){
   memset(c,0,sizeof*c); uint32_t glass=RGBA(24,32,62,255), dk=shadec(col,0.7f), chrome=RGBA(200,204,214,255);
