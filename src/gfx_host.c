@@ -29,6 +29,7 @@ void gfx_model(const float*m){ memcpy(M,m,64); }
 void gfx_fog(float n,float f,uint32_t c){ fogon=f>0; fnear=n; ffar=f; fcol=c; }
 int gfx_tex_create(int w,int h,const uint32_t*px,int rep){ if(ntx>=MAXTEX||w<=0||h<=0||!px) return -1; uint32_t*m=malloc(w*h*4); if(!m) return -1; tx[ntx].w=w;tx[ntx].h=h;tx[ntx].rep=rep;tx[ntx].px=m;memcpy(tx[ntx].px,px,w*h*4);return ntx++; }
 int gfx_tex_static(int w,int h,const uint32_t*px){ return gfx_tex_create(w,h,px,0); }
+int gfx_tex_static16(int w,int h,const uint16_t*px){ uint32_t*m=malloc((size_t)w*h*4); if(!m) return -1; for(int i=0;i<w*h;i++){ unsigned v=px[i],r=v&31,g=(v>>5)&63,b=(v>>11)&31; m[i]=0xFF000000u|((b<<3|b>>2)<<16)|((g<<2|g>>4)<<8)|(r<<3|r>>2); } int id=gfx_tex_create(w,h,m,0); free(m); return id; }
 void gfx_tex(int id){ cur=(id>=0&&id<ntx)?id:-1; }
 void gfx_blend(int on){ blend=on; }
 static int cullon; void gfx_cull(int on){ cullon=on; }

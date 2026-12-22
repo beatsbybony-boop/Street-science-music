@@ -156,7 +156,7 @@ static float tint[3]={1,1,1};
 static uint32_t lit(int r,int g,int b,float k){ int R=r*k*tint[0],G=g*k*tint[1],B=b*k*tint[2]; return RGBA(R>255?255:R,G>255?255:G,B>255?255:B,255); }
 
 enum { G_GRASS, G_PAVE, G_ROCK, G_WATER, G_WALK, G_ROAD, G_DIRT, G_PAINT, G_RAIL, G_N };
-enum { S_FLAT=36, S_WMETAL, S_RSHINGLE, S_RMETAL, S_RCLAY, S_WALLPHOTO, S_SIGNPHOTO, S_N };   /* 0..35 facade (style*2+groundfloor), then untextured, metal wall, and three roof materials */
+enum { S_FLAT=36, S_WMETAL, S_RSHINGLE, S_RMETAL, S_RCLAY, S_WALLPHOTO, S_SIGNPHOTO, S_MWALL, S_MSIGN, S_N };   /* 0..35 facade (style*2+groundfloor), then untextured, metal wall, and three roof materials */
 #define NBK (G_N+S_N+1)
 typedef struct { Bk g[G_N], s[S_N+1]; } Scratch;
 typedef struct { int key, lod, tintk, used, total; Vtx *buf; int off[NBK], cnt[NBK]; } Chunk;
@@ -231,8 +231,8 @@ static void gable_roof(const Face*w,float u0,float u1,float back,float H,float r
     quad_uv(w->b,fpt(w,um,H+rise,d0),fpt(w,u1,H,d0),fpt(w,u1,H,d1),fpt(w,um,H+rise,d1),0,0,0,0,cb); }
   tri(w->b,fpt(w,u0,H,0),fpt(w,u1,H,0),fpt(w,um,H+rise,0),pedi,0); tri(w->b,fpt(w,u1,H,-back),fpt(w,u0,H,-back),fpt(w,um,H+rise,-back),pedi,0); }
 
-enum { LM_COURT, LM_WARD, LM_WOLLNER, LM_MCCOY, LM_EMBASSY, LM_N };
-static const struct { float x,z,fx,fz; } lm_at[LM_N]={ {-10.6f,-8.0f,0.6f,0.8f}, {-26.0f,2.9f,0.6f,0.8f}, {6.7f,65.4f,-0.62f,-0.78f}, {-3.7f,-65.0f,-0.78f,0.62f}, {55.0f,71.7f,0.79f,-0.61f} };
+enum { LM_COURT, LM_WARD, LM_WOLLNER, LM_MCCOY, LM_EMBASSY, LM_MILLER, LM_N };
+static const struct { float x,z,fx,fz; } lm_at[LM_N]={ {-10.6f,-8.0f,0.6f,0.8f}, {-26.0f,2.9f,0.6f,0.8f}, {6.7f,65.4f,-0.62f,-0.78f}, {-3.7f,-65.0f,-0.78f,0.62f}, {55.0f,71.7f,0.79f,-0.61f}, {-36.3f,119.2f,-0.65f,-0.76f} };
 
 static void build_landmark(Scratch*c,const VBld*b,int near,int id){
   Bk*B=&c->s[S_FLAT]; int night=tint[0]<0.62f;
@@ -243,8 +243,8 @@ static void build_landmark(Scratch*c,const VBld*b,int near,int id){
     float sx=MAP_W*TS*0.5f,sz=MAP_H*TS*0.5f; int best=0; for(int i=1;i<n;i++) if(hypotf(P[i].x-sx,P[i].z-sz)<hypotf(P[best].x-sx,P[best].z-sz)) best=i;
     V3 C=P[best],A=P[(best+n-1)%n],D=P[(best+1)%n]; V3 a=v3add(C,v3mul(v3norm(v3sub(A,C)),2.2f)),d=v3add(C,v3mul(v3norm(v3sub(D,C)),2.2f));
     for(int i=n;i>best+1;i--) P[i]=P[i-1]; P[best]=a; P[best+1]=d; n++; }
-  static const float HT[LM_N]={9.6f,11.4f,11.2f,7.2f,11.0f};
-  static const uint8_t WALL[LM_N][3]={{152,70,54},{198,166,114},{146,60,46},{164,86,62},{112,62,46}};
+  static const float HT[LM_N]={9.6f,11.4f,11.2f,7.2f,11.0f,10.7f};
+  static const uint8_t WALL[LM_N][3]={{152,70,54},{198,166,114},{146,60,46},{164,86,62},{112,62,46},{160,116,80}};
   float H=HT[id];
   uint32_t white=lit(236,232,220,1), cream=lit(226,212,176,1), stone=lit(168,162,150,1), dark=lit(44,40,40,1);
   uint32_t glass=night?RGBA(236,196,108,255):lit(58,74,96,1), roof=lit(72,72,80,1), roof2=lit(96,94,100,1);
@@ -254,9 +254,9 @@ static void build_landmark(Scratch*c,const VBld*b,int near,int id){
     if((dz/len)*fx+(-dx/len)*fz<0.7f) continue; float d=(p.x+q.x)*0.5f*fx+(p.z+q.z)*0.5f*fz; if(d>best){ best=d; fe=i; } }
   Face F; float FW;
   { V3 p=P[fe],q=P[(fe+1)%n]; float dx=q.x-p.x,dz=q.z-p.z,len=hypotf(dx,dz); F.b=B; F.o=q; F.r=v3(-dx/len,0,-dz/len); F.f=v3(dz/len,0,-dx/len); FW=len; }
-  if(id==LM_EMBASSY){ float fl=hypotf(fx,fz),ox=fx/fl,oz=fz/fl,rx=oz,rz=-ox; float dmax=-1e9f; for(int i=0;i<n;i++) dmax=fmaxf(dmax,P[i].x*ox+P[i].z*oz);
+  if(id==LM_EMBASSY||id==LM_MILLER){ float fl=hypotf(fx,fz),ox=fx/fl,oz=fz/fl,rx=oz,rz=-ox; float dmax=-1e9f; for(int i=0;i<n;i++) dmax=fmaxf(dmax,P[i].x*ox+P[i].z*oz);
     float lo=1e9f,hi=-1e9f; for(int i=0;i<n;i++) if(P[i].x*ox+P[i].z*oz>dmax-4.0f){ float t=P[i].x*rx+P[i].z*rz; lo=fminf(lo,t); hi=fmaxf(hi,t); }
-    F.o=v3(rx*lo+ox*(dmax+0.1f),0,rz*lo+oz*(dmax+0.1f)); F.r=v3(rx,0,rz); F.f=v3(ox,0,oz); FW=hi-lo; H=FW*0.53f; }
+    F.o=v3(rx*lo+ox*(dmax+0.1f),0,rz*lo+oz*(dmax+0.1f)); F.r=v3(rx,0,rz); F.f=v3(ox,0,oz); FW=hi-lo; if(id==LM_EMBASSY) H=FW*0.53f; }
   /* walls and the dressing that runs all the way round */
   for(int i=0;i<n;i++){ V3 p=P[i],q=P[(i+1)%n]; float dx=q.x-p.x,dz=q.z-p.z,len=hypotf(dx,dz); if(len<0.3f) continue;
     Face w={B,q,v3(-dx/len,0,-dz/len),v3(dz/len,0,-dx/len),0};
@@ -269,6 +269,7 @@ static void build_landmark(Scratch*c,const VBld*b,int near,int id){
       if(near){ for(float u=0.25f;u<len-0.2f;u+=0.55f) frect(&w,u,u+0.22f,H-0.95f,H-0.7f,0.28f,lit(78,96,82,1));       /* dentils */
         for(float u=0.1f;u<len-0.6f;u+=1.3f) frect(&w,u,u+0.7f,H+0.7f,H+1.1f,0,wc); } }                              /* crenellated parapet */
     else if(id==LM_EMBASSY) frect(&w,0,len,H,H+0.3f,0.14f,cream);
+    else if(id==LM_MILLER) frect(&w,0,len,H+0.45f,H+0.7f,0.12f,stone);
     if(!near||len<2.6f) continue;
     int bays=(int)(len/(id==LM_WARD?4.0f:id==LM_COURT?3.6f:3.1f)); if(bays<1) bays=1; float bw=len/bays;
     for(int k=0;k<bays;k++){ float u=(k+0.5f)*bw;
@@ -339,6 +340,39 @@ static void build_landmark(Scratch*c,const VBld*b,int near,int id){
   else if(id==LM_MCCOY){
     gable_roof(&F,0,FW,13,H,2.6f,roof,roof2,lit(164,86,62,0.9f));
     for(float d=-2.0f;d>-13;d-=9.0f){ V3 q=fpt(&F,FW*0.5f,0,d); box(B,q.x,H+2.9f,q.z,0.45f,0.9f,0.45f,lit(140,66,48,1),lit(112,52,38,1)); } }
+  else if(id==LM_MILLER){   /* front, marquee and lettering from a photograph */
+    uint32_t pc=night?RGBA(206,198,188,255):lit(255,255,255,1.0f), glow=night?RGBA(255,250,238,255):lit(255,255,255,1.0f);
+    float pw=fminf(18.0f,FW), x0=(FW-pw)*0.5f, sx=pw/554.0f, sy=H/395.0f, top=H+0.7f;
+    Bk*WB=&c->s[S_MWALL],*SB=&c->s[S_MSIGN];
+    fphoto(&F,WB,x0,x0+pw,0,H,0.03f,0,0,1,1,pc); fphoto(&F,WB,x0,x0+pw,H,top,0.03f,0,0,1,0.06f,pc);
+    for(int side=0;side<2;side++){ float a=side?x0+pw:0, e=side?FW:x0; if(e-a<0.3f) continue;   /* the rest of the block: repeat the plain bay at the left of the photo */
+      int m=(int)((e-a)/2.3f)+1; for(int k=0;k<m;k++){ float p0=a+(e-a)*k/m,p1=a+(e-a)*(k+1)/m; fphoto(&F,WB,p0,p1,0,H,0.03f,0,0,66.0f/554,1,pc); fphoto(&F,WB,p0,p1,H,top,0.03f,0,0,66.0f/554,0.06f,pc); } }
+    float md=2.5f, mu0=x0+70*sx, mu1=x0+456*sx, y0=(437-292)*sy, y1=(437-198)*sy;
+    uint32_t board=lit(236,232,224,1), red=lit(196,46,44,1), under=lit(206,202,194,1), lamp=RGBA(255,206,110,255);
+    for(int side=0;side<2;side++){ float u=side?mu1:mu0; float band[4]={y0,y0+0.45f,y1,y1}; uint32_t bc[2]={red,board};   /* marquee ends */
+      for(int k=0;k<2;k++) quad_uv(B,fpt(&F,u,band[k],0),fpt(&F,u,band[k],md),fpt(&F,u,band[k+1],md),fpt(&F,u,band[k+1],0),0,0,0,0,bc[k]);
+      for(float y=y0+0.85f;y<y1-0.1f;y+=0.4f) quad_uv(B,fpt(&F,u+(side?0.02f:-0.02f),y,0.05f),fpt(&F,u+(side?0.02f:-0.02f),y,md-0.05f),fpt(&F,u+(side?0.02f:-0.02f),y+0.05f,md-0.05f),fpt(&F,u+(side?0.02f:-0.02f),y+0.05f,0.05f),0,0,0,0,lit(170,166,160,1)); }
+    for(int k=0;k<4;k++){ float a=mu0+(mu1-mu0)*k/4,e=mu0+(mu1-mu0)*(k+1)/4;
+      quad_uv(B,fpt(&F,a,y0,0),fpt(&F,e,y0,0),fpt(&F,e,y0,md),fpt(&F,a,y0,md),0,0,0,0,under);
+      quad_uv(B,fpt(&F,a,y1,0),fpt(&F,e,y1,0),fpt(&F,e,y1,md),fpt(&F,a,y1,md),0,0,0,0,lit(120,116,112,1));
+      quad_uv(B,fpt(&F,a+0.3f,y0-0.02f,0.3f),fpt(&F,a+0.45f,y0-0.02f,0.3f),fpt(&F,a+0.45f,y0-0.02f,md-0.2f),fpt(&F,a+0.3f,y0-0.02f,md-0.2f),0,0,0,0,lamp); }
+    fphoto(&F,SB,mu0,mu1,y0,y1,md+0.01f,0,48.0f/142,1,1,glow);
+    /* the raised MILLER lettering and crest, in photo pixel positions */
+    { static const float M_[]={0,0,.12f,1, .12f,1,.5f,.3f, .5f,.3f,.88f,1, .88f,1,1,0},I_[]={.5f,0,.5f,.62f, .5f,.8f,.5f,.96f},L_[]={.5f,0,.5f,1},
+        E_[]={.05f,.36f,.95f,.36f, .95f,.36f,.95f,.62f, .95f,.62f,.05f,.62f, .05f,.62f,.05f,.04f, .05f,.04f,.95f,.04f},R_[]={.15f,0,.15f,.66f, .15f,.44f,.6f,.66f, .6f,.66f,1,.56f};
+      static const struct { const float*s; int n; float at,w; } G[6]={{M_,4,0,.30f},{I_,2,.34f,.07f},{L_,1,.43f,.08f},{L_,1,.53f,.08f},{E_,5,.64f,.17f},{R_,3,.84f,.16f}};
+      static const float CR[]={251,198,251,182, 251,182,242,173, 242,173,226,173, 283,198,283,182, 283,182,292,173, 292,173,308,173};
+      #define MPT(px,py,d) fpt(&F,x0+(px)*sx,(437-(py))*sy,d)
+      for(int lay=0;lay<2;lay++){ float d=md-(lay?0.04f:0.14f), shift=lay?0:-2.0f; uint32_t red=lay?lit(198,48,46,1):lit(104,26,26,1), wh=lay?lit(242,238,232,1):lit(140,136,130,1);
+        for(int k=0;k<18;k++){ int word=k/6,g=k%6; if(word>1&&k<18){ if(k>=12) { if(k-12>=6) break; const float*q=&CR[(k-12)*4]; float ax=q[0]+shift,ay=q[1],bx=q[2]+shift,by=q[3],dx=bx-ax,dy=by-ay,l=hypotf(dx,dy),nx=-dy/l*5.0f,ny=dx/l*5.0f;
+              quad_uv(B,MPT(ax+nx,ay+ny,d),MPT(bx+nx,by+ny,d),MPT(bx-nx,by-ny,d),MPT(ax-nx,ay-ny,d),0,0,0,0,wh); } continue; }
+          float bx0=word?334.0f:88.0f, ww=112.0f, hh=word?46.0f:38.0f, base=198.0f;
+          for(int t=0;t<G[g].n;t++){ const float*q=&G[g].s[t*4]; float ax=bx0+(G[g].at+q[0]*G[g].w)*ww+shift,ay=base-q[1]*hh,ex=bx0+(G[g].at+q[2]*G[g].w)*ww+shift,ey=base-q[3]*hh,dx=ex-ax,dy=ey-ay,l=hypotf(dx,dy); if(l<0.1f) continue;
+            float nx=-dy/l*3.6f,ny=dx/l*3.6f,cx=dx/l*2.0f,cy=dy/l*2.0f;
+            quad_uv(B,MPT(ax-cx+nx,ay-cy+ny,d),MPT(ex+cx+nx,ey+cy+ny,d),MPT(ex+cx-nx,ey+cy-ny,d),MPT(ax-cx-nx,ay-cy-ny,d),0,0,0,0,red); } }
+        frect(&F,x0+(259+shift)*sx,x0+(275+shift)*sx,(437-198)*sy,(437-158)*sy,d+0.01f,red); }
+      #undef MPT
+    } }
   else {   /* Embassy Theatre: the front and marquee come from a photograph */
     uint32_t pc=night?RGBA(236,226,214,255):lit(255,255,255,1.0f), glow=RGBA(255,255,255,255);
     float top=H*360.0f/318.0f;                                                       /* parapet line is 318 of the photo's 360 rows */
@@ -399,7 +433,7 @@ static void build_building(Scratch*c,const VBld*b,int near){
   float var=0.90f+(h%21)*0.01f; { float rv=0.86f+((h>>11)%29)*0.01f; rr=(int)(rr*rv); rg=(int)(rg*rv); rb=(int)(rb*(0.9f+((h>>16)%21)*0.01f)); if(rr>255)rr=255; if(rg>255)rg=255; if(rb>255)rb=255; }
   int st=b->style, gable=b->kind!=1&&b->nv==4, hip=b->kind!=1&&!gable&&b->nv<=8;
   float cx=0,cz=0; for(int i=0;i<b->nv;i++){ V3 p=bpt(b,i); cx+=p.x; cz+=p.z; } cx/=b->nv; cz/=b->nv;
-  { float mx=cx-MAP_W*TS*0.5f,mz=cz-MAP_H*TS*0.5f; if(fabsf(mx)<90&&fabsf(mz)<110) for(int i=0;i<LM_N;i++) if(fabsf(mx-lm_at[i].x)<1.5f&&fabsf(mz-lm_at[i].z)<1.5f){ build_landmark(c,b,near,i); return; } }
+  { float mx=cx-MAP_W*TS*0.5f,mz=cz-MAP_H*TS*0.5f; if(fabsf(mx)<90&&fabsf(mz)<130) for(int i=0;i<LM_N;i++) if(fabsf(mx-lm_at[i].x)<1.5f&&fabsf(mz-lm_at[i].z)<1.5f){ build_landmark(c,b,near,i); return; } }
   { int cls=bld_class[b-vbld]; if(cls){ float ar=0; for(int i=0;i<b->nv;i++){ V3 p=bpt(b,i),q=bpt(b,(i+1)%b->nv); ar+=(p.x-cx)*(q.z-cz)-(q.x-cx)*(p.z-cz); } ar=fabsf(ar)*0.5f;
       if(cls>=2||ar<260){ build_tagged(c,b,near,cls,ar); return; } } }
   int long0=0; if(gable) long0=v3len(v3sub(bpt(b,1),bpt(b,0)))+v3len(v3sub(bpt(b,3),bpt(b,2)))>=v3len(v3sub(bpt(b,2),bpt(b,1)))+v3len(v3sub(bpt(b,0),bpt(b,3)));
@@ -714,7 +748,7 @@ void world_draw(V3 eye,V3 fwd,float tm){
   for(int s=0;s<=S_N;s++){ int any=0; for(int i=0;i<nv;i++) any|=vis[i]->cnt[G_N+s]; if(!any) continue;
     { static int*const roofs[]={0}; (void)roofs; }
     gfx_cull(s<S_FLAT);
-    gfx_tex(s<S_FLAT?tex_fac[s/2][night][s&1]: s==S_WMETAL?tex_wall_metal: s==S_RSHINGLE?tex_roof: s==S_RMETAL?tex_roof_metal: s==S_RCLAY?tex_roof_clay: s==S_WALLPHOTO?tex_photo[0]: s==S_SIGNPHOTO?tex_photo[1]: -1);
+    gfx_tex(s<S_FLAT?tex_fac[s/2][night][s&1]: s==S_WMETAL?tex_wall_metal: s==S_RSHINGLE?tex_roof: s==S_RMETAL?tex_roof_metal: s==S_RCLAY?tex_roof_clay: s==S_WALLPHOTO?tex_photo[0]: s==S_SIGNPHOTO?tex_photo[1]: s==S_MWALL?tex_photo[2]: s==S_MSIGN?tex_photo[3]: -1);
     for(int i=0;i<nv;i++) if(vis[i]->cnt[G_N+s]) gfx_static_tris(vis[i]->buf+vis[i]->off[G_N+s],vis[i]->cnt[G_N+s]); }
   gfx_cull(0);
 }

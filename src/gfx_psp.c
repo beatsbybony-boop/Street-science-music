@@ -12,7 +12,7 @@ static unsigned int __attribute__((aligned(16))) list[262144];
 #define POOL_N 100000
 static Vtx __attribute__((aligned(16))) pool[POOL_N]; /* one buffer: gfx_end waits for the GE before it is reused */
 static int pn;
-typedef struct { int w,h,rep; uint32_t *px; } Tex;
+typedef struct { int w,h,rep; uint32_t *px;  int fmt16; } Tex;
 static Tex tx[128]; static int ntx, cur=-1, mode2d;
 int gfx_frame_tris, gfx_frame_calls, gfx_heap_kb;
 void gfx_init(void){
@@ -57,11 +57,14 @@ int gfx_tex_create(int w,int h,const uint32_t*px,int rep){
 int gfx_tex_static(int w,int h,const uint32_t*px){
   if(ntx>=128||!px) return -1;
   Tex*t=&tx[ntx]; t->w=w;t->h=h;t->rep=0; t->px=(uint32_t*)px; sceKernelDcacheWritebackRange(t->px,w*h*4); return ntx++; }
+int gfx_tex_static16(int w,int h,const uint16_t*px){
+  if(ntx>=128||!px) return -1;
+  Tex*t=&tx[ntx]; t->w=w;t->h=h;t->rep=0; t->px=(uint32_t*)px; t->fmt16=1; sceKernelDcacheWritebackRange((void*)px,w*h*2); return ntx++; }
 void gfx_tex(int id){
   cur=id;
   if(id<0||id>=ntx){ sceGuDisable(GU_TEXTURE_2D); return; }
   Tex*t=&tx[id]; sceGuEnable(GU_TEXTURE_2D);
-  sceGuTexMode(GU_PSM_8888,0,0,0);
+  sceGuTexMode(t->fmt16?GU_PSM_5650:GU_PSM_8888,0,0,0);
   sceGuTexImage(0,t->w,t->h,t->w,t->px);
   sceGuTexWrap(t->rep?GU_REPEAT:GU_CLAMP, t->rep?GU_REPEAT:GU_CLAMP);
 }
