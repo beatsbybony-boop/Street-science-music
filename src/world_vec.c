@@ -941,42 +941,55 @@ void world_draw(V3 eye,V3 fwd,float tm){
 /* ---------------- mini map: streets and footprints drawn as shapes, clipped to the dial ---------------- */
 #define RAD_N 24
 static Vtx rv[900]; static int rn;
-static float rcx,rcy,rrad,rsy,rcs,rk; static V3 rctr;
+static float rcx,rcy,rrad,rsy,rcs,rk; static V3 rctr; static float rnx[RAD_N],rny[RAD_N];
 static void rflush(void){ if(!rn) return; Vtx*v=gfx_alloc(rn); if(v){ memcpy(v,rv,rn*sizeof(Vtx)); gfx_tris(v,rn); } rn=0; }
 static void rpoly(const float(*in)[2],int n,uint32_t col){      /* screen-space convex polygon, clipped to the circle */
-  float a[40][2],b[40][2]; if(n>8) return; memcpy(a,in,n*sizeof a[0]); int out=0; for(int i=0;i<n;i++){ float x=a[i][0]-rcx,y=a[i][1]-rcy; if(x*x+y*y>rrad*rrad*0.96f) out=1; }
-  if(out){ static float nx[RAD_N],ny[RAD_N]; static int init=0; if(!init){ init=1; for(int e=0;e<RAD_N;e++){ float t=6.28318f*(e+0.5f)/RAD_N; nx[e]=cosf(t); ny[e]=sinf(t); } }
-    float lim=rrad*0.99144f;
-    for(int e=0;e<RAD_N&&n;e++){ int m=0; for(int i=0;i<n;i++){ float*p=a[i],*q=a[(i+1)%n]; float dp=(p[0]-rcx)*nx[e]+(p[1]-rcy)*ny[e]-lim,dq=(q[0]-rcx)*nx[e]+(q[1]-rcy)*ny[e]-lim;
+  float a[40][2],b[40][2]; if(n>8) return; int out=0; float x0=1e9f,x1=-1e9f,y0=1e9f,y1=-1e9f;
+  for(int i=0;i<n;i++){ float x=in[i][0]-rcx,y=in[i][1]-rcy; a[i][0]=in[i][0]; a[i][1]=in[i][1]; if(x*x+y*y>rrad*rrad*0.96f) out=1; x0=fminf(x0,x); x1=fmaxf(x1,x); y0=fminf(y0,y); y1=fmaxf(y1,y); }
+  if(x0>rrad||x1<-rrad||y0>rrad||y1<-rrad) return;
+  if(out){ float lim=rrad*0.99144f;
+    for(int e=0;e<RAD_N&&n;e++){ float ex=rnx[e],ey=rny[e]; float dist[40]; int any=0; for(int i=0;i<n;i++){ dist[i]=(a[i][0]-rcx)*ex+(a[i][1]-rcy)*ey-lim; if(dist[i]>0) any=1; } if(!any) continue;
+      int m=0; for(int i=0;i<n;i++){ int j=(i+1)%n; float*p=a[i],*q=a[j]; float dp=dist[i],dq=dist[j];
           if(dp<=0&&m<39){ b[m][0]=p[0]; b[m][1]=p[1]; m++; } if((dp<=0)!=(dq<=0)&&m<39){ float t=dp/(dp-dq); b[m][0]=p[0]+(q[0]-p[0])*t; b[m][1]=p[1]+(q[1]-p[1])*t; m++; } }
       n=m; memcpy(a,b,m*sizeof a[0]); } }
   for(int i=2;i<n;i++){ if(rn+3>900) rflush();
     rv[rn++]=(Vtx){0,0,col,a[0][0],a[0][1],0}; rv[rn++]=(Vtx){0,0,col,a[i-1][0],a[i-1][1],0}; rv[rn++]=(Vtx){0,0,col,a[i][0],a[i][1],0}; } }
 static void rproj(float wx,float wz,float*o){ float dx=wx-rctr.x,dz=wz-rctr.z; o[0]=rcx+(-rcs*dx+rsy*dz)*rk; o[1]=rcy-(rsy*dx+rcs*dz)*rk; }
+#define RSEG_N 700
+#define RTRI_N 1400
+typedef struct { float ax,az,bx,bz,hw; uint32_t col; } RSeg;
+static RSeg rseg[RSEG_N]; static float rtri[RTRI_N][6]; static int nrseg,nrtri; static float rat_x=-1e9f,rat_z=-1e9f;
+#define RSTEP 16.0f
+static void rgather(V3 at,float reach){
+  rat_x=at.x; rat_z=at.z; nrseg=nrtri=0;
+  for(int i=0;i<N_LINES;i++){ const VLine*l=&vline[i]; if(l->kind==3) continue;
+    uint32_t col=l->kind==0?RGBA(214,210,190,255):l->kind==4?RGBA(128,82,60,255):RGBA(140,136,122,255);
+    for(int k=0;k+1<l->n&&nrseg<RSEG_N;k++){ V3 a=lpt(l,k),e=lpt(l,k+1);
+      if(fminf(a.x,e.x)>at.x+reach||fmaxf(a.x,e.x)<at.x-reach||fminf(a.z,e.z)>at.z+reach||fmaxf(a.z,e.z)<at.z-reach) continue;
+      rseg[nrseg++]=(RSeg){a.x,a.z,e.x,e.z,l->w_dm*0.05f,col}; } }
+  for(int i=0;i<N_BLD;i++){ const VBld*b=&vbld[i]; float x=vbld_xy[b->v*2]*MAP_U,z=vbld_xy[b->v*2+1]*MAP_U; if(fabsf(x-at.x)>reach+10||fabsf(z-at.z)>reach+10) continue;
+    for(int t=0;t<b->nt&&nrtri<RTRI_N;t++){ for(int k=0;k<3;k++){ V3 p=bpt(b,vbld_tri[(b->t+t)*3+k]); rtri[nrtri][k*2]=p.x; rtri[nrtri][k*2+1]=p.z; } nrtri++; } } }
 void world_radar(float cx,float cy,float rad,V3 ctr,float yaw,float range){
+  if(!rnx[0]&&!rny[0]) for(int e=0;e<RAD_N;e++){ float t=6.28318f*(e+0.5f)/RAD_N; rnx[e]=cosf(t); rny[e]=sinf(t); }
   rcx=cx; rcy=cy; rrad=rad; rsy=sinf(yaw); rcs=cosf(yaw); rk=rad/range; rctr=ctr; rn=0; gfx_tex(-1);
-  float reach=range+25;
-  /* water: one-pixel rows through each water outline, so the river bank stays smooth */
-  for(int w=0;w<N_WPOLY;w++){ int n=wpoly[w][1]; if(n<3) continue; const uint16_t*xy=&wpoly_xy[wpoly[w][0]*2];
-    for(float y=-rad+0.5f;y<rad;y+=1.0f){ float half=sqrtf(rad*rad-y*y); float hit[16]; int nh=0; float ox=0,oy=0; float q[2];
-      rproj(xy[(n-1)*2]*MAP_U,xy[(n-1)*2+1]*MAP_U,q); ox=q[0]-cx; oy=q[1]-cy;
-      for(int i=0;i<n;i++){ rproj(xy[i*2]*MAP_U,xy[i*2+1]*MAP_U,q); float px=q[0]-cx,py=q[1]-cy;
-        if((oy>y)!=(py>y)&&nh<16) hit[nh++]=ox+(y-oy)/(py-oy)*(px-ox);
-        ox=px; oy=py; }
+  if(fabsf(ctr.x-rat_x)>RSTEP||fabsf(ctr.z-rat_z)>RSTEP) rgather(ctr,range+RSTEP+4);
+  /* water: two-pixel rows through each water outline that reaches the dial */
+  for(int w=0;w<N_WPOLY;w++){ int n=wpoly[w][1]; if(n<3||n>16) continue; const uint16_t*xy=&wpoly_xy[wpoly[w][0]*2]; float s[16][2]; float x0=1e9f,x1=-1e9f,y0=1e9f,y1=-1e9f;
+    for(int i=0;i<n;i++){ rproj(xy[i*2]*MAP_U,xy[i*2+1]*MAP_U,s[i]); s[i][0]-=cx; s[i][1]-=cy; x0=fminf(x0,s[i][0]); x1=fmaxf(x1,s[i][0]); y0=fminf(y0,s[i][1]); y1=fmaxf(y1,s[i][1]); }
+    if(x0>rad||x1<-rad||y0>rad||y1<-rad) continue;
+    float from=fmaxf(-rad+1.0f,floorf(y0/2)*2+1),to=fminf(rad,y1);
+    for(float y=from;y<to;y+=2.0f){ float half=sqrtf(fmaxf(0,rad*rad-y*y)); float hit[16]; int nh=0;
+      for(int i=0,j=n-1;i<n;j=i++) if((s[j][1]>y)!=(s[i][1]>y)) hit[nh++]=s[j][0]+(y-s[j][1])/(s[i][1]-s[j][1])*(s[i][0]-s[j][0]);
       for(int i=1;i<nh;i++){ float v=hit[i]; int j=i-1; while(j>=0&&hit[j]>v){ hit[j+1]=hit[j]; j--; } hit[j+1]=v; }
       for(int i=0;i+1<nh;i+=2){ float a=fmaxf(hit[i],-half),e=fminf(hit[i+1],half); if(e<=a) continue;
-        float r[4][2]={{cx+a,cy+y-0.5f},{cx+e,cy+y-0.5f},{cx+e,cy+y+0.55f},{cx+a,cy+y+0.55f}};
+        float r[4][2]={{cx+a,cy+y-1.0f},{cx+e,cy+y-1.0f},{cx+e,cy+y+1.0f},{cx+a,cy+y+1.0f}};
         if(rn+6>900) rflush(); static const int ix[6]={0,1,2,0,2,3}; for(int k=0;k<6;k++) rv[rn++]=(Vtx){0,0,RGBA(52,96,168,255),r[ix[k]][0],r[ix[k]][1],0}; } } }
-  /* streets, then buildings on top */
-  for(int pass=0;pass<2;pass++) for(int i=0;i<N_LINES;i++){ const VLine*l=&vline[i]; if(l->kind==3||l->kind!=(pass?0:4)&&!(pass==0&&(l->kind==1||l->kind==2))) continue;
-    float hw=l->w_dm*0.05f*rk; if(hw<0.6f) hw=0.6f; uint32_t col=l->kind==0?RGBA(214,210,190,255):l->kind==4?RGBA(128,82,60,255):RGBA(140,136,122,255);
-    for(int k=0;k+1<l->n;k++){ V3 a=lpt(l,k),e=lpt(l,k+1);
-      if(fminf(a.x,e.x)>ctr.x+reach||fmaxf(a.x,e.x)<ctr.x-reach||fminf(a.z,e.z)>ctr.z+reach||fmaxf(a.z,e.z)<ctr.z-reach) continue;
-      float p[2],q[2]; rproj(a.x,a.z,p); rproj(e.x,e.z,q); float dx=q[0]-p[0],dy=q[1]-p[1],len=hypotf(dx,dy); if(len<0.01f) continue; dx*=hw/len; dy*=hw/len;
-      float r[4][2]={{p[0]-dx*0.7f+dy,p[1]-dy*0.7f-dx},{q[0]+dx*0.7f+dy,q[1]+dy*0.7f-dx},{q[0]+dx*0.7f-dy,q[1]+dy*0.7f+dx},{p[0]-dx*0.7f-dy,p[1]-dy*0.7f+dx}};
-      rpoly((const float(*)[2])r,4,col); } }
-  for(int i=0;i<N_BLD;i++){ const VBld*b=&vbld[i]; float x=vbld_xy[b->v*2]*MAP_U,z=vbld_xy[b->v*2+1]*MAP_U; if(fabsf(x-ctr.x)>reach+20||fabsf(z-ctr.z)>reach+20) continue;
-    for(int t=0;t<b->nt;t++){ float tp[3][2]; for(int k=0;k<3;k++){ V3 p=bpt(b,vbld_tri[(b->t+t)*3+k]); rproj(p.x,p.z,tp[k]); } rpoly((const float(*)[2])tp,3,RGBA(110,108,128,255)); } }
+  /* railway and alleys first, streets over them, buildings on top */
+  for(int pass=0;pass<2;pass++) for(int i=0;i<nrseg;i++){ const RSeg*g=&rseg[i]; int street=g->col==RGBA(214,210,190,255); if(street!=pass) continue;
+    float hw=g->hw*rk; if(hw<0.6f) hw=0.6f; float p[2],q[2]; rproj(g->ax,g->az,p); rproj(g->bx,g->bz,q); float dx=q[0]-p[0],dy=q[1]-p[1],len=sqrtf(dx*dx+dy*dy); if(len<0.01f) continue; dx*=hw/len; dy*=hw/len;
+    float r[4][2]={{p[0]-dx*0.7f+dy,p[1]-dy*0.7f-dx},{q[0]+dx*0.7f+dy,q[1]+dy*0.7f-dx},{q[0]+dx*0.7f-dy,q[1]+dy*0.7f+dx},{p[0]-dx*0.7f-dy,p[1]-dy*0.7f+dx}};
+    rpoly((const float(*)[2])r,4,g->col); }
+  for(int i=0;i<nrtri;i++){ float tp[3][2]; for(int k=0;k<3;k++) rproj(rtri[i][k*2],rtri[i][k*2+1],tp[k]); rpoly((const float(*)[2])tp,3,RGBA(110,108,128,255)); }
   rflush(); }
 
 /* ---- 2D helpers ---- */
