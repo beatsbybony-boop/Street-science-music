@@ -68,50 +68,92 @@ void mesh_draw(const Mesh*m,const float*M,float amb,float tr,float tg,float tb){
     v[i].x=m->p[i].x;v[i].y=m->p[i].y;v[i].z=m->p[i].z;v[i].u=v[i].v=0; v[i].col=RGBA(r>255?255:(int)r,g>255?255:(int)g,b>255?255:(int)b,255); }
   gfx_tris(v,m->n); }
 /* ---------------- humanoid (feet at y=0, faces +z) ---------------- */
+/* Lofted body parts: a stack of cross-section rings skinned into one smooth surface.
+   y = height, x/z = ring centre, rx = half width, f/b = depth to the front/back, c = colour of the band above this ring. */
+typedef struct { float y,x,z,rx,f,b; uint32_t c; } Ring;
+static void m_body(Mesh*m,const Ring*in,int nin,int sides){
+  Ring r[16]; int n=0;
+  for(int i=0;i<nin&&n<16;i++){ if(mdl_detail==0 && i!=0 && i!=nin-1 && (i&1) && in[i].c==in[i-1].c) continue; r[n++]=in[i]; }
+  if(mdl_detail==0){ if(sides>5) sides=5; } else if(mdl_detail!=2){ if(sides>NPC_SIDES+2) sides=NPC_SIDES+2; }
+  V3 P[16][16],N[16][16];
+  for(int i=0;i<n;i++)for(int k=0;k<sides;k++){ float a=6.2831853f*(k+0.5f)/sides,c=cosf(a),sn=sinf(a);
+      float cx=(c<0?-1:1)*powf(fabsf(c),0.85f), cz=(sn<0?-1:1)*powf(fabsf(sn),0.85f);
+      P[i][k]=v3(r[i].x+cx*r[i].rx, r[i].y, r[i].z+cz*(sn>0?r[i].f:r[i].b)); }
+  for(int i=0;i<n;i++)for(int k=0;k<sides;k++){ V3 du=v3sub(P[i][(k+1)%sides],P[i][(k+sides-1)%sides]), dv=v3sub(P[i<n-1?i+1:i][k],P[i>0?i-1:i][k]);
+      V3 nn=v3norm(v3cross(dv,du)); V3 out=v3sub(P[i][k],v3(r[i].x,r[i].y,r[i].z)); if(v3dot(nn,out)<0) nn=v3mul(nn,-1); N[i][k]=nn; }
+  for(int i=0;i<n-1;i++)for(int k=0;k<sides;k++){ int j=(k+1)%sides; V3 A=P[i][k],B=P[i][j],C=P[i+1][j],D=P[i+1][k],na=N[i][k],nb=N[i][j],nc=N[i+1][j],nd=N[i+1][k];
+      V3 g=v3cross(v3sub(C,A),v3sub(D,B)); if(v3dot(g,v3add(na,nc))<0){ V3 t=A;A=B;B=t; t=D;D=C;C=t; t=na;na=nb;nb=t; t=nd;nd=nc;nc=t; }
+      quad_n(m,A,B,C,D,na,nb,nc,nd,r[i].c,0.06f); }
+  for(int e=0;e<2;e++){ int i=e?n-1:0; V3 o=v3(r[i].x,r[i].y,r[i].z+(r[i].f-r[i].b)*0.5f),up=v3(0,e?1:-1,0); uint32_t col=e?r[n-2].c:r[0].c;
+    for(int k=0;k<sides;k++){ V3 A=P[i][k],B=P[i][(k+1)%sides]; if(v3dot(v3cross(v3sub(A,o),v3sub(B,o)),up)<0){ V3 t=A;A=B;B=t; } tri(m,o,up,A,up,B,up,col,0); } } }
+#define BODY(m,arr,sides) m_body(m,arr,(int)(sizeof(arr)/sizeof((arr)[0])),sides)
+static void flat_tri(Mesh*m,V3 a,V3 b,V3 c,V3 out,uint32_t col){ V3 n=v3norm(v3cross(v3sub(b,a),v3sub(c,a))); if(v3dot(n,out)<0){ V3 t=b;b=c;c=t; n=v3mul(n,-1); } tri(m,a,n,b,n,c,n,col,0); }
+
+static void face_q(Mesh*m,float x,float y,float z,float w,float h,uint32_t col){ if(!mdl_detail) return; V3 a=v3(x-w/2,y-h/2,z),b=v3(x+w/2,y-h/2,z),c=v3(x+w/2,y+h/2,z),d=v3(x-w/2,y+h/2,z); flat_tri(m,a,b,c,v3(0,0,1),col); flat_tri(m,a,c,d,v3(0,0,1),col); }
 void build_human(Humanoid*h,uint32_t jacket,uint32_t jd,uint32_t pants,uint32_t skin,uint32_t hair,uint32_t cap,int bony){
-  memset(h,0,sizeof*h); uint32_t shoe=hum_shoe?hum_shoe:RGBA(238,238,240,255), sole=RGBA(40,40,46,255), pl=shadec(pants,0.9f);
-  for(int s=0;s<2;s++){ float sx=s?0.11f:-0.11f; Mesh*L=&h->part[s?BONY_LEG_R:BONY_LEG_L]; /* pivot at hip (0,0.92,0): coords relative to hip */
-    m_tube(L,v3(sx,0,0),v3(sx*1.1f,-0.42f,0.02f),0.10f,0.082f,pants,10,1);
-    m_tube(L,v3(sx*1.1f,-0.42f,0.02f),v3(sx*1.15f,-0.80f,0),0.082f,0.062f,(hum_style&HS_SHORTS)?skin:pl,10,1);
-    m_tube(L,v3(sx*1.15f,-0.78f,0),v3(sx*1.15f,-0.86f,0),0.072f,0.072f,(hum_style&HS_SHORTS)?RGBA(236,236,238,255):shadec(pants,0.6f),8,1);
-    m_blob(L,v3(sx*1.15f,-0.89f,0.06f),v3(0.075f,0.045f,0.14f),shoe,5,10);
-    m_box(L,v3(sx*1.15f,-0.92f,0.06f),v3(0.15f,0.02f,0.27f),sole); }
-  Mesh*T=&h->part[BONY_TORSO]; /* pivot at hip (0,0.92,0) */
-  m_blob(T,v3(0,0.0f,0),v3(0.20f,0.10f,0.12f),pants,5,12);
-  m_tube(T,v3(0,0.0f,0),v3(0,0.11f,0),0.20f,0.20f,RGBA(30,30,36,255),12,0.62f);
-  m_tube(T,v3(0,-0.02f,0),v3(0,0.18f,0),0.205f,0.205f,jd,14,0.6f);
-  m_tube(T,v3(0,0.14f,0),v3(0,0.58f,0),0.205f,0.23f,jacket,14,0.58f);
-  m_box(T,v3(0,0.005f,0.122f),v3(0.045f,0.05f,0.02f),RGBA(206,176,84,255));
-  m_blob(T,v3(0,0.60f,0),v3(0.25f,0.10f,0.14f),jacket,5,14);
-  m_tube(T,v3(0,0.64f,0),v3(0,0.74f,0),0.14f,0.09f,jd,12,0.9f);
-  m_blob(T,v3(0,0.76f,0),v3(0.07f,0.08f,0.07f),shadec(skin,0.85f),4,8);
-  m_blob(T,v3(0,0.93f,0.0f),v3(0.115f,0.135f,0.125f),skin,8,14);
-  if(!(hum_style&HS_BALD)) m_blob(T,v3(0,0.98f,-0.015f),v3(0.12f,0.12f,0.13f),hair,6,14);
-  if(hum_style&HS_LONG_HAIR) m_blob(T,v3(0,0.84f,-0.075f),v3(0.125f,0.2f,0.09f),hair,6,12);
-  if(hum_style&HS_HOODIE){ m_blob(T,v3(0,0.70f,-0.10f),v3(0.17f,0.09f,0.11f),jacket,5,12); m_box(T,v3(0,0.2f,0.205f),v3(0.26f,0.1f,0.03f),jd); }
-  m_blob(T,v3(-0.115f,0.92f,0),v3(0.02f,0.045f,0.035f),shadec(skin,0.85f),4,6); m_blob(T,v3(0.115f,0.92f,0),v3(0.02f,0.045f,0.035f),shadec(skin,0.85f),4,6);
-  /* face: eyes, brows, nose, mouth (front, +z) */
-  m_box(T,v3(-0.045f,0.945f,0.115f),v3(0.04f,0.018f,0.02f),RGBA(250,250,250,255)); m_box(T,v3(0.045f,0.945f,0.115f),v3(0.04f,0.018f,0.02f),RGBA(250,250,250,255));
-  m_box(T,v3(-0.045f,0.947f,0.124f),v3(0.018f,0.014f,0.012f),RGBA(30,20,16,255)); m_box(T,v3(0.045f,0.947f,0.124f),v3(0.018f,0.014f,0.012f),RGBA(30,20,16,255));
-  m_box(T,v3(-0.045f,0.972f,0.118f),v3(0.055f,0.012f,0.02f),shadec(hair,0.8f)); m_box(T,v3(0.045f,0.972f,0.118f),v3(0.055f,0.012f,0.02f),shadec(hair,0.8f));
-  m_box(T,v3(0,0.905f,0.125f),v3(0.03f,0.04f,0.03f),shadec(skin,0.9f)); m_box(T,v3(0,0.862f,0.115f),v3(0.07f,0.012f,0.02f),RGBA(110,50,48,255));
-  if(hum_style&HS_TIE){ m_box(T,v3(0,0.62f,0.145f),v3(0.16f,0.12f,0.02f),RGBA(240,240,244,255)); m_box(T,v3(0,0.3f,0.24f),v3(0.02f,0.45f,0.02f),RGBA(120,20,26,255)); } m_box(T,v3(-0.12f,0.12f,0.215f),v3(0.07f,0.1f,0.02f),shadec(jd,0.8f)); m_box(T,v3(0.12f,0.12f,0.215f),v3(0.07f,0.1f,0.02f),shadec(jd,0.8f));
-  if(!bony&&(hum_style&HS_GLASSES)){ uint32_t gl=RGBA(16,16,20,255); m_box(T,v3(-0.052f,0.928f,0.122f),v3(0.075f,0.05f,0.02f),gl); m_box(T,v3(0.052f,0.928f,0.122f),v3(0.075f,0.05f,0.02f),gl); m_box(T,v3(0,0.945f,0.126f),v3(0.03f,0.012f,0.016f),gl); }
-  if(!bony&&(hum_style&HS_HAT)){ m_blob(T,v3(0,1.0f,-0.005f),v3(0.126f,0.085f,0.138f),hum_acc,5,12); m_tube(T,v3(0,0.968f,-0.003f),v3(0,0.99f,-0.003f),0.124f,0.126f,shadec(hum_acc,0.8f),12,1.1f); }
-  if(!bony&&(hum_style&HS_PACK)){ m_blob(T,v3(0,0.38f,-0.17f),v3(0.14f,0.2f,0.07f),hum_acc,5,10); for(int s=-1;s<=1;s+=2) m_tube(T,v3(s*0.11f,0.6f,-0.04f),v3(s*0.12f,0.22f,-0.12f),0.02f,0.02f,shadec(hum_acc,0.7f),5,1); }
-  if(bony){ m_tube(T,v3(0,1.03f,0),v3(0,1.10f,0),0.14f,0.125f,cap,14,1.0f); m_tube(T,v3(0,0.99f,0),v3(0,1.03f,0),0.14f,0.14f,RGBA(200,40,44,255),14,1.0f);
-    m_box(T,v3(0,1.0f,0.14f),v3(0.2f,0.018f,0.15f),cap); /* brim */
-    m_blob(T,v3(0,0.36f,-0.19f),v3(0.15f,0.22f,0.08f),RGBA(44,66,156,255),6,12); m_blob(T,v3(0,0.28f,-0.25f),v3(0.09f,0.07f,0.03f),RGBA(30,44,110,255),4,8);
-    m_blob(T,v3(0,0.5f,-0.17f),v3(0.1f,0.06f,0.03f),RGBA(245,215,60,255),4,8);
-    for(int s=-1;s<=1;s+=2) m_tube(T,v3(s*0.11f,0.58f,-0.1f),v3(s*0.12f,0.2f,-0.14f),0.02f,0.02f,RGBA(24,34,90,255),6,1); }
-  else if(!(hum_style&HS_BALD)){ m_tube(T,v3(0,1.0f,0),v3(0,1.07f,0),0.125f,0.115f,hair,12,1.0f); }
-  for(int s=0;s<2;s++){ float sx=s?1:-1; Mesh*A=&h->part[s?BONY_ARM_R:BONY_ARM_L]; /* pivot at shoulder (±0.29,1.5,0) */
-    m_tube(A,v3(0,0,0),v3(sx*0.04f,-0.28f,0),0.075f,0.065f,jacket,10,1); m_tube(A,v3(sx*0.04f,-0.28f,0),v3(sx*0.03f,-0.52f,0.02f),0.065f,0.052f,(hum_style&HS_SHORT_SLEEVES)?skin:jacket,10,1);
-    if(!(hum_style&HS_SHORT_SLEEVES)) m_tube(A,v3(sx*0.03f,-0.50f,0.02f),v3(sx*0.03f,-0.56f,0.02f),0.06f,0.06f,jd,10,1); m_blob(A,v3(sx*0.03f,-0.62f,0.025f),v3(0.045f,0.065f,0.05f),skin,5,8);
-    if(s==1&&!bony&&(hum_style&HS_BAG)){ m_tube(A,v3(0.03f,-0.64f,0.025f),v3(0.03f,-0.76f,0.03f),0.012f,0.012f,shadec(hum_acc,0.6f),4,1); m_box(A,v3(0.03f,-0.96f,0.03f),v3(0.07f,0.2f,0.26f),hum_acc); } }
+  memset(h,0,sizeof*h);
+  uint32_t shoe=hum_shoe?hum_shoe:RGBA(238,238,240,255), sole=RGBA(40,40,46,255), belt=RGBA(30,28,30,255);
+  int fem=!bony&&(hum_style&HS_LONG_HAIR), shorts=hum_style&HS_SHORTS, slv=hum_style&HS_SHORT_SLEEVES;
+  float wst=fem?0.88f:1.0f, hip=fem?1.07f:1.0f, shl=fem?0.88f:1.0f;
+  int ls=mdl_detail==2?12:8;
+  for(int s=0;s<2;s++){ float sg=s?1.0f:-1.0f, x=sg*0.088f*hip; Mesh*L=&h->part[s?BONY_LEG_R:BONY_LEG_L]; /* coords relative to hip */
+    uint32_t lo=shorts?skin:pants, sock=shorts?RGBA(232,232,236,255):pants, up=pants;
+    Ring leg[]={ {-0.865f,x*1.16f,0,0.050f,0.052f,0.052f,sock}, {-0.79f,x*1.16f,0,0.048f,0.050f,0.054f,lo}, {-0.67f,x*1.14f,-0.008f,0.066f,0.056f,0.080f,lo},
+      {-0.56f,x*1.12f,-0.006f,0.062f,0.058f,0.070f,lo}, {-0.465f,x*1.10f,0.004f,0.052f,0.060f,0.048f,lo}, {-0.41f,x*1.09f,0.004f,0.056f,0.062f,0.052f,up},
+      {-0.29f,x*1.06f,0,0.070f,0.072f,0.068f,up}, {-0.15f,x*1.02f,0,0.083f,0.082f,0.086f,up}, {-0.04f,x,-0.006f,0.088f*hip,0.086f,0.098f*hip,up}, {0.03f,x*0.8f,-0.006f,0.062f,0.066f,0.078f,up} };
+    BODY(L,leg,ls);
+    Ring ft[]={ {-0.920f,x*1.17f,0.015f,0.062f,0.150f,0.068f,sole}, {-0.897f,x*1.17f,0.015f,0.064f,0.152f,0.070f,shoe}, {-0.868f,x*1.16f,0.012f,0.058f,0.120f,0.064f,shoe}, {-0.835f,x*1.16f,0,0.050f,0.062f,0.055f,shoe} };
+    BODY(L,ft,ls); }
+  Mesh*T=&h->part[BONY_TORSO]; /* pivot at hip */
+  { Ring t[]={ {-0.085f,0,-0.004f,0.085f,0.070f,0.075f,pants}, {-0.035f,0,-0.006f,0.162f*hip,0.100f,0.122f*hip,pants}, {0.035f,0,-0.004f,0.166f*hip,0.102f,0.118f*hip,belt},
+      {0.075f,0,0,0.152f*wst,0.100f*wst,0.100f*wst,jacket}, {0.17f,0,0,0.143f*wst,0.096f*wst,0.092f*wst,jacket}, {0.29f,0,0,0.160f*wst,0.108f,0.100f,jacket},
+      {0.40f,0,0,0.186f*shl,fem?0.150f:0.130f,0.112f,jacket}, {0.485f,0,0,0.206f*shl,0.122f,0.116f,jacket}, {0.555f,0,-0.004f,0.224f*shl,0.098f,0.108f,jacket},
+      {0.60f,0,-0.008f,0.190f*shl,0.078f,0.096f,jacket}, {0.638f,0,-0.008f,0.112f,0.064f,0.078f,jd}, {0.668f,0,-0.004f,0.062f,0.056f,0.062f,jd} };
+    BODY(T,t,mdl_detail==2?14:12); }
+  { Ring nk[]={ {0.645f,0,-0.004f,0.052f,0.052f,0.052f,shadec(skin,0.86f)}, {0.70f,0,0,0.047f,0.048f,0.050f,shadec(skin,0.86f)}, {0.755f,0,0,0.048f,0.048f,0.052f,skin} }; BODY(T,nk,ls); }
+  { float w=fem?0.93f:1.0f;
+    Ring hd[]={ {0.702f,0,0.040f,0.026f*w,0.042f,0.028f,skin}, {0.722f,0,0.018f,0.052f*w,0.078f,0.052f,skin}, {0.746f,0,0.010f,0.071f*w,0.092f,0.074f,skin}, {0.776f,0,0.008f,0.082f*w,0.096f,0.092f,skin},
+      {0.812f,0,0.008f,0.088f*w,0.097f,0.104f,skin}, {0.848f,0,0.006f,0.090f*w,0.098f,0.108f,skin}, {0.884f,0,0.004f,0.084f*w,0.092f,0.100f,skin}, {0.914f,0,0,0.064f,0.070f,0.080f,skin}, {0.932f,0,0,0.028f,0.032f,0.038f,skin} };
+    BODY(T,hd,mdl_detail==2?14:12); }
+  for(int s=-1;s<=1;s+=2){ Ring ear[]={ {0.772f,s*0.086f,-0.004f,0.008f,0.012f,0.012f,shadec(skin,0.88f)}, {0.795f,s*0.093f,-0.008f,0.011f,0.018f,0.018f,shadec(skin,0.88f)}, {0.828f,s*0.090f,-0.008f,0.008f,0.014f,0.014f,shadec(skin,0.88f)} }; if(mdl_detail) BODY(T,ear,6); }
+  /* face */
+  for(int s=-1;s<=1;s+=2){ face_q(T,s*0.035f,0.801f,0.1045f,0.030f,0.015f,RGBA(232,228,224,255)); face_q(T,s*0.034f,0.801f,0.1062f,0.014f,0.015f,RGBA(40,26,18,255)); face_q(T,s*0.037f,0.824f,0.1045f,0.044f,0.010f,shadec(hair,0.8f)); }
+  if(mdl_detail){ V3 br=v3(0,0.808f,0.104f),tip=v3(0,0.774f,0.123f),l=v3(-0.020f,0.764f,0.102f),r=v3(0.020f,0.764f,0.102f);
+    flat_tri(T,br,tip,l,v3(-1,0,0.6f),shadec(skin,0.93f)); flat_tri(T,br,r,tip,v3(1,0,0.6f),shadec(skin,1.04f)); flat_tri(T,tip,r,l,v3(0,-1,0.3f),shadec(skin,0.7f)); }
+  face_q(T,0,0.744f,0.1055f,0.046f,0.011f,shadec(skin,0.6f));
+  /* hair follows the skull; the front stays inside the head so the forehead shows */
+  if(!(hum_style&HS_BALD)){ Ring hr[]={ {0.768f,0,-0.012f,0.060f,0.010f,0.095f,hair}, {0.808f,0,-0.010f,0.096f,0.040f,0.108f,hair}, {0.852f,0,-0.004f,0.101f,0.094f,0.112f,hair}, {0.884f,0,0.002f,0.096f,0.100f,0.108f,hair}, {0.918f,0,0,0.076f,0.084f,0.094f,hair}, {0.948f,0,-0.004f,0.038f,0.046f,0.054f,hair} }; BODY(T,hr,mdl_detail==2?14:12); }
+  if(fem){ Ring lh[]={ {0.56f,0,-0.095f,0.085f,0.022f,0.030f,hair}, {0.66f,0,-0.082f,0.108f,0.036f,0.046f,hair}, {0.76f,0,-0.062f,0.110f,0.050f,0.062f,hair}, {0.86f,0,-0.040f,0.098f,0.050f,0.072f,hair} }; BODY(T,lh,ls); }
+  if(hum_style&HS_HOODIE){ Ring hood[]={ {0.50f,0,-0.108f,0.070f,0.020f,0.026f,jd}, {0.58f,0,-0.115f,0.118f,0.040f,0.046f,jacket}, {0.66f,0,-0.085f,0.108f,0.040f,0.048f,jacket}, {0.70f,0,-0.060f,0.070f,0.020f,0.030f,jacket} }; BODY(T,hood,ls);
+    m_box(T,v3(0,0.14f,0.099f*wst),v3(0.19f,0.085f,0.016f),jd); }
+  m_box(T,v3(0,0.040f,0.104f*hip),v3(0.044f,0.040f,0.012f),RGBA(206,176,84,255));
+  if(hum_style&HS_TIE){ uint32_t wh=RGBA(236,236,240,255), tc=RGBA(120,20,26,255);
+    flat_tri(T,v3(-0.055f,0.625f,0.082f),v3(0.055f,0.625f,0.082f),v3(0,0.45f,0.140f),v3(0,0,1),wh);
+    V3 a=v3(-0.012f,0.60f,0.098f),b=v3(0.012f,0.60f,0.098f),c=v3(0.024f,0.40f,fem?0.158f:0.138f),d=v3(-0.024f,0.40f,fem?0.158f:0.138f),e=v3(0,0.22f,0.112f);
+    flat_tri(T,a,b,c,v3(0,0,1),tc); flat_tri(T,a,c,d,v3(0,0,1),tc); flat_tri(T,d,c,e,v3(0,0,1),tc); }
+  else if(!(hum_style&HS_HOODIE)) flat_tri(T,v3(-0.040f,0.632f,0.078f),v3(0.040f,0.632f,0.078f),v3(0,0.575f,0.110f),v3(0,0.3f,1),skin);
+  if(!bony&&(hum_style&HS_GLASSES)){ uint32_t gl=RGBA(16,16,20,255); for(int s=-1;s<=1;s+=2){ m_box(T,v3(s*0.038f,0.789f,0.111f),v3(0.050f,0.030f,0.010f),gl); m_box(T,v3(s*0.078f,0.806f,0.060f),v3(0.030f,0.009f,0.100f),gl); } m_box(T,v3(0,0.806f,0.113f),v3(0.030f,0.009f,0.008f),gl); }
+  if(!bony&&(hum_style&HS_HAT)){ uint32_t rim=shadec(hum_acc,0.75f); Ring hat[]={ {0.848f,0,0.002f,0.106f,0.112f,0.118f,rim}, {0.874f,0,0.002f,0.105f,0.111f,0.117f,hum_acc}, {0.920f,0,0,0.088f,0.094f,0.104f,hum_acc}, {0.962f,0,-0.004f,0.040f,0.046f,0.052f,hum_acc} }; BODY(T,hat,12); }
+  if(bony){ uint32_t red=RGBA(200,40,44,255); Ring hat[]={ {0.850f,0,0.002f,0.107f,0.113f,0.119f,red}, {0.880f,0,0.002f,0.106f,0.112f,0.118f,cap}, {0.925f,0,0,0.092f,0.098f,0.108f,cap}, {0.962f,0,-0.004f,0.048f,0.054f,0.060f,cap} }; BODY(T,hat,14);
+    m_box(T,v3(0,0.862f,0.145f),v3(0.150f,0.016f,0.085f),cap); }
+  if(bony||(hum_style&HS_PACK)){ uint32_t pc=bony?RGBA(44,66,156,255):hum_acc, st=shadec(pc,0.65f);
+    Ring pk[]={ {0.17f,0,-0.150f,0.105f,0.050f,0.040f,pc}, {0.24f,0,-0.165f,0.135f,0.075f,0.070f,pc}, {0.42f,0,-0.175f,0.138f,0.070f,0.072f,pc}, {0.52f,0,-0.165f,0.112f,0.060f,0.056f,pc}, {0.56f,0,-0.150f,0.060f,0.030f,0.030f,pc} }; BODY(T,pk,ls);
+    for(int s=-1;s<=1;s+=2){ m_tube(T,v3(s*0.105f,0.33f,0.118f),v3(s*0.120f,0.52f,0.118f),0.016f,0.016f,st,5,1); m_tube(T,v3(s*0.120f,0.52f,0.118f),v3(s*0.120f,0.625f,0.01f),0.016f,0.016f,st,5,1); m_tube(T,v3(s*0.120f,0.625f,0.01f),v3(s*0.105f,0.50f,-0.14f),0.016f,0.016f,st,5,1); }
+    if(bony) m_box(T,v3(0,0.42f,-0.252f),v3(0.12f,0.07f,0.014f),RGBA(245,215,60,255)); }
+  for(int s=0;s<2;s++){ float sg=s?1.0f:-1.0f; Mesh*A=&h->part[s?BONY_ARM_R:BONY_ARM_L]; /* pivot at shoulder */
+    uint32_t lo=slv?skin:jacket, cuff=slv?skin:jd, hem=slv?shadec(jacket,0.8f):jacket; float th=fem?0.86f:1.0f;
+    Ring ar[]={ {-0.545f,sg*0.050f,0.012f,0.028f*th,0.030f*th,0.030f*th,cuff}, {-0.50f,sg*0.048f,0.010f,0.032f*th,0.033f*th,0.033f*th,lo}, {-0.38f,sg*0.042f,0.004f,0.046f*th,0.046f*th,0.046f*th,lo},
+      {-0.285f,sg*0.036f,-0.004f,0.038f*th,0.040f*th,0.040f*th,lo}, {-0.20f,sg*0.030f,0,0.048f*th,0.050f*th,0.050f*th,lo}, {-0.165f,sg*0.028f,0,0.051f*th,0.053f*th,0.053f*th,hem},
+      {-0.14f,sg*0.026f,0,0.051f*th,0.054f*th,0.054f*th,jacket}, {-0.03f,sg*0.010f,0,0.060f*th,0.064f*th,0.064f*th,jacket}, {0.022f,-sg*0.006f,0,0.054f*th,0.058f*th,0.060f*th,jacket}, {0.052f,-sg*0.032f,0,0.028f,0.034f,0.036f,jacket} };
+    BODY(A,ar,ls);
+    float hx=sg*0.052f;
+    Ring hn[]={ {-0.655f,hx,0.022f,0.010f,0.018f,0.018f,skin}, {-0.63f,hx,0.020f,0.018f,0.032f,0.030f,skin}, {-0.595f,hx,0.016f,0.022f,0.038f,0.034f,skin}, {-0.555f,hx-sg*0.002f,0.012f,0.022f,0.028f,0.028f,skin}, {-0.535f,hx-sg*0.002f,0.012f,0.023f,0.025f,0.025f,skin} };
+    BODY(A,hn,6); if(mdl_detail) m_tube(A,v3(hx-sg*0.008f,-0.57f,0.038f),v3(hx-sg*0.022f,-0.625f,0.056f),0.014f,0.009f,skin,5,1);
+    if(s==1&&!bony&&(hum_style&HS_BAG)){ uint32_t bc=hum_acc; m_tube(A,v3(hx,-0.63f,0.02f),v3(hx,-0.73f,0.02f),0.012f,0.012f,shadec(bc,0.6f),4,1);
+      Ring bag[]={ {-0.93f,hx+0.02f,0.02f,0.040f,0.125f,0.125f,shadec(bc,0.8f)}, {-0.90f,hx+0.02f,0.02f,0.052f,0.140f,0.140f,bc}, {-0.76f,hx+0.01f,0.02f,0.042f,0.115f,0.115f,bc}, {-0.725f,hx,0.02f,0.022f,0.085f,0.085f,bc} }; BODY(A,bag,8); } }
   /* fabric: per-vertex brightness noise and darker waist/hem so cloth does not read as flat plastic */
-  for(int pi=0;pi<BONY_N;pi++){ Mesh*m=&h->part[pi]; if(!m->p) continue; for(int i=0;i<m->n;i++){ V3 q=m->p[i]; unsigned hh=((unsigned)(int)(q.x*517.f)*73856093u)^((unsigned)(int)(q.y*911.f)*19349663u)^((unsigned)(int)(q.z*733.f)*83492791u); float nz=((hh>>8)&255)/255.0f-0.5f; float k=1.0f+nz*0.09f;
-      if(pi==BONY_TORSO){ float t=(q.y+0.02f)/0.4f; if(t<0)t=0; if(t>1)t=1; if(q.y<0.62f) k*=0.86f+0.14f*t; } else if(pi==BONY_LEG_L||pi==BONY_LEG_R){ if(q.y>-0.12f) k*=0.88f; else if(q.y<-0.76f) k*=0.93f; }
+  for(int pi=0;pi<BONY_N;pi++){ Mesh*m=&h->part[pi]; if(!m->p) continue; for(int i=0;i<m->n;i++){ V3 q=m->p[i]; unsigned hh=((unsigned)(int)(q.x*517.f)*73856093u)^((unsigned)(int)(q.y*911.f)*19349663u)^((unsigned)(int)(q.z*733.f)*83492791u); float nz=((hh>>8)&255)/255.0f-0.5f; float k=1.0f+nz*0.07f;
+      if(pi==BONY_TORSO){ float t=(q.y+0.02f)/0.4f; if(t<0)t=0; if(t>1)t=1; if(q.y>0.076f&&q.y<0.62f) k*=0.9f+0.1f*t; } else if(pi==BONY_LEG_L||pi==BONY_LEG_R){ if(q.y<-0.76f) k*=0.94f; }
       uint32_t c=m->c[i]; int r=(int)((c&255)*k),g=(int)(((c>>8)&255)*k),b=(int)(((c>>16)&255)*k); if(r>255)r=255; if(g>255)g=255; if(b>255)b=255; m->c[i]=RGBA(r,g,b,c>>24); } } }
 void draw_human(const Humanoid*h,V3 pos,float yaw,float walk,float amb,float tr,float tg,float tb,int run){
   float M0[16],R[16],T[16],X[16],M[16]; float sw=sinf(walk)*(run?0.9f:0.6f); float bob=fabsf(cosf(walk))*0.03f*(run?1.5f:1);
@@ -119,7 +161,7 @@ void draw_human(const Humanoid*h,V3 pos,float yaw,float walk,float amb,float tr,
   float lean[16]; mat_rotx(lean,run?0.10f:0.03f);
   for(int i=0;i<BONY_N;i++){ float P[16],Rx[16],U[16]; V3 piv; float ang=0;
     switch(i){case BONY_LEG_L: piv=v3(0,0.92f,0); ang=sw; break; case BONY_LEG_R: piv=v3(0,0.92f,0); ang=-sw; break;
-      case BONY_TORSO: piv=v3(0,0.92f,0); ang=0; break; case BONY_ARM_L: piv=v3(-0.29f,1.50f,0); ang=-sw*0.9f; break; default: piv=v3(0.29f,1.50f,0); ang=sw*0.9f; }
+      case BONY_TORSO: piv=v3(0,0.92f,0); ang=0; break; case BONY_ARM_L: piv=v3(-0.215f,1.47f,0); ang=-sw*0.9f; break; default: piv=v3(0.215f,1.47f,0); ang=sw*0.9f; }
     mat_trans(P,piv.x,piv.y,piv.z); if(i==BONY_TORSO){ memcpy(Rx,lean,64);} else mat_rotx(Rx,ang);
     mat_mul(U,P,Rx); if(i==BONY_ARM_L||i==BONY_ARM_R){ /* arms hang from torso lean too */ float tl[16],P0[16]; mat_trans(P0,0,0.92f,0); mat_mul(tl,P0,lean); float t2[16],iP[16]; mat_trans(iP,piv.x,piv.y-0.92f,piv.z); mat_mul(t2,iP,Rx); mat_mul(U,tl,t2); }
     mat_mul(M,M0,U); mesh_draw(&h->part[i],M,amb,tr,tg,tb); } }

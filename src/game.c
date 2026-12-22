@@ -899,7 +899,7 @@ void game_frame(const Pad*p,float dt){
     if(pd->down>0){ float M[16],T[16],Rr[16],Rx[16]; mat_trans(T,pd->p.x,pd->p.y+0.12f,pd->p.z); mat_roty(Rr,pd->yaw); mat_rotx(Rx,-1.5f); mat_mul(M,T,Rr); mat_mul(M,M,Rx); for(int k=0;k<BONY_N;k++){ float Pv[16],Mk[16]; mat_trans(Pv,0,0,0); mat_mul(Mk,M,Pv); mesh_draw(&hm->part[k],Mk,amb,tr,tg,tb); } }
     else draw_human(hm,pd->p,pd->yaw,pd->walk,amb,tr,tg,tb,pd->flee>0); }
   /* player */ if(pl.car<0&&!pl.dead){ draw_blob_shadow(pl.p,0.6f,0.5f); int run=(p->held&B_CROSS)&&(fabsf(p->lx)+fabsf(p->ly)>0.2f); draw_human(&bony,pl.p,pl.yaw,pl.walk,amb,tr,tg,tb,run); 
-    if(cur_w!=W_FIST){ float T[16],R_[16],L[16],M0[16],M[16],Sw[16]; mat_trans(T,pl.p.x,pl.p.y,pl.p.z); mat_roty(R_,pl.yaw); mat_mul(M0,T,R_); int w=cur_w; mat_trans(L,w==W_ROCKET?0.16f:0.29f,w==W_ROCKET?1.38f:1.0f,w==W_ROCKET?0.05f:0.30f); mat_mul(M,M0,L);
+    if(cur_w!=W_FIST){ float T[16],R_[16],L[16],M0[16],M[16],Sw[16]; mat_trans(T,pl.p.x,pl.p.y,pl.p.z); mat_roty(R_,pl.yaw); mat_mul(M0,T,R_); int w=cur_w; mat_trans(L,w==W_ROCKET?0.16f:0.27f,w==W_ROCKET?1.38f:1.0f,w==W_ROCKET?0.05f:0.30f); mat_mul(M,M0,L);
       if(w==W_BAT){ float a=bat_t>0?(0.3f-bat_t)/0.3f*2.4f-1.2f:-0.9f; mat_roty(Sw,a); mat_mul(M,M,Sw); } mesh_draw(&wmesh[w],M,amb,tr,tg,tb); } }
   else if(pl.dead){ float M[16],T[16],Rr[16],Rx[16]; mat_trans(T,pl.p.x,pl.p.y+0.12f,pl.p.z); mat_roty(Rr,pl.yaw); mat_rotx(Rx,-1.55f); mat_mul(M,T,Rr); mat_mul(M,M,Rx); for(int k=0;k<BONY_N;k++) mesh_draw(&bony.part[k],M,amb,tr,tg,tb); }
   { int any=flash_t>0||fl_n>0||ctr_t[0]>0||ctr_t[1]>0||ctr_t[2]>0||ctr_t[3]>0||rk[0].on||rk[1].on||ex[0].t>0||ex[1].t>0||ex[2].t>0; if(any){ gfx_blend(1);
