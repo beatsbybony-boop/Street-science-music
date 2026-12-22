@@ -10,8 +10,8 @@
 #define BUF_W 512
 static unsigned int __attribute__((aligned(16))) list[262144];
 #define POOL_N 100000
-static Vtx __attribute__((aligned(16))) pool[2][POOL_N];
-static int pn, pb;
+static Vtx __attribute__((aligned(16))) pool[POOL_N]; /* one buffer: gfx_end waits for the GE before it is reused */
+static int pn;
 typedef struct { int w,h,rep; uint32_t *px; } Tex;
 static Tex tx[128]; static int ntx, cur=-1, mode2d;
 int gfx_frame_tris, gfx_frame_calls, gfx_heap_kb;
@@ -35,13 +35,13 @@ void gfx_init(void){
   sceGuFinish(); sceGuSync(0,0); sceDisplayWaitVblankStart(); sceGuDisplay(GU_TRUE);
 }
 void gfx_begin(uint32_t c){
-  pn=0; pb^=1; gfx_frame_tris=0; gfx_frame_calls=0; gfx_heap_kb=mallinfo().uordblks/1024; mode2d=0; cur=-1;
+  pn=0; gfx_frame_tris=0; gfx_frame_calls=0; gfx_heap_kb=mallinfo().uordblks/1024; mode2d=0; cur=-1;
   sceGuStart(GU_DIRECT,list);
   sceGuClearColor(c); sceGuClearDepth(0);
   sceGuClear(GU_COLOR_BUFFER_BIT|GU_DEPTH_BUFFER_BIT);
   sceGuDisable(GU_FOG); sceGuDisable(GU_BLEND); sceGuEnable(GU_DEPTH_TEST);
 }
-void gfx_end(void){ sceGuFinish(); sceGuSync(0,0); sceDisplayWaitVblankStart(); sceGuSwapBuffers(); }
+void gfx_end(void){ /* sceGuSync below must stay: pool[] is single-buffered */ sceGuFinish(); sceGuSync(0,0); sceDisplayWaitVblankStart(); sceGuSwapBuffers(); }
 static float curP[16];
 static void set_proj(float bias){ float b[16]; memcpy(b,curP,64); if(bias!=0) for(int k=2;k<16;k+=4) b[k]-=bias*b[k+1]; sceGuSetMatrix(GU_PROJECTION,(const ScePspFMatrix4*)b); }
 void gfx_set_cam(const float*p,const float*v){
@@ -67,10 +67,10 @@ void gfx_mode2d(int on){ mode2d=on; if(on){ sceGuDisable(GU_DEPTH_TEST); sceGuDi
     static float p[16],i[16]; memset(p,0,64); p[0]=2.0f/SCR_W; p[5]=-2.0f/SCR_H; p[10]=-1; p[12]=-1; p[13]=1; p[15]=1;
     memset(i,0,64); i[0]=i[5]=i[10]=i[15]=1; gfx_set_cam(p,i); gfx_model(i); }
   else sceGuEnable(GU_DEPTH_TEST); }
-Vtx *gfx_alloc(int n){ if(n<=0||pn+n>POOL_N) return NULL; Vtx*r=&pool[pb][pn]; pn+=n; return r; }
+Vtx *gfx_alloc(int n){ if(n<=0||pn+n>POOL_N) return NULL; Vtx*r=&pool[pn]; pn+=n; return r; }
 void gfx_tris(const Vtx*v,int n){
   if(!v||n<3) return; n-=n%3; gfx_frame_tris+=n/3;
-  const Vtx *src=v; uintptr_t a=(uintptr_t)v,b0=(uintptr_t)&pool[0][0],b1=(uintptr_t)&pool[0][0]+sizeof(pool);
+  const Vtx *src=v; uintptr_t a=(uintptr_t)v,b0=(uintptr_t)&pool[0],b1=(uintptr_t)&pool[0]+sizeof(pool);
   if(a<b0||a>=b1||a+(uintptr_t)n*sizeof(Vtx)>b1){ Vtx*d=gfx_alloc(n); if(!d) return; memcpy(d,v,n*sizeof(Vtx)); src=d; }
   sceKernelDcacheWritebackRange((void*)src,n*sizeof(Vtx));
   sceGuDrawArray(GU_TRIANGLES,GU_TEXTURE_32BITF|GU_COLOR_8888|GU_VERTEX_32BITF|GU_TRANSFORM_3D,n,0,src); gfx_frame_calls++;
