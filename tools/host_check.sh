@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p artifacts
 gcc -O2 -DHOSTDBG -Isrc \
-  src/main_host.c src/game.c src/world_vec.c src/model.c src/gfx_host.c src/map_vec_data.c \
+  src/main_host.c src/game.c src/world_vec.c src/model.c src/gfx_host.c src/map_vec_data.c src/bld_class.c \
   -lm -o game_host
 python3 tools/validate_vector_map.py
 ./game_host tests/traffic-smoke.script

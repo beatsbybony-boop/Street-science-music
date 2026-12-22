@@ -349,6 +349,45 @@ static void build_landmark(Scratch*c,const VBld*b,int near,int id){
       if(near) for(float u=mu0+0.2f;u<mu1-0.1f;u+=0.42f){ frect(&F,u,u+0.14f,3.26f,3.4f,md+0.05f,bulb); frect(&F,u,u+0.14f,4.72f,4.86f,md+0.05f,bulb); } } }
 }
 
+/* ---------------- county-recorded outbuildings and churches ---------------- */
+extern const uint8_t bld_class[N_BLD];
+static void build_tagged(Scratch*c,const VBld*b,int near,int cls,float area){
+  Bk*B=&c->s[S_FLAT]; int night=tint[0]<0.62f; unsigned h=hash2((int)b->v,(int)b->t);
+  V3 P[64]; int n=b->nv>60?60:b->nv;
+  double ar2=0; for(int i=0;i<n;i++){ V3 p=bpt(b,i),q=bpt(b,(i+1)%n); ar2+=(double)p.x*q.z-(double)q.x*p.z; } int rev=ar2<0;
+  for(int i=0;i<n;i++) P[i]=rev?bpt(b,(n-i)%n):bpt(b,i);
+  /* front: the longest wall that looks onto a street, else the longest wall */
+  int fe=0; float best=-1; for(int i=0;i<n;i++){ V3 p=P[i],q=P[(i+1)%n]; float dx=q.x-p.x,dz=q.z-p.z,len=hypotf(dx,dz); if(len<0.3f) continue;
+    float sc=len+(street_side((p.x+q.x)*0.5f,(p.z+q.z)*0.5f,dz/len,-dx/len)?1000.0f:0.0f); if(sc>best){ best=sc; fe=i; } }
+  static const uint8_t SID[6][3]={{214,210,200},{150,58,46},{124,132,138},{168,150,118},{108,124,100},{188,186,180}};
+  static const uint8_t STN[3][3]={{150,72,54},{158,150,138},{206,200,188}};
+  const uint8_t*wc=cls==1?SID[h%6]:STN[h%3];
+  float H=cls==1?2.8f:5.6f; uint32_t white=lit(232,228,218,1), glass=night?RGBA(236,196,108,255):lit(58,70,104,1);
+  for(int i=0;i<n;i++){ V3 p=P[i],q=P[(i+1)%n]; float dx=q.x-p.x,dz=q.z-p.z,len=hypotf(dx,dz); if(len<0.3f) continue;
+    Face w={B,q,v3(-dx/len,0,-dz/len),v3(dz/len,0,-dx/len),0}; float sh=0.80f+0.20f*fabsf(w.f.x*0.45f+w.f.z*0.89f);
+    frect(&w,0,len,0,H,0,lit(wc[0],wc[1],wc[2],sh));
+    if(!near) continue;
+    if(cls==1){ if(i==fe&&len>2.8f){ int doors=len>6.5f?2:1; for(int d=0;d<doors;d++){ float u=len*(d+0.5f)/doors, hw=fminf(1.25f,len/doors*0.4f);
+          frect(&w,u-hw,u+hw,0,2.25f,0.04f,white); for(int k=1;k<4;k++) frect(&w,u-hw,u+hw,k*0.55f,k*0.55f+0.05f,0.07f,lit(150,146,140,1)); } } }
+    else if(len>3.0f){ int bays=(int)(len/3.4f); if(bays<1) bays=1; for(int k=0;k<bays;k++){ float u=(k+0.5f)*len/bays;
+          if(i==fe&&k==bays/2){ frect(&w,u-1.0f,u+1.0f,0,2.9f,0.05f,white); frect(&w,u-0.75f,u+0.75f,0,2.6f,0.09f,lit(112,40,34,1));
+            tri(B,fpt(&w,u-1.2f,2.9f,0.1f),fpt(&w,u+1.2f,2.9f,0.1f),fpt(&w,u,4.1f,0.1f),white,0); }
+          else fwin(&w,u,1.2f,0.95f,2.6f,0.04f,white,glass,1); } } }
+  uint32_t ra=cls==1?lit(88,84,86,1):lit(74,70,80,1), rb=cls==1?lit(112,108,108,1):lit(98,92,100,1);
+  if(n==4){ int s=hypotf(P[1].x-P[0].x,P[1].z-P[0].z)<=hypotf(P[2].x-P[1].x,P[2].z-P[1].z)?0:1;   /* gable: ridge joins the two short walls */
+    V3 A=P[s],Bq=P[s+1],Cq=P[(s+2)&3],D=P[(s+3)&3]; A.y=Bq.y=Cq.y=D.y=H;
+    V3 r0=v3mul(v3add(A,Bq),0.5f),r1=v3mul(v3add(Cq,D),0.5f); float rise=fminf(cls==1?1.4f:3.4f,hypotf(Bq.x-A.x,Bq.z-A.z)*(cls==1?0.25f:0.42f)); r0.y=r1.y=H+rise;
+    quad_uv(B,Bq,Cq,r1,r0,0,0,0,0,ra); quad_uv(B,D,A,r0,r1,0,0,0,0,rb);
+    tri(B,A,Bq,r0,lit(wc[0],wc[1],wc[2],0.9f),0); tri(B,Cq,D,r1,lit(wc[0],wc[1],wc[2],0.85f),0); }
+  else for(int t=0;t<b->nt;t++){ V3 p[3]; for(int k=0;k<3;k++){ p[k]=bpt(b,vbld_tri[(b->t+t)*3+k]); p[k].y=H; } tri(B,p[0],p[1],p[2],rb,0); }
+  if(cls==2&&area>110){   /* steeple just behind the front door */
+    V3 p=P[fe],q=P[(fe+1)%n]; float dx=q.x-p.x,dz=q.z-p.z,len=hypotf(dx,dz);
+    float x=(p.x+q.x)*0.5f-dz/len*1.8f, z=(p.z+q.z)*0.5f+dx/len*1.8f, a0=atan2f(dz,dx)+0.7854f;
+    prism(B,x,z,H,H+4.6f,1.9f,1.9f,4,a0,white,lit(206,202,192,1));
+    prism(B,x,z,H+4.6f,H+4.9f,2.15f,2.15f,4,a0,lit(160,154,146,1),lit(160,154,146,1));
+    prism(B,x,z,H+4.9f,H+9.6f,1.6f,0.06f,4,a0,ra,rb);
+    box(B,x,H+10.1f,z,0.07f,0.6f,0.07f,white,white); box(B,x,H+10.3f,z,0.3f,0.07f,0.07f,white,white); } }
+
 static void build_building(Scratch*c,const VBld*b,int near){
   int rr=b->roof&255,rg=(b->roof>>8)&255,rb=(b->roof>>16)&255;
   float fh=b->kind==1?3.6f:3.1f, H=b->floors*fh;
@@ -357,6 +396,8 @@ static void build_building(Scratch*c,const VBld*b,int near){
   int st=b->style, gable=b->kind!=1&&b->nv==4, hip=b->kind!=1&&!gable&&b->nv<=8;
   float cx=0,cz=0; for(int i=0;i<b->nv;i++){ V3 p=bpt(b,i); cx+=p.x; cz+=p.z; } cx/=b->nv; cz/=b->nv;
   { float mx=cx-MAP_W*TS*0.5f,mz=cz-MAP_H*TS*0.5f; if(fabsf(mx)<90&&fabsf(mz)<110) for(int i=0;i<LM_N;i++) if(fabsf(mx-lm_at[i].x)<1.5f&&fabsf(mz-lm_at[i].z)<1.5f){ build_landmark(c,b,near,i); return; } }
+  { int cls=bld_class[b-vbld]; if(cls){ float ar=0; for(int i=0;i<b->nv;i++){ V3 p=bpt(b,i),q=bpt(b,(i+1)%b->nv); ar+=(p.x-cx)*(q.z-cz)-(q.x-cx)*(p.z-cz); } ar=fabsf(ar)*0.5f;
+      if(cls>=2||ar<260){ build_tagged(c,b,near,cls,ar); return; } } }
   int long0=0; if(gable) long0=v3len(v3sub(bpt(b,1),bpt(b,0)))+v3len(v3sub(bpt(b,3),bpt(b,2)))>=v3len(v3sub(bpt(b,2),bpt(b,1)))+v3len(v3sub(bpt(b,0),bpt(b,3)));
   V3 ridge0={0},ridge1={0}; float rise=0;
   if(gable){ int s=long0?1:0; /* the two short edges start at s and s+2 */
@@ -673,3 +714,44 @@ void world_draw(V3 eye,V3 fwd,float tm){
     for(int i=0;i<nv;i++) if(vis[i]->cnt[G_N+s]) gfx_static_tris(vis[i]->buf+vis[i]->off[G_N+s],vis[i]->cnt[G_N+s]); }
   gfx_cull(0);
 }
+
+/* ---------------- mini map: streets and footprints drawn as shapes, clipped to the dial ---------------- */
+#define RAD_N 24
+static Vtx rv[900]; static int rn;
+static float rcx,rcy,rrad,rsy,rcs,rk; static V3 rctr;
+static void rflush(void){ if(!rn) return; Vtx*v=gfx_alloc(rn); if(v){ memcpy(v,rv,rn*sizeof(Vtx)); gfx_tris(v,rn); } rn=0; }
+static void rpoly(const float(*in)[2],int n,uint32_t col){      /* screen-space convex polygon, clipped to the circle */
+  float a[40][2],b[40][2]; if(n>8) return; memcpy(a,in,n*sizeof a[0]); int out=0; for(int i=0;i<n;i++){ float x=a[i][0]-rcx,y=a[i][1]-rcy; if(x*x+y*y>rrad*rrad*0.96f) out=1; }
+  if(out){ static float nx[RAD_N],ny[RAD_N]; static int init=0; if(!init){ init=1; for(int e=0;e<RAD_N;e++){ float t=6.28318f*(e+0.5f)/RAD_N; nx[e]=cosf(t); ny[e]=sinf(t); } }
+    float lim=rrad*0.99144f;
+    for(int e=0;e<RAD_N&&n;e++){ int m=0; for(int i=0;i<n;i++){ float*p=a[i],*q=a[(i+1)%n]; float dp=(p[0]-rcx)*nx[e]+(p[1]-rcy)*ny[e]-lim,dq=(q[0]-rcx)*nx[e]+(q[1]-rcy)*ny[e]-lim;
+          if(dp<=0&&m<39){ b[m][0]=p[0]; b[m][1]=p[1]; m++; } if((dp<=0)!=(dq<=0)&&m<39){ float t=dp/(dp-dq); b[m][0]=p[0]+(q[0]-p[0])*t; b[m][1]=p[1]+(q[1]-p[1])*t; m++; } }
+      n=m; memcpy(a,b,m*sizeof a[0]); } }
+  for(int i=2;i<n;i++){ if(rn+3>900) rflush();
+    rv[rn++]=(Vtx){0,0,col,a[0][0],a[0][1],0}; rv[rn++]=(Vtx){0,0,col,a[i-1][0],a[i-1][1],0}; rv[rn++]=(Vtx){0,0,col,a[i][0],a[i][1],0}; } }
+static void rproj(float wx,float wz,float*o){ float dx=wx-rctr.x,dz=wz-rctr.z; o[0]=rcx+(-rcs*dx+rsy*dz)*rk; o[1]=rcy-(rsy*dx+rcs*dz)*rk; }
+void world_radar(float cx,float cy,float rad,V3 ctr,float yaw,float range){
+  rcx=cx; rcy=cy; rrad=rad; rsy=sinf(yaw); rcs=cosf(yaw); rk=rad/range; rctr=ctr; rn=0; gfx_tex(-1);
+  float reach=range+25;
+  /* water: one-pixel rows through each water outline, so the river bank stays smooth */
+  for(int w=0;w<N_WPOLY;w++){ int n=wpoly[w][1]; if(n<3) continue; const uint16_t*xy=&wpoly_xy[wpoly[w][0]*2];
+    for(float y=-rad+0.5f;y<rad;y+=1.0f){ float half=sqrtf(rad*rad-y*y); float hit[16]; int nh=0; float ox=0,oy=0; float q[2];
+      rproj(xy[(n-1)*2]*MAP_U,xy[(n-1)*2+1]*MAP_U,q); ox=q[0]-cx; oy=q[1]-cy;
+      for(int i=0;i<n;i++){ rproj(xy[i*2]*MAP_U,xy[i*2+1]*MAP_U,q); float px=q[0]-cx,py=q[1]-cy;
+        if((oy>y)!=(py>y)&&nh<16) hit[nh++]=ox+(y-oy)/(py-oy)*(px-ox);
+        ox=px; oy=py; }
+      for(int i=1;i<nh;i++){ float v=hit[i]; int j=i-1; while(j>=0&&hit[j]>v){ hit[j+1]=hit[j]; j--; } hit[j+1]=v; }
+      for(int i=0;i+1<nh;i+=2){ float a=fmaxf(hit[i],-half),e=fminf(hit[i+1],half); if(e<=a) continue;
+        float r[4][2]={{cx+a,cy+y-0.5f},{cx+e,cy+y-0.5f},{cx+e,cy+y+0.55f},{cx+a,cy+y+0.55f}};
+        if(rn+6>900) rflush(); static const int ix[6]={0,1,2,0,2,3}; for(int k=0;k<6;k++) rv[rn++]=(Vtx){0,0,RGBA(52,96,168,255),r[ix[k]][0],r[ix[k]][1],0}; } } }
+  /* streets, then buildings on top */
+  for(int pass=0;pass<2;pass++) for(int i=0;i<N_LINES;i++){ const VLine*l=&vline[i]; if(l->kind==3||l->kind!=(pass?0:4)&&!(pass==0&&(l->kind==1||l->kind==2))) continue;
+    float hw=l->w_dm*0.05f*rk; if(hw<0.6f) hw=0.6f; uint32_t col=l->kind==0?RGBA(214,210,190,255):l->kind==4?RGBA(128,82,60,255):RGBA(140,136,122,255);
+    for(int k=0;k+1<l->n;k++){ V3 a=lpt(l,k),e=lpt(l,k+1);
+      if(fminf(a.x,e.x)>ctr.x+reach||fmaxf(a.x,e.x)<ctr.x-reach||fminf(a.z,e.z)>ctr.z+reach||fmaxf(a.z,e.z)<ctr.z-reach) continue;
+      float p[2],q[2]; rproj(a.x,a.z,p); rproj(e.x,e.z,q); float dx=q[0]-p[0],dy=q[1]-p[1],len=hypotf(dx,dy); if(len<0.01f) continue; dx*=hw/len; dy*=hw/len;
+      float r[4][2]={{p[0]-dx*0.7f+dy,p[1]-dy*0.7f-dx},{q[0]+dx*0.7f+dy,q[1]+dy*0.7f-dx},{q[0]+dx*0.7f-dy,q[1]+dy*0.7f+dx},{p[0]-dx*0.7f-dy,p[1]-dy*0.7f+dx}};
+      rpoly((const float(*)[2])r,4,col); } }
+  for(int i=0;i<N_BLD;i++){ const VBld*b=&vbld[i]; float x=vbld_xy[b->v*2]*MAP_U,z=vbld_xy[b->v*2+1]*MAP_U; if(fabsf(x-ctr.x)>reach+20||fabsf(z-ctr.z)>reach+20) continue;
+    for(int t=0;t<b->nt;t++){ float tp[3][2]; for(int k=0;k<3;k++){ V3 p=bpt(b,vbld_tri[(b->t+t)*3+k]); rproj(p.x,p.z,tp[k]); } rpoly((const float(*)[2])tp,3,RGBA(110,108,128,255)); } }
+  rflush(); }
