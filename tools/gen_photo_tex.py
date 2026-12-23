@@ -25,5 +25,40 @@ wall[148:198, 70:456] = src[147:148, 70:456]    # windows carry on down
 brick = src[60:118, 70:456]
 for y in range(198, 297): wall[y, 70:456] = brick[(y-198) % 58]
 out += emit("miller_wall", Image.fromarray(wall[42:437]).resize((512, 256), Image.LANCZOS)) + emit("miller_sign", sign)
+# ---- Downtown OIP & Grille (the parked cars hide the ground floor, so that part is painted from what shows)
+from PIL import ImageDraw
+def persp(dst, src):   # coefficients taking dst points to src points
+    A = []; B = []
+    for (x, y), (u, v) in zip(dst, src):
+        A.append([x, y, 1, 0, 0, 0, -u*x, -u*y]); A.append([0, 0, 0, x, y, 1, -v*x, -v*y]); B += [u, v]
+    return np.linalg.solve(np.array(A, float), np.array(B, float))
+im = load("oip.jpg"); W, H = 512, 512
+corners = [(481,282), (445,1012), (1488,1008), (1465,402)]; flat = [(0,0), (0,H), (W,H), (W,0)]
+wall = im.transform((W, H), Image.Transform.PERSPECTIVE, persp(flat, corners), Image.BICUBIC)
+to_flat = persp(corners, flat)
+def pt(x, y):
+    a,b,c,d,e,f,g,h = to_flat; w = g*x+h*y+1; return ((a*x+b*y+c)/w, (d*x+e*y+f)/w)
+awn = min(pt(470,693)[1], pt(1470,731)[1])
+dr = ImageDraw.Draw(wall)
+dr.rectangle([0, awn, W, H], fill=(188,156,104))
+def box(x0, x1, y0, y1, col):   # x in photo pixels at door height, y as a fraction of the rectified wall
+    dr.rectangle([pt(x0, 900)[0], y0*H, pt(x1, 900)[0], y1*H], fill=col)
+box(440, 930, 0.72, 0.995, (72,44,30)); box(1045, 1262, 0.72, 0.995, (72,44,30))
+for x0, x1 in ((482,596), (728,810), (816,896), (1072,1155), (1161,1240), (1268,1358), (1366,1460)):
+    box(x0, x1, 0.765, 0.90, (34,42,52)); box(x0, x1, 0.765, 0.775, (96,108,122)); box(x0+8, x1-8, 0.915, 0.975, (88,54,36))
+box(604, 722, 0.75, 0.995, (30,24,22)); box(612, 658, 0.765, 0.98, (44,56,70)); box(668, 714, 0.765, 0.98, (44,56,70))
+def boost(img):   # an overcast day: a touch more colour
+    a = np.asarray(img).astype(np.float32); g = a.mean(axis=2, keepdims=True)
+    return Image.fromarray(np.clip((g+(a-g)*1.12)*0.98, 0, 255).astype(np.uint8))
+sign = im.transform((256, 64), Image.Transform.PERSPECTIVE, persp([(0,0),(0,64),(256,64),(256,0)], [(889,624),(888,704),(1152,716),(1153,637)]), Image.BICUBIC)
+sc = [pt(889,624), pt(888,704), pt(1152,716), pt(1153,637)]
+x0, x1 = (sc[0][0]+sc[1][0])/2/W, (sc[2][0]+sc[3][0])/2/W
+y0, y1 = 1-(sc[1][1]+sc[2][1])/2/H, 1-(sc[0][1]+sc[3][1])/2/H      # measured up from the sidewalk
+stripes = np.zeros((16, 256, 3), np.uint8)
+pat = [(228,198,150)]*4 + [(176,92,52)]*2 + [(228,198,150)]*2 + [(196,140,80)] + [(228,198,150)]*2 + [(44,40,46)]*2
+for x in range(256): stripes[:, x] = pat[x % len(pat)]
+out += emit("oip_wall", boost(wall).resize((256, 256), Image.LANCZOS)) + emit("oip_sign", boost(sign)) + emit("oip_awning", Image.fromarray(stripes))
+out += "const float oip_at[5]={%.4ff,%.4ff,%.4ff,%.4ff,%.4ff};   /* sign left, right, bottom, top; awning top */\n" % (x0, x1, y0, y1, 1-awn/H)
+print("sign", x0, x1, y0, y1, "awning top", 1-awn/H)
 (root/"src/photo_tex.c").write_text(out)
 print("wrote src/photo_tex.c")

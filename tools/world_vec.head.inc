@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 int tex_shadow, tex_font, tex_glow; float daylight=0.75f; int world_R=40;
-static int tex_ground[9], tex_roof, tex_roof_metal, tex_roof_clay, tex_wall_metal, tex_curb, tex_fac[18][2][2], tex_photo[4]; /* style,night,gf */
+static int tex_ground[9], tex_roof, tex_roof_metal, tex_roof_clay, tex_wall_metal, tex_curb, tex_fac[18][2][2], tex_photo[7]; /* style,night,gf */
 static unsigned rs=12345; static unsigned rnd(void){ rs=rs*1664525u+1013904223u; return rs>>8; }
 static unsigned hash2(int x,int y){ unsigned h=x*374761393u+y*668265263u; h=(h^(h>>13))*1274126177u; return h^(h>>16); }
 /* Pick a neighboring façade treatment from the same material family. This
@@ -208,7 +208,8 @@ static void make_textures(void){
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(5,x,y);
   { extern const uint16_t embassy_wall[],embassy_sign[],miller_wall[],miller_sign[];
     tex_photo[0]=gfx_tex_static16(512,256,embassy_wall); tex_photo[1]=gfx_tex_static16(256,64,embassy_sign);
-    tex_photo[2]=gfx_tex_static16(512,256,miller_wall); tex_photo[3]=gfx_tex_static16(512,128,miller_sign); }
+    tex_photo[2]=gfx_tex_static16(512,256,miller_wall); tex_photo[3]=gfx_tex_static16(512,128,miller_sign);
+    extern const uint16_t oip_wall[],oip_sign[],oip_awning[]; tex_photo[4]=gfx_tex_static16(256,256,oip_wall); tex_photo[5]=gfx_tex_static16(256,64,oip_sign); tex_photo[6]=gfx_tex_static16(256,16,oip_awning); }
   detail_tile(buf,5,215,0); tex_roof=gfx_tex_create(n,n,buf,1);          /* shingles */
   detail_tile(buf,13,222,0); tex_roof_metal=gfx_tex_create(n,n,buf,1);   /* corrugated metal roof, tinted by the aerial colour */
   detail_tile(buf,11,236,1); tex_roof_clay=gfx_tex_create(n,n,buf,1);    /* clay tile, own colour */
