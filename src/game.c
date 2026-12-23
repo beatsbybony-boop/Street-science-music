@@ -42,14 +42,14 @@ static float shot_t, flash_t, bat_t, flame_acc; static V3 tr_o[6], tr_e[6]; stat
 typedef struct { int on; V3 p, v; float life; } Rocket; static Rocket rk[2]; typedef struct { V3 p; float t; } Expl; static Expl ex[3];
 typedef struct { V3 p, v; float t; } Fl; static Fl fl[28]; static V3 ctr_o[4], ctr_e[4]; static float ctr_t[4];
 #define WHAS(w) (G.wh[w]||cheat_guns)
-static float heat, heat_quiet, gtime=17.6f*60, cam_yaw=3.14159f, cam_dist=5.2f, cam_tilt=0; static int state; static int menu_sel, menu_pw, save_found, opt_sel, opt_ret, opt_mus=8, opt_sfx=8;
+static float heat, heat_quiet, gtime=17.6f*60, cam_yaw=3.14159f, cam_dist=5.2f, cam_tilt=0; static int freeroam, menu_story; static int state; static int menu_sel, menu_pw, save_found, opt_sel, opt_ret, opt_mus=8, opt_sfx=8;
 static void opts_save(void){ FILE*f=fopen("settings.dat","wb"); if(f){ fwrite(&opt_mus,4,1,f); fwrite(&opt_sfx,4,1,f); fclose(f); } }
 static void opts_load(void){ FILE*f=fopen("settings.dat","rb"); int a,b; if(f){ if(fread(&a,4,1,f)==1&&fread(&b,4,1,f)==1&&a>=0&&a<=10&&b>=0&&b<=10){ opt_mus=a; opt_sfx=b; } fclose(f); } audio_volume(opt_mus); audio_sfx_volume(opt_sfx); }
 static int opt_rs; static float opt_rx,opt_ry;
 static void do_opt_input(const Pad*p){ opt_rs=p->rs; opt_rx=p->rx; opt_ry=p->ry; if(p->pressed&B_UP) opt_sel=(opt_sel+2)%3; if(p->pressed&B_DOWN) opt_sel=(opt_sel+1)%3; if(p->pressed&(B_UP|B_DOWN|B_LEFT|B_RIGHT)) sfx_play(SFX_CLICK,0.8f);
   int d=((p->pressed&B_RIGHT)?1:0)-((p->pressed&B_LEFT)?1:0); if(d){ if(opt_sel==0){ opt_mus+=d; if(opt_mus<0)opt_mus=0; if(opt_mus>10)opt_mus=10; audio_volume(opt_mus); } else if(opt_sel==1){ opt_sfx+=d; if(opt_sfx<0)opt_sfx=0; if(opt_sfx>10)opt_sfx=10; audio_sfx_volume(opt_sfx); sfx_play(SFX_PISTOL,0.7f); } }
   if((p->pressed&B_CIRCLE)||((p->pressed&(B_CROSS|B_START))&&opt_sel==2)){ opts_save(); state=opt_ret; } }
-static void draw_opts(void){ draw_rect(0,0,SCR_W,SCR_H,RGBA(8,6,22,238)); const char*t="OPTIONS"; draw_text(SCR_W/2-text_w(t,3)/2,36,t,RGBA(255,225,60,255),3);
+static void draw_opts(void){ draw_rect(0,0,SCR_W,SCR_H,RGBA(8,6,22,238)); const char*t="SOUND"; draw_text(SCR_W/2-text_w(t,3)/2,36,t,RGBA(255,225,60,255),3);
   const char*nm[3]={"MUSIC VOLUME","EFFECTS VOLUME","BACK"}; for(int i=0;i<3;i++){ int y=100+i*40; int sel=i==opt_sel; if(sel) draw_rect(70,y-8,SCR_W-140,30,RGBA(70,40,130,230)); draw_text(86,y,nm[i],sel?RGBA(255,230,90,255):RGBA(225,225,240,255),2);
     if(i<2){ int v=i?opt_sfx:opt_mus; for(int k=0;k<10;k++) draw_rect(320+k*16,y+2,12,14,k<v?RGBA(120,255,120,255):RGBA(60,60,90,255)); } }
   { char rb[64]; if(opt_rs) snprintf(rb,64,"RIGHT STICK: DETECTED  X %+.2f  Y %+.2f",opt_rx,opt_ry); else snprintf(rb,64,"RIGHT STICK: NOT DETECTED - D-PAD TURNS CAMERA"); draw_text(86,226,rb,opt_rs?RGBA(120,255,120,255):RGBA(255,170,90,255),1); } t="LEFT/RIGHT ADJUST   O BACK"; draw_text(SCR_W/2-text_w(t,1)/2,SCR_H-26,t,RGBA(170,180,210,255),1); } static int state; /* 0 play 1 trade 2 end 3 busted/wasted */
@@ -532,7 +532,7 @@ static void new_day(int spot){ G.day++; G.debt+=G.debt/10; roll_prices(); int r=
   else if(r<33&&held()<G.space){ int n=2+R()%6; g=2+R()%4; G.inv[g]+=n; snprintf(b,64,"FOUND A STASHED BACKPACK! +%d %s",n,good_name[g]); say_lines("NEW DAY",b,NULL); }
   else if(r<40&&held()>=8){ int fee=300+held()*6; if(G.cash>=fee){ G.cash-=fee; snprintf(b,64,"COP CHECKPOINT. YOU SLIPPED THEM $%d.",fee); } else { for(int i=0;i<N_GOODS;i++)G.inv[i]=0; snprintf(b,64,"COP CHECKPOINT. THEY TOOK YOUR STASH!"); } say_lines("NEW DAY",b,NULL); }
   else say_lines("NEW DAY",NULL,NULL); }
-static void open_trade(int s){ paused=0; if(G.last_spot>=0&&G.last_spot!=s){ if(G.day>=30){ state=2; return; } G.last_spot=s; new_day(s); } else G.last_spot=s; state=1; cursor=0; }
+static void open_trade(int s){ paused=0; if(G.last_spot>=0&&G.last_spot!=s){ if(!freeroam&&G.day>=30){ state=2; return; } G.last_spot=s; new_day(s); } else G.last_spot=s; state=1; cursor=0; }
 static int game_state_valid(const GameState*g){
   if(!g) return 0;
   if(g->cash<0||g->cash>100000000) return 0;
@@ -547,6 +547,7 @@ static int game_state_valid(const GameState*g){
   return 1;
 }
 static int save_game(void){
+  if(freeroam) return 1;
   const char*tmp="save.dat.tmp"; FILE*f=fopen(tmp,"wb"); if(!f) return 0;
   int ok=fwrite("SSP1",1,4,f)==4 && fwrite(&G,sizeof G,1,f)==1 && fwrite(&gtime,4,1,f)==1;
   if(fclose(f)!=0) ok=0;
@@ -706,7 +707,7 @@ static void do_trade_input0(const Pad*p){
 static void do_trade_input(const Pad*p){ int c0=G.cash, k0=cursor, pg=trade_page; do_trade_input0(p); if(G.cash!=c0) sfx_play(SFX_CASH,1); else if(cursor!=k0||trade_page!=pg) sfx_play(SFX_CLICK,1); }
 static void draw_trade(void){
   int s=G.last_spot<0?0:G.last_spot; draw_rect(0,0,SCR_W,SCR_H,RGBA(8,10,24,215)); draw_rect(20,10,440,252,RGBA(22,26,52,235)); draw_rect(20,10,440,22,RGBA(190,150,30,255));
-  draw_text(28,14,spot_name[s],RGBA(20,16,8,255),1); char b[96]; snprintf(b,96,"DAY %d/30",G.day); draw_text(380,14,b,RGBA(20,16,8,255),1);
+  draw_text(28,14,spot_name[s],RGBA(20,16,8,255),1); char b[96]; if(freeroam) snprintf(b,96,"FREE ROAM"); else snprintf(b,96,"DAY %d/30",G.day); draw_text(380,14,b,RGBA(20,16,8,255),1);
   snprintf(b,96,"CASH $%d",G.cash); draw_text(30,36,b,RGBA(120,255,140,255),1); snprintf(b,96,"DEBT $%d",G.debt); draw_text(190,36,b,RGBA(255,100,100,255),1); snprintf(b,96,"POCKETS %d/%d",held(),G.space); draw_text(330,36,b,RGBA(200,200,230,255),1);
   if(trade_page){ draw_text(30,50,"ARMS DEALER",RGBA(255,170,90,255),1);
     for(int i=0;i<6;i++){ int w=i+1,y=66+i*19; uint32_t c=i==cursor?RGBA(255,230,90,255):RGBA(210,214,230,255); if(i==cursor) draw_rect(26,y-3,428,16,RGBA(60,66,120,255)); draw_text(34,y,wname[w],c,1);
@@ -807,12 +808,21 @@ static void mission_hud(void){
   else snprintf(b,96,"%s",o);
   int w=text_w(b,1); draw_rect(SCR_W/2-w/2-6,42,w+12,16,RGBA(8,10,18,170)); draw_text(SCR_W/2-w/2,45,b,RGBA(255,255,255,255),1);
   char tb[24]; int sec=(int)ms.t; snprintf(tb,24,"%d:%02d",sec/60,sec%60); int tw=text_w(tb,2); draw_rect(SCR_W/2-tw/2-6,60,tw+12,22,RGBA(8,10,18,170)); draw_text(SCR_W/2-tw/2,63,tb,ms.t<20?RGBA(255,80,80,255):RGBA(255,230,100,255),2); }
-void game_open_menu(void){ state=5; menu_sel=save_found?1:0; menu_pw=0; }
+void game_open_menu(void){ state=5; menu_sel=0; menu_story=0; menu_pw=0; }
+static void new_run(int free_){
+  freeroam=free_; ms.act=0; ms_next=0; G.day=1; G.cash=free_?5000:2000; G.debt=free_?0:5500; G.ended=0; memset(G.inv,0,sizeof G.inv); memset(G.wh,0,sizeof G.wh); memset(G.wa,0,sizeof G.wa); cur_w=W_FIST; G.last_spot=-1;
+  roll_prices(); respawn(house_pos()); pl.yaw=cam_yaw=3.14159f; msg_t=0; banner_t=0; busted_t=0; paused=0; menu_story=0; state=0;
+  if(free_) say_lines("FREE ROAM","NO DEBT. NO CLOCK. THE TOWN IS YOURS.",NULL); else say_lines("STORY MODE","BONY OWES $5500. 30 DAYS TO MAKE IT.",NULL); }
 static void do_menu_input(const Pad*p,float dt){ cam_yaw+=dt*0.12f;
+  if(menu_story){ /* STORY MODE with a save on the card: carry on, or start over */
+    if(p->pressed&(B_UP|B_DOWN)) menu_sel^=1;
+    if(p->pressed&B_CIRCLE){ menu_story=0; menu_sel=0; }
+    else if(p->pressed&(B_CROSS|B_START)){ if(menu_sel==0&&load_game()){ freeroam=0; respawn(house_pos()); pl.yaw=cam_yaw=3.14159f; menu_story=0; state=0; } else new_run(0); }
+    return; }
   if(p->pressed&B_UP) menu_sel=(menu_sel+3)%4; if(p->pressed&B_DOWN) menu_sel=(menu_sel+1)%4;
   if(p->pressed&(B_CROSS|B_START)){
-    if(menu_sel==0){ ms.act=0; ms_next=0; G.day=1; G.cash=2000; G.debt=5500; G.ended=0; memset(G.inv,0,sizeof G.inv); memset(G.wh,0,sizeof G.wh); memset(G.wa,0,sizeof G.wa); cur_w=W_FIST; G.last_spot=-1; roll_prices(); respawn(house_pos()); pl.yaw=cam_yaw=3.14159f; state=0; }
-    else if(menu_sel==1){ if(!save_found){ menu_sel=0; return; } respawn(house_pos()); pl.yaw=cam_yaw=3.14159f; state=0; }
+    if(menu_sel==0){ if(save_found){ menu_story=1; menu_sel=0; } else new_run(0); }
+    else if(menu_sel==1) new_run(1);
     else if(menu_sel==2){ opt_ret=5; opt_sel=0; state=6; }
     else { menu_pw=1; cheat_len=0; cheat_buf[0]=0; cheat_ltr=0; state=4; } } }
 static void draw_menu(void){ draw_rect(0,0,SCR_W,SCR_H,RGBA(8,6,22,238));
@@ -824,10 +834,11 @@ static void draw_menu(void){ draw_rect(0,0,SCR_W,SCR_H,RGBA(8,6,22,238));
     draw_text(x+3,y+4,ch,RGBA(120,30,110,255),4); draw_text(x,y,ch,c,4); draw_text(x+1,y-1,ch,c,4);
     if(i%3!=1){ int dl=6+((i*7)%13); draw_rect(x+lw/2-1,y+30,3,dl,c); draw_rect(x+lw/2-2,y+30+dl,5,3,c); } }
   t="LEWISTOWN, PA"; draw_text(SCR_W/2-text_w(t,2)/2+1,81,t,RGBA(12,4,30,255),2); draw_text(SCR_W/2-text_w(t,2)/2,80,t,RGBA(255,225,60,255),2);
-  static const char*it[4]={"NEW GAME","CONTINUE","OPTIONS","PASSWORDS"};
-  for(int i=0;i<4;i++){ int y=112+i*30; int sel=i==menu_sel; int dim=(i==1&&!save_found); uint32_t c=dim?RGBA(110,110,130,255):sel?RGBA(255,230,90,255):RGBA(225,225,240,255);
+  static const char*top_[4]={"STORY MODE","FREE ROAM","SOUND","PASSWORD"}, *sub_[2]={"CONTINUE","NEW STORY"};
+  const char*const*it=menu_story?sub_:top_; int n_it=menu_story?2:4;
+  for(int i=0;i<n_it;i++){ int y=112+i*30; int sel=i==menu_sel; uint32_t c=sel?RGBA(255,230,90,255):RGBA(225,225,240,255);
     if(sel) draw_rect(SCR_W/2-100,y-6,200,28,RGBA(70,40,130,230)); draw_text(SCR_W/2-text_w(it[i],2)/2,y,it[i],c,2); }
-  t="UP/DOWN SELECT   X OK"; draw_text(SCR_W/2-text_w(t,1)/2,SCR_H-26,t,RGBA(170,180,210,255),1); }
+  t=menu_story?"X OK   CIRCLE BACK":"UP/DOWN SELECT   X OK"; draw_text(SCR_W/2-text_w(t,1)/2,SCR_H-26,t,RGBA(170,180,210,255),1); }
 void game_frame(const Pad*p,float dt){
   { float ev=0,sv=0; if(state==0&&!paused&&pl.car>=0){ ev=fabsf(cars[pl.car].v)/32.0f; if(ev>1)ev=1; ev=0.1f+ev*0.9f; } if(state==0&&!paused&&!cheat_nowanted){ float md=1e9f; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_COP){ float d=v3len(v3sub(cars[i].p,pl.p)); if(d<md) md=d; } if(md<110) sv=(1.0f-md/110.0f); } sfx_engine(ev); sfx_siren(sv); }
   audio_mode((state==5||state==6&&opt_ret==5||(state==4&&menu_pw))?MUS_MENU:(heat>=1.0f&&!cheat_nowanted)?MUS_COPS:(ms.act&&ms.type==MT_RACE&&pl.car>=0)?MUS_RACE:pl.car>=0?MUS_DRIVE:MUS_WALK);
@@ -873,7 +884,7 @@ void game_frame(const Pad*p,float dt){
   else if(state==4){ do_cheat_input(p); }
   else if(state==5){ do_menu_input(p,dt); }
   else if(state==6){ do_opt_input(p); }
-  else if(state==2){ if(p->pressed&(B_TRI|B_START)){ G.day=1; G.cash=2000; G.debt=5500; G.ended=0; memset(G.inv,0,sizeof G.inv); memset(G.wh,0,sizeof G.wh); memset(G.wa,0,sizeof G.wa); cur_w=W_FIST; G.last_spot=-1; roll_prices(); respawn(house_pos()); pl.yaw=cam_yaw=3.14159f; msg_t=0; banner_t=0; busted_t=0; paused=0; state=0; } }
+  else if(state==2){ if(p->pressed&(B_TRI|B_START)) new_run(0); }
   else if(state==3){ if(p->pressed&(B_TRI|B_CROSS|B_START)||msg_t<=0) state=0; }
   if(pl.dead){ pl.dead_t-=dt; if(pl.dead_t<=0){ respawn(tilev(svc_pos[2][0]+0.5f,svc_pos[2][1]+2.5f)); } }
   }
@@ -970,8 +981,8 @@ void game_frame(const Pad*p,float dt){
     draw_rect(352,2,124,104,RGBA(8,10,18,150));
     snprintf(b,64,"%d:%02d %s",(h%12)?(h%12):12,m,h>=12?"PM":"AM"); draw_text(SCR_W-text_w(b,1)-8,6,b,RGBA(255,255,255,255),1);
     snprintf(b,64,"%08d",G.cash<0?0:G.cash); outline_text(SCR_W-text_w(b,2)-8,20,b,RGBA(70,200,90,255),2);
-    snprintf(b,64,"DEBT $%d",G.debt); draw_text(SCR_W-text_w(b,1)-8,46,b,RGBA(255,90,90,255),1);
-    snprintf(b,64,"DAY %d/30",G.day); draw_text(SCR_W-text_w(b,1)-8,60,b,RGBA(200,220,255,255),1);
+    snprintf(b,64,"DEBT $%d",G.debt); if(!freeroam) draw_text(SCR_W-text_w(b,1)-8,46,b,RGBA(255,90,90,255),1);
+    if(freeroam) snprintf(b,64,"FREE ROAM"); else snprintf(b,64,"DAY %d/30",G.day); draw_text(SCR_W-text_w(b,1)-8,60,b,RGBA(200,220,255,255),1);
     int stars=heat>=5?5:(int)heat; for(int i=0;i<5;i++){ uint32_t c=i<stars?RGBA(255,230,60,255):RGBA(60,62,80,255); { Vtx st[30]; int k=0; for(int q=0;q<10;q++){ float a0=-1.5708f+q*0.62832f,a1=a0+0.62832f; float r0=(q&1)?3.2f:7.5f,r1=(q&1)?7.5f:3.2f; float cx=SCR_W-18-i*17,cy=86; st[k++]=(Vtx){0,0,c,cx,cy,0}; st[k++]=(Vtx){0,0,c,cx+cosf(a0)*r0,cy+sinf(a0)*r0,0}; st[k++]=(Vtx){0,0,c,cx+cosf(a1)*r1,cy+sinf(a1)*r1,0}; } gfx_tex(-1); gfx_tris(st,k); } } }
   draw_radar(58,SCR_H-58,46,cam_yaw);
   { const char *street=street_name_at(ppos.x,ppos.z); if(street[0]){ int w=text_w(street,1); draw_rect(6,22,w+12,16,RGBA(8,10,18,140)); draw_text(12,25,street,RGBA(235,235,220,255),1); } }
@@ -985,7 +996,7 @@ void game_frame(const Pad*p,float dt){
   if(spot_near>=0&&state==0){ char b[64]; snprintf(b,64,"%s - TRIANGLE TO DEAL",spot_name[spot_near]); int w=text_w(b,1); draw_rect(SCR_W/2-w/2-6,SCR_H-76,w+12,16,RGBA(8,10,18,160)); draw_text(SCR_W/2-w/2,SCR_H-73,b,RGBA(255,230,100,255),1); }
   else if(state==0&&pl.car<0&&near_car(pl.p,3.4f)>=0){ const char*t="TRIANGLE: GET IN"; int w=text_w(t,1); draw_rect(SCR_W/2-w/2-6,SCR_H-76,w+12,16,RGBA(8,10,18,160)); draw_text(SCR_W/2-w/2,SCR_H-73,t,RGBA(255,255,255,255),1); }
   if(banner_t>0) draw_text(SCR_W/2-text_w(banner,2)/2,SCR_H/2-60,banner,RGBA(255,255,255,255),2);
-  if(paused&&state==0){ draw_rect(0,0,SCR_W,SCR_H,RGBA(0,0,0,150)); draw_text(SCR_W/2-text_w("PAUSED",3)/2,SCR_H/2-24,"PAUSED",RGBA(255,255,255,255),3); draw_text(SCR_W/2-text_w("START TO RESUME   TRIANGLE OPTIONS",1)/2,SCR_H/2+18,"START TO RESUME   TRIANGLE OPTIONS",RGBA(220,220,230,255),1); }
+  if(paused&&state==0){ draw_rect(0,0,SCR_W,SCR_H,RGBA(0,0,0,150)); draw_text(SCR_W/2-text_w("PAUSED",3)/2,SCR_H/2-24,"PAUSED",RGBA(255,255,255,255),3); draw_text(SCR_W/2-text_w("START TO RESUME   TRIANGLE SOUND",1)/2,SCR_H/2+18,"START TO RESUME   TRIANGLE OPTIONS",RGBA(220,220,230,255),1); }
   if(state==1) draw_trade();
   if(state==4) draw_cheat();
   if(state==2){ draw_rect(0,0,SCR_W,SCR_H,RGBA(0,0,0,200)); char b[64]; draw_text(150,70,"30 DAYS ARE UP!",RGBA(255,230,90,255),2); snprintf(b,64,"NET WORTH $%d",G.cash-G.debt); draw_text(150,110,b,G.cash-G.debt>0?RGBA(120,255,140,255):RGBA(255,100,100,255),2); draw_text(150,160,"TRIANGLE: PLAY AGAIN",RGBA(220,220,240,255),1); }
