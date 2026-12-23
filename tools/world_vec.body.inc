@@ -445,12 +445,21 @@ static void build_tagged(Scratch*c,const VBld*b,int near,int cls,float area){
 
 /* the business's real name, on a painted board over its street door */
 extern const uint8_t bld_sign[N_BLD]; extern const char *const bld_sign_name[];
-static void build_sign(Scratch*c,const VBld*b,float H,const char*nm){
+/* the wall a business's sign hangs on: its longest street-facing one, ends in street order */
+static int sign_wall(const VBld*b,V3*wp,V3*wq){
   int rev; { double a=0; for(int i=0;i<b->nv;i++){ V3 p=bpt(b,i),q=bpt(b,(i+1)%b->nv); a+=(double)p.x*q.z-(double)q.x*p.z; } rev=a<0; }
-  V3 bp={0},bq={0}; float best=0;
+  float best=0;
   for(int i=0;i<b->nv;i++){ V3 p=rev?bpt(b,(b->nv-i)%b->nv):bpt(b,i),q=rev?bpt(b,(b->nv-i-1)):bpt(b,(i+1)%b->nv); float dx=q.x-p.x,dz=q.z-p.z,len=hypotf(dx,dz); if(len<3.0f) continue;
-    float score=len+(street_side((p.x+q.x)*0.5f,(p.z+q.z)*0.5f,dz/len,-dx/len)?1000.0f:0.0f); if(score>best){ best=score; bp=p; bq=q; } }
-  if(best==0) return;
+    float score=len+(street_side((p.x+q.x)*0.5f,(p.z+q.z)*0.5f,dz/len,-dx/len)?1000.0f:0.0f); if(score>best){ best=score; *wp=p; *wq=q; } }
+  return best>0; }
+/* the spot on the pavement under the sign of the business whose name contains key */
+int business_front(const char*key,float*x,float*z){
+  for(int k=0;k<N_BLD;k++){ if(!bld_sign[k]||!strstr(bld_sign_name[bld_sign[k]-1],key)) continue; V3 p,q; if(!sign_wall(&vbld[k],&p,&q)) continue;
+    float dx=q.x-p.x,dz=q.z-p.z,len=hypotf(dx,dz);
+    for(float d=2.5f;d<8.0f;d+=1.0f){ *x=(p.x+q.x)*0.5f+dz/len*d; *z=(p.z+q.z)*0.5f-dx/len*d; if(!solid_at(*x,*z)) return 1; } }
+  return 0; }
+static void build_sign(Scratch*c,const VBld*b,float H,const char*nm){
+  V3 bp,bq; if(!sign_wall(b,&bp,&bq)) return;
   float dx=bq.x-bp.x,dz=bq.z-bp.z,len=hypotf(dx,dz); Face F={&c->s[S_FLAT],bq,v3(-dx/len,0,-dz/len),v3(dz/len,0,-dx/len),0};
   int n=(int)strlen(nm),cut=n; if(n>15){ int at=-1; for(int i=0;i<n;i++) if(nm[i]==' '&&(at<0||abs(2*i-n)<abs(2*at-n))) at=i; if(at>0) cut=at; }
   int lines=cut<n?2:1,wide=cut<n&&n-cut-1>cut?n-cut-1:cut;

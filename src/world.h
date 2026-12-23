@@ -26,6 +26,7 @@ int  tile_road(int tx,int ty);
 int  tile_walk(int tx,int ty);
 const char *street_name_at(float x,float z);
 int  solid_at(float x,float z);
+int  business_front(const char*key,float*x,float*z);
 float ground_y(float x,float z);
 float building_h(int tx,int ty);
 void sky_color(uint32_t*top,uint32_t*horizon);

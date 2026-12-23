@@ -27,6 +27,8 @@ int main(int argc,char**argv){
     else if(!strcmp(cmd,"time")){ float h; sscanf(line,"time %f",&h); game_debug_set_time(h); }
     else if(!strcmp(cmd,"heat")){ float h; sscanf(line,"heat %f",&h); game_debug_heat(h); }
     else if(!strcmp(cmd,"cop-status")){ float nr; int n=game_debug_cop_status(&nr); fprintf(stderr,"cops=%d nearest=%.1f\n",n,nr); }
+    else if(!strcmp(cmd,"jobs")) game_debug_jobs();
+    else if(!strcmp(cmd,"jobstep")) game_debug_job_step();
     else if(!strcmp(cmd,"trade")) game_debug_open_trade();
     else if(!strcmp(cmd,"tradeat")){ int s; if(sscanf(line,"tradeat %d",&s)!=1){fprintf(stderr,"bad tradeat command\n");return 2;} game_debug_open_trade_at(s); }
     else if(!strcmp(cmd,"menu")){ game_open_menu(); }

@@ -16,6 +16,8 @@ int game_debug_terrain_attitude_audit(void);
 int game_debug_traffic_spawn(int target);
 int game_debug_traffic_check(void);
 int game_debug_car_collision_test(void);
+void game_debug_jobs(void);
+void game_debug_job_step(void);
 #endif
 void game_debug_set_time(float hour);
 void game_debug_open_trade(void);
