@@ -8,8 +8,8 @@
 #include <malloc.h>
 #include "gfx.h"
 #define BUF_W 512
-static unsigned int __attribute__((aligned(16))) list[262144];
-#define POOL_N 100000
+static unsigned int __attribute__((aligned(16))) list[65536];   /* 256 KB: a frame uses a few thousand words */
+#define POOL_N 80000
 static Vtx __attribute__((aligned(16))) pool[POOL_N]; /* one buffer: gfx_end waits for the GE before it is reused */
 static int pn;
 typedef struct { int w,h,rep; uint32_t *px;  int fmt16; } Tex;

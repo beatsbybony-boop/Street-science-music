@@ -29,7 +29,7 @@ int main(int argc, char **argv) {
 #endif
 #ifdef AUTOTEST
   int frame = 0, slow = 0; u64 t0 = 0; float worst = 0;
-  { int lo = 0, hi = 40000; while (lo < hi) { int mid = (lo + hi + 1) / 2; void *p = malloc(mid * 1024); if (p) { free(p); lo = mid; } else hi = mid - 1; }
+  { int lo = 0, hi = 40000; while (lo < hi) { int mid = (lo + hi + 1) / 2; void *volatile p = malloc(mid * 1024); if (p) { free(p); lo = mid; } else hi = mid - 1; }
     printf("loaded: heap in use %d KB, largest free block %d KB\n", mallinfo().uordblks/1024, lo); }
 #endif
   unsigned prev = 0; u64 last = sceKernelGetSystemTimeWide(); SceCtrlData pad;
