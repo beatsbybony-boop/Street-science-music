@@ -118,7 +118,8 @@ float ground_y(float x,float z){
     float ox=px-dx*t,oz=pz-dz*t; float d2=ox*ox+oz*oz; if(d2>br->hw*br->hw) continue;
     float deck=br->ha+(br->hb-br->ha)*t; float wgt=(br->hw-sqrtf(d2))*0.7f; if(wgt>1) wgt=1; if(deck>h) h+=(deck-h)*wgt; }
   return h; }
-float building_h(int x,int y){ int b=inb(x,y)?bld_at((x+0.5f)*TS,(y+0.5f)*TS):-1; return b<0?0:vbld[b].floors*3.3f; }
+extern const uint8_t bld_eave[N_BLD],bld_rise[N_BLD];   /* from lidar */
+float building_h(int x,int y){ int b=inb(x,y)?bld_at((x+0.5f)*TS,(y+0.5f)*TS):-1; return b<0?0:bld_eave[b]?bld_eave[b]*0.1f:vbld[b].floors*3.3f; }
 /* Streets win over footprints (bridges, breezeways); everything else is the exact outline. */
 /* bridge parapets: a thin wall along each raised deck edge */
 static int parapet_at(float x,float z){
@@ -243,7 +244,7 @@ static void build_landmark(Scratch*c,const VBld*b,int near,int id){
     float sx=MAP_W*TS*0.5f,sz=MAP_H*TS*0.5f; int best=0; for(int i=1;i<n;i++) if(hypotf(P[i].x-sx,P[i].z-sz)<hypotf(P[best].x-sx,P[best].z-sz)) best=i;
     V3 C=P[best],A=P[(best+n-1)%n],D=P[(best+1)%n]; V3 a=v3add(C,v3mul(v3norm(v3sub(A,C)),2.2f)),d=v3add(C,v3mul(v3norm(v3sub(D,C)),2.2f));
     for(int i=n;i>best+1;i--) P[i]=P[i-1]; P[best]=a; P[best+1]=d; n++; }
-  static const float HT[LM_N]={9.6f,11.4f,11.2f,7.2f,11.0f,10.7f,10.6f,10.6f};
+  static const float HT[LM_N]={10.8f,9.8f,12.6f,7.2f,11.0f,9.3f,10.6f,10.6f};
   static const uint8_t WALL[LM_N][3]={{152,70,54},{198,166,114},{146,60,46},{164,86,62},{112,62,46},{160,116,80},{194,162,108},{194,162,108}};
   float H=HT[id];
   uint32_t white=lit(236,232,220,1), cream=lit(226,212,176,1), stone=lit(168,162,150,1), dark=lit(44,40,40,1);
@@ -416,7 +417,7 @@ static void build_tagged(Scratch*c,const VBld*b,int near,int cls,float area){
   static const uint8_t SID[6][3]={{214,210,200},{150,58,46},{124,132,138},{168,150,118},{108,124,100},{188,186,180}};
   static const uint8_t STN[3][3]={{150,72,54},{158,150,138},{206,200,188}};
   const uint8_t*wc=cls==1?SID[h%6]:STN[h%3];
-  float H=cls==1?2.8f:5.6f; uint32_t white=lit(232,228,218,1), glass=night?RGBA(236,196,108,255):lit(58,70,104,1);
+  float H=cls==1?2.8f:5.6f; { int k=(int)(b-vbld); if(bld_eave[k]) H=fminf(fmaxf(bld_eave[k]*0.1f,cls==1?2.4f:4.0f),cls==1?6.0f:11.0f); } uint32_t white=lit(232,228,218,1), glass=night?RGBA(236,196,108,255):lit(58,70,104,1);
   for(int i=0;i<n;i++){ V3 p=P[i],q=P[(i+1)%n]; float dx=q.x-p.x,dz=q.z-p.z,len=hypotf(dx,dz); if(len<0.3f) continue;
     Face w={B,q,v3(-dx/len,0,-dz/len),v3(dz/len,0,-dx/len),0}; float sh=0.80f+0.20f*fabsf(w.f.x*0.45f+w.f.z*0.89f);
     frect(&w,0,len,0,H,0,lit(wc[0],wc[1],wc[2],sh));
@@ -444,10 +445,11 @@ static void build_tagged(Scratch*c,const VBld*b,int near,int cls,float area){
 
 static void build_building(Scratch*c,const VBld*b,int near){
   int rr=b->roof&255,rg=(b->roof>>8)&255,rb=(b->roof>>16)&255;
-  float fh=b->kind==1?3.6f:3.1f, H=b->floors*fh;
+  float fh=b->kind==1?3.6f:3.1f, H=b->floors*fh, mrise=-1.0f; int floors=b->floors;
+  { int k=(int)(b-vbld); if(bld_eave[k]){ H=bld_eave[k]*0.1f; mrise=bld_rise[k]*0.1f; floors=(int)(H/fh+0.5f); if(floors<1) floors=1; fh=H/floors; } }   /* real height and roof shape */
   unsigned h=hash2((int)b->v,(int)b->t);
   float var=0.90f+(h%21)*0.01f; { float rv=0.86f+((h>>11)%29)*0.01f; rr=(int)(rr*rv); rg=(int)(rg*rv); rb=(int)(rb*(0.9f+((h>>16)%21)*0.01f)); if(rr>255)rr=255; if(rg>255)rg=255; if(rb>255)rb=255; }
-  int st=b->style, gable=b->kind!=1&&b->nv==4, hip=b->kind!=1&&!gable&&b->nv<=8;
+  int st=b->style, gable=b->kind!=1&&b->nv==4&&mrise!=0.0f, hip=b->kind!=1&&b->nv!=4&&b->nv<=8&&mrise!=0.0f;
   float cx=0,cz=0; for(int i=0;i<b->nv;i++){ V3 p=bpt(b,i); cx+=p.x; cz+=p.z; } cx/=b->nv; cz/=b->nv;
   { float mx=cx-MAP_W*TS*0.5f,mz=cz-MAP_H*TS*0.5f; if(fabsf(mx)<180&&fabsf(mz)<130) for(int i=0;i<LM_N;i++) if(fabsf(mx-lm_at[i].x)<1.5f&&fabsf(mz-lm_at[i].z)<1.5f){ build_landmark(c,b,near,i); return; } }
   { int cls=bld_class[b-vbld]; if(cls){ float ar=0; for(int i=0;i<b->nv;i++){ V3 p=bpt(b,i),q=bpt(b,(i+1)%b->nv); ar+=(p.x-cx)*(q.z-cz)-(q.x-cx)*(p.z-cz); } ar=fabsf(ar)*0.5f;
@@ -456,7 +458,7 @@ static void build_building(Scratch*c,const VBld*b,int near){
   V3 ridge0={0},ridge1={0}; float rise=0;
   if(gable){ int s=long0?1:0; /* the two short edges start at s and s+2 */
     V3 m0=v3mul(v3add(bpt(b,s),bpt(b,s+1)),0.5f), m1=v3mul(v3add(bpt(b,(s+2)&3),bpt(b,(s+3)&3)),0.5f);
-    rise=fminf(2.6f,v3len(v3sub(bpt(b,s+1),bpt(b,s)))*0.28f); ridge0=v3(m0.x,H+rise,m0.z); ridge1=v3(m1.x,H+rise,m1.z); }
+    float wide=v3len(v3sub(bpt(b,s+1),bpt(b,s))); rise=mrise>0?fminf(mrise,wide*0.75f):fminf(2.6f,wide*0.28f); ridge0=v3(m0.x,H+rise,m0.z); ridge1=v3(m1.x,H+rise,m1.z); }
   /* some footprints are wound the other way, which mirrored their signs and pushed awnings inside: walk every ring the same direction */
   double ar2=0; for(int i=0;i<b->nv;i++){ V3 p=bpt(b,i),q=bpt(b,(i+1)%b->nv); ar2+=(double)p.x*q.z-(double)q.x*p.z; } int rev=ar2<0;
   for(int i=0;i<b->nv;i++){ V3 p=rev?bpt(b,(b->nv-i)%b->nv):bpt(b,i),q=rev?bpt(b,(b->nv-i-1)):bpt(b,(i+1)%b->nv); float dx=q.x-p.x,dz=q.z-p.z,len=sqrtf(dx*dx+dz*dz); if(len<0.3f) continue;
@@ -474,14 +476,14 @@ static void build_building(Scratch*c,const VBld*b,int near){
       /* seen from the street, "right" runs from e to a: order so signs read correctly */
       { int fl=0;
       quad_uv(&c->s[metal&&!front?S_WMETAL:st*2+(front?1:0)],e,a,v3(a.x,fh,a.z),v3(e.x,fh,e.z),fl?bays-u0:bays-u1,0,fl?bays-u1:bays-u0,0.999f,col); }
-      if(b->floors>1) quad_uv(&c->s[metal?S_WMETAL:st*2],v3(e.x,fh,e.z),v3(a.x,fh,a.z),v3(a.x,H,a.z),v3(e.x,H,e.z),bays-u1,0,bays-u0,(float)(b->floors-1),col);
+      if(floors>1) quad_uv(&c->s[metal?S_WMETAL:st*2],v3(e.x,fh,e.z),v3(a.x,fh,a.z),v3(a.x,H,a.z),v3(e.x,H,e.z),bays-u1,0,bays-u0,(float)(floors-1),col);
       if(near&&b->kind==1){
         /* belt course between the shopfront and the upper storeys */
         { float o=0.16f; V3 a2=v3(a.x+nx*o,fh-0.12f,a.z+nz*o),e2=v3(e.x+nx*o,fh-0.12f,e.z+nz*o);
           quad_uv(&c->s[S_FLAT],a2,e2,v3(e2.x,fh+0.3f,e2.z),v3(a2.x,fh+0.3f,a2.z),0,0,0,0,lit(206,196,176,sh));
           quad_uv(&c->s[S_FLAT],v3(a.x,fh+0.3f,a.z),v3(e.x,fh+0.3f,e.z),v3(e2.x,fh+0.3f,e2.z),v3(a2.x,fh+0.3f,a2.z),0,0,0,0,lit(226,216,196,sh)); }
         /* sloped shopfront awning over street-facing walls, in a colour fixed per building */
-        if(front&&b->floors>0&&len>6.0f&&(hash2((int)b->v,i)%5u)<3u){ static const uint8_t ac[6][3]={{150,40,40},{34,90,60},{36,60,110},{200,160,50},{120,50,90},{60,60,66}};
+        if(front&&floors>0&&len>6.0f&&(hash2((int)b->v,i)%5u)<3u){ static const uint8_t ac[6][3]={{150,40,40},{34,90,60},{36,60,110},{200,160,50},{120,50,90},{60,60,66}};
           const uint8_t*q=ac[hash2((int)b->v,i+9)%6u]; float d=1.5f, y0=2.85f, y1=2.35f; V3 a2=v3(a.x+nx*d,y1,a.z+nz*d),e2=v3(e.x+nx*d,y1,e.z+nz*d);
           quad_uv(&c->s[S_FLAT],a2,e2,v3(e.x,y0,e.z),v3(a.x,y0,a.z),0,0,0,0,lit(q[0],q[1],q[2],sh*1.1f));
           quad_uv(&c->s[S_FLAT],v3(a2.x,y1-0.35f,a2.z),v3(e2.x,y1-0.35f,e2.z),e2,a2,0,0,0,0,lit(q[0]*8/10,q[1]*8/10,q[2]*8/10,sh)); } }
@@ -528,9 +530,9 @@ static void build_building(Scratch*c,const VBld*b,int near){
         V3 Lt=v3(Lf.x,Lf.y+hgt,Lf.z),Rt=v3(Rf.x,Rf.y+hgt,Rf.z);
         tri(fl,Lt,Rt,ap,lit(rr,rg,rb,1.0f),1); tri(fl,Lt,v3(L.x,L.y+hgt*0.8f,L.z),ap,lit(rr,rg,rb,0.85f),1); tri(fl,Rt,v3(R.x,R.y+hgt*0.8f,R.z),ap,lit(rr,rg,rb,0.85f),1); } } }
 
-  else if(hip){ V3 top=v3(cx,H+1.7f,cz); for(int i=0;i<b->nv;i++){ V3 p=bpt(b,i),q=bpt(b,(i+1)%b->nv); p.y=q.y=H; if(clay){ rr=rg=rb=255; } roof_tri(rf,p,q,top,lit(rr,rg,rb,0.82f+0.09f*(i%4)),0); } }
+  else if(hip){ V3 top=v3(cx,H+(mrise>0?fminf(mrise,5.0f):1.7f),cz); for(int i=0;i<b->nv;i++){ V3 p=bpt(b,i),q=bpt(b,(i+1)%b->nv); p.y=q.y=H; if(clay){ rr=rg=rb=255; } roof_tri(rf,p,q,top,lit(rr,rg,rb,0.82f+0.09f*(i%4)),0); } }
   else { for(int t=0;t<b->nt;t++){ V3 p[3]; for(int k=0;k<3;k++){ p[k]=bpt(b,vbld_tri[(b->t+t)*3+k]); p[k].y=H; } roof_tri(rf,p[0],p[1],p[2],lit(rr,rg,rb,1.0f),0); }
-    if(near&&b->kind==1&&b->floors>=3&&h%5==0){   /* wooden rooftop water tank on legs */
+    if(near&&b->kind==1&&floors>=3&&h%5==0){   /* wooden rooftop water tank on legs */
       float x=cx+((h>>8)%5)-2.0f,z=cz+((h>>12)%5)-2.0f; uint32_t wd=lit(112,82,58,1),dk=lit(70,54,40,1),ir=lit(70,72,76,1);
       for(int k=0;k<4;k++) box(fl,x+((k&1)?0.8f:-0.8f),H+0.9f,z+((k&2)?0.8f:-0.8f),0.06f,0.9f,0.06f,dk,dk);
       box(fl,x,H+2.4f,z,1.0f,0.6f,1.0f,wd,dk);
