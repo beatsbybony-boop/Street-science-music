@@ -171,14 +171,8 @@ static void facade_post(uint32_t*p,int style,int night,int gf,int house){
     const uint8_t*w=wallcol[style]; for(int y=50;y<64;y++)for(int x=0;x<64;x++){ int d=(int)(rnd()%7)-3; p[y*64+x]=PX(clampi(w[0]*45/100+d+30),clampi(w[1]*35/100+d),clampi(w[2]*35/100+d)); }
     static const uint8_t signcol[6][3]={{42,76,61},{48,64,91},{112,45,48},{56,56,54},{202,185,145},{126,83,47}}; const uint8_t *bc=signcol[style%6]; 
     for(int y=1;y<15;y++)for(int x=2;x<62;x++) p[y*64+x]=PX(bc[0],bc[1],bc[2]); for(int x=2;x<62;x++){ p[1*64+x]=PX(30,20,20); p[14*64+x]=PX(30,20,20);}
-    /* Use the font atlas's complete 8x12 glyphs; the sign face is tall
-     * enough to avoid clipping ascenders and descenders at PSP resolution. */
-    const char*nm=shopnames[(style*5+gf+night*0)%12]; int len=(int)strlen(nm); int x0=32-len*4; uint32_t tc=(style%6==4)?PX(48,42,35):PX(244,232,204);
-    /* Fine inset keyline gives the painted board a readable sign frame. */
-    for(int x=2;x<62;x++){ p[1*64+x]=PX(30,20,20); p[14*64+x]=PX(30,20,20); }
-    for(int y=1;y<=14;y++){ p[y*64+4]=PX(112,104,91); p[y*64+59]=PX(112,104,91); }
-    /* Keep all twelve glyph rows clear of the sign's border. */
-    for(int k=0;k<len;k++){ int c=nm[k]-32; for(int yy=0;yy<12;yy++)for(int xx=0;xx<8;xx++){ if(font_px[c*96+yy*8+xx]){ int px=x0+k*8+xx,py=2+yy; if(px>=5&&px<59&&py>=2&&py<=13) p[py*64+px]=tc; } } } }
+    /* the board stays blank: real business names are hung on their own buildings (build_sign) */
+    for(int y=1;y<=14;y++){ p[y*64+4]=PX(112,104,91); p[y*64+59]=PX(112,104,91); } }
   if(!gf){ for(int k=0;k<2;k++) if(rnd()%100<30){ int x0=k?40:12; for(int y=52;y<58;y++)for(int x=x0;x<x0+12;x++) p[y*64+x]=PX(150,154,160); } }
 }
 static void make_seamless(uint32_t*b){ /* cross-fade with a half-tile-shifted copy so the tile edges match and no lines show where tiles meet */
@@ -206,10 +200,17 @@ static void make_textures(void){
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(6,x,y);
   make_seamless(buf); tex_ground[7]=gfx_tex_create(n,n,buf,1); /* maintained turf */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(5,x,y);
-  { extern const uint16_t embassy_wall[],embassy_sign[],miller_wall[],miller_sign[];
-    tex_photo[0]=gfx_tex_static16(512,256,embassy_wall); tex_photo[1]=gfx_tex_static16(256,64,embassy_sign);
-    tex_photo[2]=gfx_tex_static16(512,256,miller_wall); tex_photo[3]=gfx_tex_static16(512,128,miller_sign);
-    extern const uint16_t oip_wall[],oip_sign[],oip_awning[]; tex_photo[4]=gfx_tex_static16(256,256,oip_wall); tex_photo[5]=gfx_tex_static16(256,64,oip_sign); tex_photo[6]=gfx_tex_static16(256,16,oip_awning); }
+  {
+#define PHOTO(i,name,w,h) { extern const uint8_t name[]; extern const uint32_t name##_pal[]; tex_photo[i]=gfx_tex_static8(w,h,name,name##_pal); }
+    PHOTO(0,embassy_wall,512,256)
+    PHOTO(1,embassy_sign,256,64)
+    PHOTO(2,miller_wall,512,256)
+    PHOTO(3,miller_sign,512,128)
+    PHOTO(4,oip_wall,256,256)
+    PHOTO(5,oip_sign,256,64)
+    PHOTO(6,oip_awning,256,16)
+#undef PHOTO
+  }
   detail_tile(buf,5,215,0); tex_roof=gfx_tex_create(n,n,buf,1);          /* shingles */
   detail_tile(buf,13,222,0); tex_roof_metal=gfx_tex_create(n,n,buf,1);   /* corrugated metal roof, tinted by the aerial colour */
   detail_tile(buf,11,236,1); tex_roof_clay=gfx_tex_create(n,n,buf,1);    /* clay tile, own colour */
@@ -384,7 +385,7 @@ static float tint[3]={1,1,1};
 static uint32_t lit(int r,int g,int b,float k){ int R=r*k*tint[0],G=g*k*tint[1],B=b*k*tint[2]; return RGBA(R>255?255:R,G>255?255:G,B>255?255:B,255); }
 
 enum { G_GRASS, G_PAVE, G_ROCK, G_WATER, G_WALK, G_ROAD, G_DIRT, G_PAINT, G_RAIL, G_N };
-enum { S_FLAT=36, S_WMETAL, S_RSHINGLE, S_RMETAL, S_RCLAY, S_WALLPHOTO, S_SIGNPHOTO, S_MWALL, S_MSIGN, S_OWALL, S_OSIGN, S_OAWN, S_N };   /* 0..35 facade (style*2+groundfloor), then untextured, metal wall, and three roof materials */
+enum { S_FLAT=36, S_WMETAL, S_RSHINGLE, S_RMETAL, S_RCLAY, S_WALLPHOTO, S_SIGNPHOTO, S_MWALL, S_MSIGN, S_OWALL, S_OSIGN, S_OAWN, S_GLYPH, S_N };   /* 0..35 facade (style*2+groundfloor), then untextured, metal wall, and three roof materials */
 #define NBK (G_N+S_N+1)
 typedef struct { Bk g[G_N], s[S_N+1]; } Scratch;
 typedef struct { int key, lod, tintk, used, total; Vtx *buf; int off[NBK], cnt[NBK]; } Chunk;
@@ -670,6 +671,28 @@ static void build_tagged(Scratch*c,const VBld*b,int near,int cls,float area){
     prism(B,x,z,H+4.9f,H+9.6f,1.6f,0.06f,4,a0,ra,rb);
     box(B,x,H+10.1f,z,0.07f,0.6f,0.07f,white,white); box(B,x,H+10.3f,z,0.3f,0.07f,0.07f,white,white); } }
 
+/* the business's real name, on a painted board over its street door */
+extern const uint8_t bld_sign[N_BLD]; extern const char *const bld_sign_name[];
+static void build_sign(Scratch*c,const VBld*b,float H,const char*nm){
+  int rev; { double a=0; for(int i=0;i<b->nv;i++){ V3 p=bpt(b,i),q=bpt(b,(i+1)%b->nv); a+=(double)p.x*q.z-(double)q.x*p.z; } rev=a<0; }
+  V3 bp={0},bq={0}; float best=0;
+  for(int i=0;i<b->nv;i++){ V3 p=rev?bpt(b,(b->nv-i)%b->nv):bpt(b,i),q=rev?bpt(b,(b->nv-i-1)):bpt(b,(i+1)%b->nv); float dx=q.x-p.x,dz=q.z-p.z,len=hypotf(dx,dz); if(len<3.0f) continue;
+    float score=len+(street_side((p.x+q.x)*0.5f,(p.z+q.z)*0.5f,dz/len,-dx/len)?1000.0f:0.0f); if(score>best){ best=score; bp=p; bq=q; } }
+  if(best==0) return;
+  float dx=bq.x-bp.x,dz=bq.z-bp.z,len=hypotf(dx,dz); Face F={&c->s[S_FLAT],bq,v3(-dx/len,0,-dz/len),v3(dz/len,0,-dx/len),0};
+  int n=(int)strlen(nm),cut=n; if(n>15){ int at=-1; for(int i=0;i<n;i++) if(nm[i]==' '&&(at<0||abs(2*i-n)<abs(2*at-n))) at=i; if(at>0) cut=at; }
+  int lines=cut<n?2:1,wide=cut<n&&n-cut-1>cut?n-cut-1:cut;
+  float cw=wide<=6?0.75f:0.52f,maxw=len-0.5f; if(wide*cw+0.4f>maxw) cw=(maxw-0.4f)/wide;
+  float ch=cw*1.45f,bw=wide*cw+0.4f,bh=lines*ch+0.2f,y0=2.7f; if(y0+bh>H-0.05f) y0=fmaxf(1.9f,H-0.05f-bh);
+  float u0=(len-bw)*0.5f;
+  static const uint8_t pal[6][3]={{34,70,54},{40,54,88},{112,40,42},{40,40,44},{214,198,160},{120,76,40}};
+  int k=hash2((int)b->v,n)%6u; uint32_t tc=k==4?lit(40,34,28,1):lit(246,236,210,1);
+  frect(&F,u0-0.08f,u0+bw+0.08f,y0-0.08f,y0+bh+0.08f,0.2f,lit(24,20,18,1)); frect(&F,u0,u0+bw,y0,y0+bh,0.23f,lit(pal[k][0],pal[k][1],pal[k][2],1));
+  Bk*G=&c->s[S_GLYPH];
+  for(int l=0;l<lines;l++){ const char*t=l?nm+cut+1:nm; int m=l?n-cut-1:cut; float u=(len-m*cw)*0.5f,y=y0+0.1f+(lines-1-l)*ch;
+    for(int i=0;i<m;i++,u+=cw){ int cc=(unsigned char)t[i]-32; if(cc<=0||cc>=95) continue; float s0=(cc%16)*8/128.0f,t0=(cc/16)*12/128.0f;
+      quad_uv(G,fpt(&F,u,y,0.26f),fpt(&F,u+cw,y,0.26f),fpt(&F,u+cw,y+ch,0.26f),fpt(&F,u,y+ch,0.26f),s0,t0,s0+8/128.0f,t0+12/128.0f,tc); } } }
+
 static void build_building(Scratch*c,const VBld*b,int near){
   int rr=b->roof&255,rg=(b->roof>>8)&255,rb=(b->roof>>16)&255;
   float fh=b->kind==1?3.6f:3.1f, H=b->floors*fh, mrise=-1.0f; int floors=b->floors;
@@ -680,7 +703,8 @@ static void build_building(Scratch*c,const VBld*b,int near){
   float cx=0,cz=0; for(int i=0;i<b->nv;i++){ V3 p=bpt(b,i); cx+=p.x; cz+=p.z; } cx/=b->nv; cz/=b->nv;
   { float mx=cx-MAP_W*TS*0.5f,mz=cz-MAP_H*TS*0.5f; if(fabsf(mx)<180&&fabsf(mz)<130) for(int i=0;i<LM_N;i++) if(fabsf(mx-lm_at[i].x)<1.5f&&fabsf(mz-lm_at[i].z)<1.5f){ build_landmark(c,b,near,i); return; } }
   { int cls=bld_class[b-vbld]; if(cls){ float ar=0; for(int i=0;i<b->nv;i++){ V3 p=bpt(b,i),q=bpt(b,(i+1)%b->nv); ar+=(p.x-cx)*(q.z-cz)-(q.x-cx)*(p.z-cz); } ar=fabsf(ar)*0.5f;
-      if(cls>=2||ar<260){ build_tagged(c,b,near,cls,ar); return; } } }
+      if(cls>=2||ar<260){ build_tagged(c,b,near,cls,ar); if(near&&bld_sign[b-vbld]) build_sign(c,b,fminf(H,3.0f),bld_sign_name[bld_sign[b-vbld]-1]); return; } } }
+  int named=bld_sign[b-vbld]; if(near&&named) build_sign(c,b,H,bld_sign_name[named-1]);
   int long0=0; if(gable) long0=v3len(v3sub(bpt(b,1),bpt(b,0)))+v3len(v3sub(bpt(b,3),bpt(b,2)))>=v3len(v3sub(bpt(b,2),bpt(b,1)))+v3len(v3sub(bpt(b,0),bpt(b,3)));
   V3 ridge0={0},ridge1={0}; float rise=0;
   if(gable){ int s=long0?1:0; /* the two short edges start at s and s+2 */
@@ -710,11 +734,11 @@ static void build_building(Scratch*c,const VBld*b,int near){
           quad_uv(&c->s[S_FLAT],a2,e2,v3(e2.x,fh+0.3f,e2.z),v3(a2.x,fh+0.3f,a2.z),0,0,0,0,lit(206,196,176,sh));
           quad_uv(&c->s[S_FLAT],v3(a.x,fh+0.3f,a.z),v3(e.x,fh+0.3f,e.z),v3(e2.x,fh+0.3f,e2.z),v3(a2.x,fh+0.3f,a2.z),0,0,0,0,lit(226,216,196,sh)); }
         /* sloped shopfront awning over street-facing walls, in a colour fixed per building */
-        if(front&&floors>0&&len>6.0f&&(hash2((int)b->v,i)%5u)<3u){ static const uint8_t ac[6][3]={{150,40,40},{34,90,60},{36,60,110},{200,160,50},{120,50,90},{60,60,66}};
+        if(front&&!named&&floors>0&&len>6.0f&&(hash2((int)b->v,i)%5u)<3u){ static const uint8_t ac[6][3]={{150,40,40},{34,90,60},{36,60,110},{200,160,50},{120,50,90},{60,60,66}};
           const uint8_t*q=ac[hash2((int)b->v,i+9)%6u]; float d=1.5f, y0=2.85f, y1=2.35f; V3 a2=v3(a.x+nx*d,y1,a.z+nz*d),e2=v3(e.x+nx*d,y1,e.z+nz*d);
           quad_uv(&c->s[S_FLAT],a2,e2,v3(e.x,y0,e.z),v3(a.x,y0,a.z),0,0,0,0,lit(q[0],q[1],q[2],sh*1.1f));
           quad_uv(&c->s[S_FLAT],v3(a2.x,y1-0.35f,a2.z),v3(e2.x,y1-0.35f,e2.z),e2,a2,0,0,0,0,lit(q[0]*8/10,q[1]*8/10,q[2]*8/10,sh)); } }
-      if(near&&b->kind==0&&front&&len>7.0f&&(hash2((int)b->v,i+3)%3u)<2u&&s==0){   /* front porch: deck, posts and a flat roof */
+      if(near&&b->kind==0&&front&&!named&&len>7.0f&&(hash2((int)b->v,i+3)%3u)<2u&&s==0){   /* front porch: deck, posts and a flat roof */
         float hwp=1.9f/len, t0p=0.5f-hwp, t1p=0.5f+hwp; V3 pa=v3(p.x+dx*t0p,0,p.z+dz*t0p),pe=v3(p.x+dx*t1p,0,p.z+dz*t1p);
         V3 qa=v3(pa.x+nx*1.8f,0,pa.z+nz*1.8f),qe=v3(pe.x+nx*1.8f,0,pe.z+nz*1.8f); float yr=2.55f;
         uint32_t wh=lit(214,208,196,sh),dk=lit(140,134,126,sh);
@@ -993,7 +1017,7 @@ void world_draw(V3 eye,V3 fwd,float tm){
   for(int s=0;s<=S_N;s++){ int any=0; for(int i=0;i<nv;i++) any|=vis[i]->cnt[G_N+s]; if(!any) continue;
     { static int*const roofs[]={0}; (void)roofs; }
     gfx_cull(s<S_FLAT);
-    gfx_tex(s<S_FLAT?tex_fac[s/2][night][s&1]: s==S_WMETAL?tex_wall_metal: s==S_RSHINGLE?tex_roof: s==S_RMETAL?tex_roof_metal: s==S_RCLAY?tex_roof_clay: s==S_WALLPHOTO?tex_photo[0]: s==S_SIGNPHOTO?tex_photo[1]: s==S_MWALL?tex_photo[2]: s==S_MSIGN?tex_photo[3]: s==S_OWALL?tex_photo[4]: s==S_OSIGN?tex_photo[5]: s==S_OAWN?tex_photo[6]: -1);
+    gfx_tex(s<S_FLAT?tex_fac[s/2][night][s&1]: s==S_WMETAL?tex_wall_metal: s==S_RSHINGLE?tex_roof: s==S_RMETAL?tex_roof_metal: s==S_RCLAY?tex_roof_clay: s==S_GLYPH?tex_font: s==S_WALLPHOTO?tex_photo[0]: s==S_SIGNPHOTO?tex_photo[1]: s==S_MWALL?tex_photo[2]: s==S_MSIGN?tex_photo[3]: s==S_OWALL?tex_photo[4]: s==S_OSIGN?tex_photo[5]: s==S_OAWN?tex_photo[6]: -1);
     for(int i=0;i<nv;i++) if(vis[i]->cnt[G_N+s]) gfx_static_tris(vis[i]->buf+vis[i]->off[G_N+s],vis[i]->cnt[G_N+s]); }
   gfx_cull(0);
 }

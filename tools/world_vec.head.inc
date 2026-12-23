@@ -171,14 +171,8 @@ static void facade_post(uint32_t*p,int style,int night,int gf,int house){
     const uint8_t*w=wallcol[style]; for(int y=50;y<64;y++)for(int x=0;x<64;x++){ int d=(int)(rnd()%7)-3; p[y*64+x]=PX(clampi(w[0]*45/100+d+30),clampi(w[1]*35/100+d),clampi(w[2]*35/100+d)); }
     static const uint8_t signcol[6][3]={{42,76,61},{48,64,91},{112,45,48},{56,56,54},{202,185,145},{126,83,47}}; const uint8_t *bc=signcol[style%6]; 
     for(int y=1;y<15;y++)for(int x=2;x<62;x++) p[y*64+x]=PX(bc[0],bc[1],bc[2]); for(int x=2;x<62;x++){ p[1*64+x]=PX(30,20,20); p[14*64+x]=PX(30,20,20);}
-    /* Use the font atlas's complete 8x12 glyphs; the sign face is tall
-     * enough to avoid clipping ascenders and descenders at PSP resolution. */
-    const char*nm=shopnames[(style*5+gf+night*0)%12]; int len=(int)strlen(nm); int x0=32-len*4; uint32_t tc=(style%6==4)?PX(48,42,35):PX(244,232,204);
-    /* Fine inset keyline gives the painted board a readable sign frame. */
-    for(int x=2;x<62;x++){ p[1*64+x]=PX(30,20,20); p[14*64+x]=PX(30,20,20); }
-    for(int y=1;y<=14;y++){ p[y*64+4]=PX(112,104,91); p[y*64+59]=PX(112,104,91); }
-    /* Keep all twelve glyph rows clear of the sign's border. */
-    for(int k=0;k<len;k++){ int c=nm[k]-32; for(int yy=0;yy<12;yy++)for(int xx=0;xx<8;xx++){ if(font_px[c*96+yy*8+xx]){ int px=x0+k*8+xx,py=2+yy; if(px>=5&&px<59&&py>=2&&py<=13) p[py*64+px]=tc; } } } }
+    /* the board stays blank: real business names are hung on their own buildings (build_sign) */
+    for(int y=1;y<=14;y++){ p[y*64+4]=PX(112,104,91); p[y*64+59]=PX(112,104,91); } }
   if(!gf){ for(int k=0;k<2;k++) if(rnd()%100<30){ int x0=k?40:12; for(int y=52;y<58;y++)for(int x=x0;x<x0+12;x++) p[y*64+x]=PX(150,154,160); } }
 }
 static void make_seamless(uint32_t*b){ /* cross-fade with a half-tile-shifted copy so the tile edges match and no lines show where tiles meet */
@@ -206,10 +200,17 @@ static void make_textures(void){
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(6,x,y);
   make_seamless(buf); tex_ground[7]=gfx_tex_create(n,n,buf,1); /* maintained turf */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(5,x,y);
-  { extern const uint16_t embassy_wall[],embassy_sign[],miller_wall[],miller_sign[];
-    tex_photo[0]=gfx_tex_static16(512,256,embassy_wall); tex_photo[1]=gfx_tex_static16(256,64,embassy_sign);
-    tex_photo[2]=gfx_tex_static16(512,256,miller_wall); tex_photo[3]=gfx_tex_static16(512,128,miller_sign);
-    extern const uint16_t oip_wall[],oip_sign[],oip_awning[]; tex_photo[4]=gfx_tex_static16(256,256,oip_wall); tex_photo[5]=gfx_tex_static16(256,64,oip_sign); tex_photo[6]=gfx_tex_static16(256,16,oip_awning); }
+  {
+#define PHOTO(i,name,w,h) { extern const uint8_t name[]; extern const uint32_t name##_pal[]; tex_photo[i]=gfx_tex_static8(w,h,name,name##_pal); }
+    PHOTO(0,embassy_wall,512,256)
+    PHOTO(1,embassy_sign,256,64)
+    PHOTO(2,miller_wall,512,256)
+    PHOTO(3,miller_sign,512,128)
+    PHOTO(4,oip_wall,256,256)
+    PHOTO(5,oip_sign,256,64)
+    PHOTO(6,oip_awning,256,16)
+#undef PHOTO
+  }
   detail_tile(buf,5,215,0); tex_roof=gfx_tex_create(n,n,buf,1);          /* shingles */
   detail_tile(buf,13,222,0); tex_roof_metal=gfx_tex_create(n,n,buf,1);   /* corrugated metal roof, tinted by the aerial colour */
   detail_tile(buf,11,236,1); tex_roof_clay=gfx_tex_create(n,n,buf,1);    /* clay tile, own colour */
