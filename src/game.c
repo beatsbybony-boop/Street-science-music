@@ -46,14 +46,14 @@ typedef struct { V3 p, v; float t; } Fl; static Fl fl[28]; static V3 ctr_o[4], c
 static float heat, heat_quiet, gtime=17.6f*60, cam_yaw=3.14159f, cam_dist=5.2f, cam_tilt=0; static int freeroam, menu_story; static int state; static int menu_sel, menu_pw, save_found, opt_sel, opt_ret, opt_mus=8, opt_sfx=8;
 static void opts_save(void){ FILE*f=fopen("settings.dat","wb"); if(f){ fwrite(&opt_mus,4,1,f); fwrite(&opt_sfx,4,1,f); fclose(f); } }
 static void opts_load(void){ FILE*f=fopen("settings.dat","rb"); int a,b; if(f){ if(fread(&a,4,1,f)==1&&fread(&b,4,1,f)==1&&a>=0&&a<=10&&b>=0&&b<=10){ opt_mus=a; opt_sfx=b; } fclose(f); } audio_volume(opt_mus); audio_sfx_volume(opt_sfx); }
-static int opt_rs; static float opt_rx,opt_ry;
-static void do_opt_input(const Pad*p){ opt_rs=p->rs; opt_rx=p->rx; opt_ry=p->ry; if(p->pressed&B_UP) opt_sel=(opt_sel+2)%3; if(p->pressed&B_DOWN) opt_sel=(opt_sel+1)%3; if(p->pressed&(B_UP|B_DOWN|B_LEFT|B_RIGHT)) sfx_play(SFX_CLICK,0.8f);
+static int opt_rs; static float opt_rx,opt_ry; static int rs_seen; /* set once the right stick really moves: emulators report a centred stick even when none is mapped */
+static void do_opt_input(const Pad*p){ if(p->rx||p->ry) rs_seen=1; opt_rs=rs_seen; opt_rx=p->rx; opt_ry=p->ry; if(p->pressed&B_UP) opt_sel=(opt_sel+2)%3; if(p->pressed&B_DOWN) opt_sel=(opt_sel+1)%3; if(p->pressed&(B_UP|B_DOWN|B_LEFT|B_RIGHT)) sfx_play(SFX_CLICK,0.8f);
   int d=((p->pressed&B_RIGHT)?1:0)-((p->pressed&B_LEFT)?1:0); if(d){ if(opt_sel==0){ opt_mus+=d; if(opt_mus<0)opt_mus=0; if(opt_mus>10)opt_mus=10; audio_volume(opt_mus); } else if(opt_sel==1){ opt_sfx+=d; if(opt_sfx<0)opt_sfx=0; if(opt_sfx>10)opt_sfx=10; audio_sfx_volume(opt_sfx); sfx_play(SFX_PISTOL,0.7f); } }
   if((p->pressed&B_CIRCLE)||((p->pressed&(B_CROSS|B_START))&&opt_sel==2)){ opts_save(); state=opt_ret; } }
 static void draw_opts(void){ draw_rect(0,0,SCR_W,SCR_H,RGBA(8,6,22,238)); const char*t="SOUND"; draw_text(SCR_W/2-text_w(t,3)/2,36,t,RGBA(255,225,60,255),3);
   const char*nm[3]={"MUSIC VOLUME","EFFECTS VOLUME","BACK"}; for(int i=0;i<3;i++){ int y=100+i*40; int sel=i==opt_sel; if(sel) draw_rect(70,y-8,SCR_W-140,30,RGBA(70,40,130,230)); draw_text(86,y,nm[i],sel?RGBA(255,230,90,255):RGBA(225,225,240,255),2);
     if(i<2){ int v=i?opt_sfx:opt_mus; for(int k=0;k<10;k++) draw_rect(320+k*16,y+2,12,14,k<v?RGBA(120,255,120,255):RGBA(60,60,90,255)); } }
-  { char rb[64]; if(opt_rs) snprintf(rb,64,"RIGHT STICK: DETECTED  X %+.2f  Y %+.2f",opt_rx,opt_ry); else snprintf(rb,64,"RIGHT STICK: NOT DETECTED - D-PAD TURNS CAMERA"); draw_text(86,226,rb,opt_rs?RGBA(120,255,120,255):RGBA(255,170,90,255),1); } t="LEFT/RIGHT ADJUST   O BACK"; draw_text(SCR_W/2-text_w(t,1)/2,SCR_H-26,t,RGBA(170,180,210,255),1); } static int state; /* 0 play 1 trade 2 end 3 busted/wasted */
+  { char rb[64]; if(opt_rs) snprintf(rb,64,"RIGHT STICK: DETECTED  X %+.2f  Y %+.2f",opt_rx,opt_ry); else snprintf(rb,64,"RIGHT STICK: NOT SEEN - D-PAD TURNS CAMERA"); draw_text(86,226,rb,opt_rs?RGBA(120,255,120,255):RGBA(255,170,90,255),1); } t="LEFT/RIGHT ADJUST   O BACK"; draw_text(SCR_W/2-text_w(t,1)/2,SCR_H-26,t,RGBA(170,180,210,255),1); } static int state; /* 0 play 1 trade 2 end 3 busted/wasted */
 static int paused;
 static char msg[3][64]; static float msg_t; static int cursor; static char banner[64]; static float banner_t;
 static float shake, busted_t; static int spot_near=-1; static uint32_t seed=7;
@@ -944,7 +944,7 @@ void game_frame(const Pad*p,float dt){
   Car*pc=pl.car>=0?&cars[pl.car]:NULL; V3 ppos=pc?pc->p:pl.p;
   if(!paused){
   if(state==0&&!pl.dead){
-    /* camera look: D-pad left/right or right stick */ if(!p->rs){ if(p->held&B_LEFT) cam_yaw-=2.0f*dt; if(p->held&B_RIGHT) cam_yaw+=2.0f*dt; } cam_yaw+=p->rx*2.8f*dt;
+    /* camera look: D-pad left/right or right stick */ if(p->rx||p->ry) rs_seen=1; if(!rs_seen){ if(p->held&B_LEFT) cam_yaw-=2.0f*dt; if(p->held&B_RIGHT) cam_yaw+=2.0f*dt; } cam_yaw+=p->rx*2.8f*dt;
     { float ry=p->rs?p->ry:0, want=ry<-0.25f?-ry*7.0f:ry>0.25f?-ry*2.0f:0; cam_tilt+=(want-cam_tilt)*fminf(1.0f,dt*5.0f); }   /* right stick up/down: look at the rooftops */
     int took=0; if(!ms.act&&pl.car<0&&(p->pressed&B_TRI)){ int j=job_here(); if(v3len(v3sub(pl.p,ms_shop()))<5.0f){ ms_start(); took=1; } else if(j>=0){ job_start(j); took=1; } }
     spot_near=-1; for(int s=0;s<6;s++){ float dx=(spotm[s][0]+0.5f)*TS-ppos.x,dz=(spotm[s][1]+0.5f)*TS-ppos.z; if(dx*dx+dz*dz<5.0f*5.0f) spot_near=s; }
