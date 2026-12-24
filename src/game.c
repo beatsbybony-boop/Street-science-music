@@ -8,7 +8,7 @@
 #define N_CARS 28
 #define N_PEDS 22
 #define N_GOODS 7
-enum { AI_PARKED, AI_TRAFFIC, AI_PLAYER, AI_COP, AI_WRECK };
+enum { AI_PARKED, AI_TRAFFIC, AI_PLAYER, AI_COP, AI_WRECK, AI_RACER };
 static void cops_shoot(void*c,float dt,float dist);
 typedef struct { int kind, ai, used; V3 p; float yaw, v, steer, spin, hp, roll, pitch; int na, nb; float t, wait; uint32_t col; int mdl; float lane; float flash; float wreck_t; float shoot; } Car;
 #define NPC_N 19
@@ -196,7 +196,7 @@ static void spawn_cop(V3 around){ /* pick among nodes 50-95 m away; sampling the
   int pick=-1,seen=0; node_bins_init(); int bx0,bz0,bx1,bz1; if(!node_bin_range(around.x,around.z,95.0f,&bx0,&bz0,&bx1,&bz1)) return;
   for(int bz=bz0;bz<=bz1;bz++)for(int bx=bx0;bx<=bx1;bx++)for(int n=node_bin_head[bz*NODE_BIN_N+bx];n>=0;n=node_bin_next[n]){ float dx=node_pos[n][0]/NODE_SUB*TS-around.x,dz=node_pos[n][1]/NODE_SUB*TS-around.z; float d2=dx*dx+dz*dz; if(d2<50*50||d2>95*95) continue; seen++; if(R()%seen==0) pick=n; }
   if(pick<0) return; V3 np=tilev(node_pos[pick][0]/NODE_SUB,node_pos[pick][1]/NODE_SUB); Car*c=car_new(CK_POLICE,AI_COP,np,0,RGBA(24,26,34,255)); if(c){ c->mdl=MDL_POLICE; c->v=10; } }
-static int near_car(V3 p,float r){ int b=-1; float bd=r; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai!=AI_PLAYER&&cars[i].ai!=AI_WRECK){ float d=v3len(v3sub(cars[i].p,p)); if(d<bd){bd=d;b=i;} } return b; }
+static int near_car(V3 p,float r){ int b=-1; float bd=r; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai!=AI_PLAYER&&cars[i].ai!=AI_WRECK&&cars[i].ai!=AI_RACER){ float d=v3len(v3sub(cars[i].p,p)); if(d<bd){bd=d;b=i;} } return b; }
 static int car_hits_solid(const Car*c){ float s=sinf(c->yaw),co=cosf(c->yaw); float L[3]={-1.7f,0,1.7f}; for(int k=0;k<3;k++){ for(int sx=-1;sx<=1;sx+=2){ float x=c->p.x+s*L[k]+co*sx*0.85f, z=c->p.z+co*L[k]-s*sx*0.85f; if(solid_at(x,z)) return 1; } } return 0; }
 /* Read the four tyre contact heights so cars follow the LiDAR road surface
  * instead of remaining visually level while their centre moves over hills.
@@ -376,7 +376,29 @@ int game_debug_car_collision_test(void){
   return 1;
 }
 #endif
+/* Middle Road Speedway: the dirt oval in the map, centre and half-widths in metres. Cars run it anticlockwise, like a real short track. */
+#define OV_X 1055.0f
+#define OV_Z 4075.0f
+#define OV_A 42.0f
+#define OV_B 80.0f
+#define OV_LAPS 3
+static int race_go;   /* 0 while the field waits for the green flag */
+static float oval_angle(V3 p){ return atan2f((p.z-OV_Z)/OV_B,(p.x-OV_X)/OV_A); }
+static V3 oval_point(float th,float off){ float x=OV_X+(OV_A+off)*cosf(th),z=OV_Z+(OV_B+off)*sinf(th); return v3(x,ground_y(x,z),z); }
+/* progress is the angle travelled, counted only on or near the dirt so cutting the infield earns nothing */
+static void oval_track(V3 p,float*last,float*prog){ float th=oval_angle(p),d=*last-th; while(d>3.14159f)d-=6.2831853f; while(d<-3.14159f)d+=6.2831853f;
+  float r=hypotf((p.x-OV_X)/OV_A,(p.z-OV_Z)/OV_B); if(r<0.7f||r>1.4f) return; if(fabsf(d)<0.6f) *prog+=d; *last=th; }
+/* an opponent: c->lane its line, c->wait its top speed, c->t its progress, c->shoot the angle it was last at */
+static void racer_step(Car*c,float dt){
+  c->hp=100; if(!race_go){ c->v=0; return; }
+  float th=oval_angle(c->p),ds=hypotf(OV_A*sinf(th),OV_B*cosf(th)); V3 look=oval_point(th-9.0f/ds,c->lane);
+  float want=atan2f(look.x-c->p.x,look.z-c->p.z),d=want-c->yaw; while(d>3.14159f)d-=6.2831853f; while(d<-3.14159f)d+=6.2831853f;
+  float turn=2.2f*dt; c->yaw+=d>turn?turn:d<-turn?-turn:d; c->steer=fmaxf(-1,fminf(1,d*2));
+  float th2=th-16.0f/ds,ds2=hypotf(OV_A*sinf(th2),OV_B*cosf(th2)),rad=ds2*ds2*ds2/(OV_A*OV_B),top=fminf(c->wait,sqrtf(17.0f*rad));
+  c->v+=fmaxf(-18.0f*dt,fminf(9.0f*dt,top-c->v)); c->p.x+=sinf(c->yaw)*c->v*dt; c->p.z+=cosf(c->yaw)*c->v*dt; c->p.y=ground_y(c->p.x,c->p.z); c->spin+=c->v*dt*2.8f;
+  oval_track(c->p,&c->shoot,&c->t); }
 static void car_ai(Car*c,float dt){
+  if(c->ai==AI_RACER){ racer_step(c,dt); return; }
   if(c->ai==AI_TRAFFIC){ V3 a=tilev(node_pos[c->na][0]/NODE_SUB,node_pos[c->na][1]/NODE_SUB),b=tilev(node_pos[c->nb][0]/NODE_SUB,node_pos[c->nb][1]/NODE_SUB); V3 ab=v3sub(b,a); float len=v3len(ab)+0.01f; V3 dir=v3mul(ab,1/len);
     float t=v3dot(v3sub(c->p,a),dir)/len; V3 look=v3add(a,v3mul(dir,fminf(len,t*len+7))); look=v3add(look,v3(-dir.z*1.8f,0,dir.x*1.8f)); V3 to=v3sub(look,c->p); float want=atan2f(to.x,to.z); float d=want-c->yaw; while(d>3.14159f)d-=6.2831853f; while(d<-3.14159f)d+=6.2831853f;
     float st=d*1.2f; st=st>1?1:st<-1?-1:st; float thr=1,brk=0; float cruise=c->kind==CK_PICKUP?8.5f:10.5f; if(c->v>cruise){thr=0;}
@@ -445,7 +467,7 @@ static void car_collisions(float dt){ (void)dt;
         float approach=(avx-bvx)*nx+(avz-bvz)*nz;
         if(approach>0.5f){
           if(approach>5){ a->hp-=approach*0.4f; b->hp-=approach*0.4f; shake=fmaxf(shake,0.2f); if(a->ai==AI_PLAYER||b->ai==AI_PLAYER) sfx_play(SFX_CRASH,fminf(1.0f,approach/20.0f));
-            if((a->ai==AI_PLAYER||b->ai==AI_PLAYER)&&approach>8){ pl.hp-=approach*0.2f; heat+=0.3f; } }
+            if((a->ai==AI_PLAYER||b->ai==AI_PLAYER)&&a->ai!=AI_RACER&&b->ai!=AI_RACER&&approach>8){ pl.hp-=approach*0.2f; heat+=0.3f; } }
           float j=approach*0.5f;
           a->v-=j*(nx*afx+nz*afz);
           b->v+=j*(nx*bfx+nz*bfz);
@@ -608,9 +630,9 @@ hst[i]
 }
 /* ---------- drawing helpers ---------- */
 static float cam_r[3],cam_u[3];
-enum { MT_DELIVER, MT_CAR, MT_KILL, MT_EVADE, MT_RACE, MT_FARE, MT_LUNCH, MT_HAUL, MT_N };
+enum { MT_DELIVER, MT_CAR, MT_KILL, MT_EVADE, MT_RACE, MT_FARE, MT_LUNCH, MT_HAUL, MT_OVAL, MT_N };
 #define MT_SHOP 5 /* the jobs before this one come from Bony's Body Shop; the rest start at their own businesses */
-static struct { int act,type,stage,n,tgt,pay,done,car; float t,t0,hp,dmg; V3 pt[5]; int at[5]; } ms; static int ms_next, ms_done;
+static struct { int act,type,stage,n,tgt,pay,done,car; float t,t0,hp,dmg,cd,ang,prog; int fin; V3 pt[5]; int at[5]; } ms; static int ms_next, ms_done;
 static void glow_quad(V3 p,float r,uint32_t col){ Vtx*v=gfx_alloc(6); if(!v) return; V3 R_=v3(cam_r[0]*r,cam_r[1]*r,cam_r[2]*r),U=v3(cam_u[0]*r,cam_u[1]*r,cam_u[2]*r);
   V3 a=v3sub(v3sub(p,R_),U),b=v3sub(v3add(p,R_),U),c=v3add(v3add(p,R_),U),d=v3add(v3sub(p,R_),U); v[0]=(Vtx){0,1,col,a.x,a.y,a.z};v[1]=(Vtx){1,1,col,b.x,b.y,b.z};v[2]=(Vtx){1,0,col,c.x,c.y,c.z};v[3]=v[0];v[4]=v[2];v[5]=(Vtx){0,0,col,d.x,d.y,d.z}; gfx_tex(tex_glow); gfx_tris(v,6); }
 static void draw_marker(V3 p,float tm,uint32_t col){  int n=14; Vtx*v=gfx_alloc(n*6); if(!v) return; int k=0; float H=16,r=1.6f; int ra=(col&255),ga=(col>>8)&255,ba=(col>>16)&255;
@@ -624,11 +646,13 @@ static void outline_text(int x,int y,const char*t,uint32_t c,int sc){ draw_text(
 static const struct { const char*name; float x,z; } jplace[]={
   {"COLEMAN HOUSE",2562,2649},{"SQUARE CAFE",2605,2517},{"MILLER'S HARDWARE",2481,2597},
   {"CVS",2649,2489},{"JUNIATA VALLEY BANK",2568,2529},{"EAST END COFFEE",2656,2528},{"THE COURTHOUSE",2387,2599},
-  {"THE POST OFFICE",2478,2707},{"MILLER CINEMA",2522,2677},{"THE BOROUGH BUILDING",2536,2455},{"DOWNTOWN OIP",2687,2537}};
+  {"THE POST OFFICE",2478,2707},{"MILLER CINEMA",2522,2677},{"THE BOROUGH BUILDING",2536,2455},{"DOWNTOWN OIP",2687,2537},{"MIDDLE ROAD SPEEDWAY",1080,4075}};   /* the last one is only the race sign-up, never a delivery */
+#define N_DEST (N_JOBPLACE-1)
 #define N_JOBPLACE ((int)(sizeof jplace/sizeof jplace[0]))
-static const int job_at[MT_N-MT_SHOP]={0,1,2};   /* where TAXI FARES, LUNCH RUN and HANDLE WITH CARE start */
+static const int job_at[MT_N-MT_SHOP]={0,1,2,N_JOBPLACE-1};   /* where TAXI FARES, LUNCH RUN and HANDLE WITH CARE start */
 static V3 job_pos(int i){ static V3 at[N_JOBPLACE]; static uint8_t got[N_JOBPLACE]; if(got[i]) return at[i]; got[i]=1;
   const char*key=jplace[i].name; if(!strncmp(key,"THE ",4)) key+=4;
+  if(!strcmp(key,"MIDDLE ROAD SPEEDWAY")) return at[i]=tilev(1080/TS,4075/TS);   /* the infield of the oval */
   if(!strcmp(key,"MILLER CINEMA")) return at[i]=tilev(2505/TS,2651/TS);   /* the photo landmarks have no board: their own fronts */
   if(!strcmp(key,"DOWNTOWN OIP")) return at[i]=tilev(2674/TS,2514/TS);
   float x,z; if(business_front(key,&x,&z)) return at[i]=tilev(x/TS,z/TS);
@@ -640,7 +664,8 @@ static void draw_radar(float cx,float cy,float rad,float yaw){
   for(int s=0;s<6;s++) BLIP(spotm[s][0]*TS+TS/2,spotm[s][1]*TS+TS/2,RGBA(255,214,40,255),5)
   if(!ms.act) BLIP(svcm[1][0]*TS+TS/2,svcm[1][1]*TS+TS/2,RGBA(80,160,255,255),5)
   if(!ms.act) for(int j=0;j<MT_N-MT_SHOP;j++){ V3 p=job_pos(job_at[j]); BLIP(p.x,p.z,RGBA(255,130,30,255),5) }
-  if(ms.act&&ms.type!=MT_EVADE){ V3 mt_=ms.type==MT_KILL||(ms.type==MT_FARE&&ms.stage==0)?peds[ms.tgt].p:ms.type==MT_CAR&&ms.stage==0?cars[ms.tgt].p:ms.pt[ms.stage<ms.n?ms.stage:ms.n-1]; BLIP(mt_.x,mt_.z,RGBA(60,230,255,255),6) }
+  if(ms.act&&ms.type==MT_OVAL) for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_RACER) BLIP(cars[i].p.x,cars[i].p.z,RGBA(255,90,90,255),4)
+  if(ms.act&&ms.type!=MT_EVADE&&ms.type!=MT_OVAL){ V3 mt_=ms.type==MT_KILL||(ms.type==MT_FARE&&ms.stage==0)?peds[ms.tgt].p:ms.type==MT_CAR&&ms.stage==0?cars[ms.tgt].p:ms.pt[ms.stage<ms.n?ms.stage:ms.n-1]; BLIP(mt_.x,mt_.z,RGBA(60,230,255,255),6) }
   for(int s=0;s<5;s++) if(s==3||s==4||s==2) BLIP(svcm[s][0]*TS+TS/2,svcm[s][1]*TS+TS/2,s==2?RGBA(240,240,240,255):RGBA(90,230,120,255),4)
   for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_COP) BLIP(cars[i].p.x,cars[i].p.z,(((int)(gtime*60))&2)?RGBA(70,110,255,255):RGBA(255,50,50,255),4)
   { /* north marker: world -z maps to screen */ float dxn=0,dzn=-1; float sxx=(-cy2*dxn+sy*dzn)/range*rad,syy=-(sy*dxn+cy2*dzn)/range*rad; float dd=sqrtf(sxx*sxx+syy*syy); if(dd>0.01f){ sxx=sxx/dd*(rad-8); syy=syy/dd*(rad-8); } draw_text((int)(cx+sxx-3),(int)(cy+syy-5),"N",RGBA(255,255,255,255),1); }
@@ -721,15 +746,15 @@ static void draw_trade(void){
   draw_text(30,245,"X BUY  O SELL  SQ ARMS DEALER  R = x10  TRI LEAVE",RGBA(150,160,200,255),1); }
 
 /* ---------------- missions (given at Bony's Body Shop) ---------------- */
-static const char*mt_name[MT_N]={"PACKAGE RUN","STOLEN WHEELS","SETTLE A SCORE","SHAKE THE COPS","SPEEDWAY RUN","TAXI FARES","LUNCH RUN","HANDLE WITH CARE"};
-static const int mt_pay[MT_N]={400,600,500,700,800,0,650,900};
+static const char*mt_name[MT_N]={"PACKAGE RUN","STOLEN WHEELS","SETTLE A SCORE","SHAKE THE COPS","DOWNTOWN DASH","TAXI FARES","LUNCH RUN","HANDLE WITH CARE","SPEEDWAY FEATURE"};
+static const int mt_pay[MT_N]={400,600,500,700,800,0,650,900,0};
 static V3 ms_spot(int i){ return tilev(spotm[i][0]+0.5f,spotm[i][1]+0.5f); }
 static int job_here(void){ for(int j=0;j<MT_N-MT_SHOP;j++){ V3 s=job_pos(job_at[j]); if(v3len(v3sub(pl.p,s))<5.0f) return MT_SHOP+j; } return -1; }
-static int other_place(int not_){ int i; do i=R()%N_JOBPLACE; while(i==not_||v3len(v3sub(job_pos(i),job_pos(not_)))<70); return i; }
+static int other_place(int not_){ int i; do i=R()%N_DEST; while(i==not_||v3len(v3sub(job_pos(i),job_pos(not_)))<70); return i; }
 static V3 ms_shop(void){ return tilev(svcm[1][0]+0.5f,svcm[1][1]+0.5f); }
 static float ms_len(void){ float L=0; V3 a=pl.p; for(int i=0;i<ms.n;i++){ L+=v3len(v3sub(ms.pt[i],a)); a=ms.pt[i]; } return L; }
 static void ms_end(int ok){
-  if(!ms.act) return; ms.act=0; for(int i=0;i<N_PEDS;i++) peds[i].keep=0;
+  if(!ms.act) return; ms.act=0; if(ms.type==MT_OVAL){ race_go=1; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_RACER) cars[i].used=0; } for(int i=0;i<N_PEDS;i++) peds[i].keep=0;
   if(ok){ G.cash+=ms.pay; ms_done++; char b[64]; snprintf(b,64,"MISSION PASSED  +$%d",ms.pay); say_lines("MISSION PASSED",b,NULL); sfx_play(SFX_CASH,1); }
   else sfx_play(SFX_CRASH,0.5f); }
 static void ms_fail(const char*why){ if(!ms.act) return; say_lines("MISSION FAILED",why,NULL); ms_end(0); }
@@ -737,13 +762,27 @@ static void ms_fail(const char*why){ if(!ms.act) return; say_lines("MISSION FAIL
 static int fare_wait(V3 at){ int i,far_=-1; float fd=0; for(i=0;i<N_PEDS;i++){ if(!peds[i].used) break; float d=v3len(v3sub(peds[i].p,pl.p)); if(d>fd){ fd=d; far_=i; } }
   if(i==N_PEDS) i=far_; if(i<0) return 0; Ped*p=&peds[i]; memset(p,0,sizeof*p); p->used=1; p->p=at; p->cloth=R()%NPC_N; p->hp=60; p->keep=1; ms.tgt=i; return 1; }
 static void fare_next(void){
-  int from=R()%N_JOBPLACE; while(v3len(v3sub(job_pos(from),pl.p))<50) from=R()%N_JOBPLACE;
+  int from=R()%N_DEST; while(v3len(v3sub(job_pos(from),pl.p))<50) from=R()%N_DEST;
   ms.at[0]=from; ms.at[1]=other_place(from); ms.pt[0]=job_pos(ms.at[0]); ms.pt[1]=job_pos(ms.at[1]); ms.n=2; ms.stage=0;
   if(!fare_wait(ms.pt[0])){ ms.act=0; say("TOO CROWDED."); return; }
   ms.t0=ms.t=(v3len(v3sub(ms.pt[0],pl.p))+v3len(v3sub(ms.pt[1],ms.pt[0])))/7.0f+40.0f; }
+#define OV_FEE 200
+/* line up five cars: two abreast, the player at the back */
+static void race_grid(void){
+  if(G.cash<OV_FEE){ ms.act=0; say("IT COSTS $200 TO ENTER."); return; }
+  for(int i=0;i<N_CARS;i++){ if(!cars[i].used||cars[i].ai==AI_PLAYER) continue; float r=hypotf((cars[i].p.x-OV_X)/OV_A,(cars[i].p.z-OV_Z)/OV_B); if(r<1.5f) cars[i].used=0; }
+  static const uint32_t paint[4]={RGBA(200,40,36,255),RGBA(36,90,200,255),RGBA(236,200,40,255),RGBA(40,140,70,255)};
+  static const float top[4]={26.0f,24.8f,23.6f,22.4f};
+  for(int k=0;k<5;k++){ float th=0.04f+(k/2)*0.11f+(k&1)*0.03f,off=(k&1)?-3.0f:3.0f; V3 p=oval_point(th,off),q=oval_point(th-0.05f,off);
+    Car*c=car_new(k<4?CK_SEDAN:CK_LOWRIDER,k<4?AI_RACER:AI_PLAYER,p,atan2f(q.x-p.x,q.z-p.z),k<4?paint[k]:RGBA(122,52,170,255)); if(!c){ ms_fail("NO ROOM ON THE TRACK."); return; }
+    if(k<4){ c->lane=off; c->wait=top[k]; c->shoot=th; c->t=-th; }
+    else { c->mdl=MDL_LOW; pl.car=(int)(c-cars); pl.p=p; pl.yaw=cam_yaw=c->yaw; ms.car=pl.car; ms.ang=th; ms.prog=-th; } }
+  G.cash-=OV_FEE; race_go=0; ms.cd=3.5f; ms.t0=ms.t=180.0f; }
+static int race_place(void){ int p=1; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_RACER&&cars[i].t>ms.prog) p++; return p; }
 static void job_start(int type){
   memset(&ms,0,sizeof ms); ms.act=1; ms.type=type; ms.car=-1; ms.pay=mt_pay[type]; int here=job_at[type-MT_SHOP];
-  if(type==MT_FARE) fare_next();
+  if(type==MT_OVAL) race_grid();
+  else if(type==MT_FARE) fare_next();
   else if(type==MT_LUNCH){ ms.n=4; int last=here; for(int k=0;k<ms.n;k++){ int i,again; do{ i=other_place(last); again=i==here; for(int j=0;j<k;j++) again|=i==ms.at[j]; }while(again); ms.at[k]=i; ms.pt[k]=job_pos(i); last=i; } ms.t0=ms.t=ms_len()/7.0f+45.0f; }
   else { ms.n=1; do ms.at[0]=other_place(here); while(v3len(v3sub(job_pos(ms.at[0]),job_pos(here)))<150); ms.pt[0]=job_pos(ms.at[0]); ms.t0=ms.t=ms_len()/7.0f+60.0f; }
   if(ms.act) say_lines("NEW JOB",mt_name[type],NULL); }
@@ -772,6 +811,15 @@ static void mission_update(float dt){
     case MT_KILL: { Ped*p=&peds[ms.tgt]; if(p->down>0||!p->used){ heat+=0.5f; ms_end(1); } break; }
     case MT_EVADE: { if(ms.t0-ms.t>15.0f&&heat<0.25f) ms_end(1); break; }
     case MT_RACE: { if(!pc){ break; } if(v3len(v3sub(pl.p,ms.pt[ms.stage]))<9.0f){ ms.stage++; sfx_play(SFX_CLICK,1); if(ms.stage>=ms.n) ms_end(1); else say("CHECKPOINT!"); } break; }
+    case MT_OVAL: { Car*me=&cars[ms.car];
+      if(pl.car!=ms.car){ ms_fail("YOU LEFT YOUR CAR."); break; }
+      if(!race_go){ ms.cd-=dt; ms.t=ms.t0; me->v=0; if(ms.cd<=0){ race_go=1; say("GREEN FLAG!"); sfx_play(SFX_HORN,1); } break; }
+      if(me->hp<40) me->hp=40;   /* stock cars take the knocks */
+      oval_track(me->p,&ms.ang,&ms.prog);
+      if(v3len(v3sub(me->p,v3(OV_X,me->p.y,OV_Z)))>140.0f){ ms_fail("YOU LEFT THE SPEEDWAY."); break; }
+      if(ms.prog>=OV_LAPS*6.2831853f){ int p=race_place(); static const int prize[5]={1500,700,300,0,0}; ms.pay=prize[p-1];
+        if(p<=3) ms_end(1); else ms_fail(p==4?"YOU CAME IN 4TH.":"YOU CAME IN LAST."); }
+      break; }
     case MT_FARE: { Ped*p=&peds[ms.tgt];
       if(ms.stage==0){ if(!p->used||p->down>0){ ms_fail("YOU RAN OVER YOUR FARE."); break; }
         if(pc&&fabsf(pc->v)<3.0f&&v3len(v3sub(pc->p,p->p))<9.0f){ p->used=0; ms.stage=1; sfx_play(SFX_CLICK,1); say("HOP IN!"); } }
@@ -789,6 +837,8 @@ static void mission_update(float dt){
 void game_debug_jobs(void){ for(int i=0;i<N_JOBPLACE;i++){ V3 p=job_pos(i); fprintf(stderr,"PLACE %d %s tile %.1f %.1f off %.1f solid %d\n",i,jplace[i].name,p.x/TS,p.z/TS,hypotf(p.x-jplace[i].x,p.z-jplace[i].z),solid_at(p.x,p.z)); } }
 /* put the player where the current job wants them next */
 void game_debug_job_step(void){
+  if(ms.act&&ms.type==MT_OVAL){ if(race_go){ ms.prog+=2.0f; ms.ang=oval_angle(cars[ms.car].p); } fprintf(stderr,"JOB oval go=%d cd=%.1f prog=%.1f place=%d cash=%d\n",race_go,ms.cd,ms.prog,race_place(),G.cash);
+    for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_RACER) fprintf(stderr,"RACER prog=%.2f v=%.1f r=%.2f\n",cars[i].t,cars[i].v,hypotf((cars[i].p.x-OV_X)/OV_A,(cars[i].p.z-OV_Z)/OV_B)); return; }
   if(!ms.act){ fprintf(stderr,"JOB none cash=%d\n",G.cash); return; }
   V3 t=ms.type==MT_FARE&&ms.stage==0?peds[ms.tgt].p:ms.pt[ms.stage<ms.n&&ms.type!=MT_FARE?ms.stage:ms.type==MT_FARE?1:0];
   fprintf(stderr,"JOB %s stage=%d done=%d time=%.0f pay=%d cash=%d car=%d\n",mt_name[ms.type],ms.stage,ms.done,ms.t,ms.pay,G.cash,pl.car);
@@ -796,15 +846,16 @@ void game_debug_job_step(void){
 #endif
 static void mission_markers(float tm){
   uint32_t shop=RGBA(80,160,255,255); if(!ms.act){ V3 s=ms_shop(); draw_marker(s,tm,shop); for(int j=0;j<MT_N-MT_SHOP;j++){ V3 p=job_pos(job_at[j]); if(v3len(v3sub(p,pl.p))<200) draw_marker(p,tm,RGBA(255,130,30,255)); } return; }
-  if(ms.type==MT_EVADE) return;
+  if(ms.type==MT_EVADE||ms.type==MT_OVAL) return;
   V3 t=ms.type==MT_KILL||(ms.type==MT_FARE&&ms.stage==0)?peds[ms.tgt].p:ms.type==MT_CAR&&ms.stage==0?cars[ms.tgt].p:ms.pt[ms.stage<ms.n?ms.stage:ms.n-1];
   draw_marker(t,tm,ms.type==MT_KILL?RGBA(255,60,60,255):RGBA(60,230,255,255)); }
 static void mission_hud(void){
   if(!ms.act){ V3 s=ms_shop(); int j=state==0&&pl.car<0?job_here():-1; if(j>=0){ char b[64]; snprintf(b,64,"%s - TRIANGLE TO START",mt_name[j]); int w=text_w(b,1); draw_rect(SCR_W/2-w/2-6,SCR_H-96,w+12,16,RGBA(8,10,18,170)); draw_text(SCR_W/2-w/2,SCR_H-93,b,RGBA(255,160,60,255),1); } if(state==0&&v3len(v3sub(pl.p,s))<5.0f&&pl.car<0){ char b[64]; snprintf(b,64,"%s - TRIANGLE TO START",mt_name[ms_next%MT_SHOP]); int w=text_w(b,1); draw_rect(SCR_W/2-w/2-6,SCR_H-96,w+12,16,RGBA(8,10,18,170)); draw_text(SCR_W/2-w/2,SCR_H-93,b,RGBA(120,190,255,255),1); } return; }
-  static const char*obj[MT_N][3]={{"GO TO THE PICKUP (EMBASSY THEATRE)","DELIVER TO THE TRAIN STATION",""},{"FIND THE GOLD SEDAN AT MITCHELL FIELD","DRIVE IT TO BONY'S GARAGE",""},{"FIND AND TAKE OUT THE TARGET (STONE ARCH BRIDGE)","",""},{"LOSE THE COPS!","",""},{"GET IN A CAR - RACE THE CHECKPOINTS","",""},{"","",""},{"","",""},{"","",""}};
+  static const char*obj[MT_N][3]={{"GO TO THE PICKUP (EMBASSY THEATRE)","DELIVER TO THE TRAIN STATION",""},{"FIND THE GOLD SEDAN AT MITCHELL FIELD","DRIVE IT TO BONY'S GARAGE",""},{"FIND AND TAKE OUT THE TARGET (STONE ARCH BRIDGE)","",""},{"LOSE THE COPS!","",""},{"GET IN A CAR - RACE THE CHECKPOINTS","",""},{"","",""},{"","",""},{"","",""},{"","",""}};
   char b[96]; const char*o=obj[ms.type][ms.stage<2?ms.stage:0]; if(ms.type==MT_RACE) snprintf(b,96,"CHECKPOINT %d/%d",ms.stage+1,ms.n); else if(ms.type==MT_FARE){ if(ms.stage==0) snprintf(b,96,pl.car<0?"GET A CAR - FARE AT %s":"PICK UP YOUR FARE AT %s",jplace[ms.at[0]].name); else snprintf(b,96,"TAKE THEM TO %s",jplace[ms.at[1]].name); }
   else if(ms.type==MT_LUNCH) snprintf(b,96,"%d/%d  LUNCH FOR %s",ms.stage+1,ms.n,jplace[ms.at[ms.stage<ms.n?ms.stage:0]].name);
   else if(ms.type==MT_HAUL) snprintf(b,96,pl.car<0?"GET A CAR - LOAD FOR %s":"%s  DAMAGE %d%%",jplace[ms.at[0]].name,(int)(ms.dmg*2.5f));
+  else if(ms.type==MT_OVAL){ if(!race_go) snprintf(b,96,"GET READY... %d",(int)ms.cd+1>3?3:(int)ms.cd+1); else { int lap=(int)(ms.prog/6.2831853f)+1; snprintf(b,96,"LAP %d/%d   POSITION %d/5",lap<1?1:lap>OV_LAPS?OV_LAPS:lap,OV_LAPS,race_place()); } }
   else snprintf(b,96,"%s",o);
   int w=text_w(b,1); draw_rect(SCR_W/2-w/2-6,42,w+12,16,RGBA(8,10,18,170)); draw_text(SCR_W/2-w/2,45,b,RGBA(255,255,255,255),1);
   char tb[24]; int sec=(int)ms.t; snprintf(tb,24,"%d:%02d",sec/60,sec%60); int tw=text_w(tb,2); draw_rect(SCR_W/2-tw/2-6,60,tw+12,22,RGBA(8,10,18,170)); draw_text(SCR_W/2-tw/2,63,tb,ms.t<20?RGBA(255,80,80,255):RGBA(255,230,100,255),2); }
@@ -841,7 +892,7 @@ static void draw_menu(void){ draw_rect(0,0,SCR_W,SCR_H,RGBA(8,6,22,238));
   t=menu_story?"X OK   CIRCLE BACK":"UP/DOWN SELECT   X OK"; draw_text(SCR_W/2-text_w(t,1)/2,SCR_H-26,t,RGBA(170,180,210,255),1); }
 void game_frame(const Pad*p,float dt){
   { float ev=0,sv=0; if(state==0&&!paused&&pl.car>=0){ ev=fabsf(cars[pl.car].v)/32.0f; if(ev>1)ev=1; ev=0.1f+ev*0.9f; } if(state==0&&!paused&&!cheat_nowanted){ float md=1e9f; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_COP){ float d=v3len(v3sub(cars[i].p,pl.p)); if(d<md) md=d; } if(md<110) sv=(1.0f-md/110.0f); } sfx_engine(ev); sfx_siren(sv); }
-  audio_mode((state==5||state==6&&opt_ret==5||(state==4&&menu_pw))?MUS_MENU:(heat>=1.0f&&!cheat_nowanted)?MUS_COPS:(ms.act&&ms.type==MT_RACE&&pl.car>=0)?MUS_RACE:pl.car>=0?MUS_DRIVE:MUS_WALK);
+  audio_mode((state==5||state==6&&opt_ret==5||(state==4&&menu_pw))?MUS_MENU:(heat>=1.0f&&!cheat_nowanted)?MUS_COPS:(ms.act&&(ms.type==MT_RACE||ms.type==MT_OVAL)&&pl.car>=0)?MUS_RACE:pl.car>=0?MUS_DRIVE:MUS_WALK);
   if(dt>0.1f) dt=0.1f;
   if(state==0&&!pl.dead&&(p->pressed&B_SELECT)){ state=4; cheat_len=0; cheat_buf[0]=0; cheat_ltr=0; }
   if(state==0&&!pl.dead&&(p->pressed&B_START)) paused=!paused;
