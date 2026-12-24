@@ -60,7 +60,7 @@ void m_loft(Mesh*m,const Sec*s,int n,int kind,uint32_t body,uint32_t glass,uint3
   for(int k=0;k<2;k++){ int i=k?n-1:0; V3 nn=v3(0,0,k?1:-1); uint32_t col=kind==0?body:glass; for(int e=1;e+1<np;e++){ if(k) tri(m,ring[i][0],nn,ring[i][e],nn,ring[i][e+1],nn,col,0); else tri(m,ring[i][0],nn,ring[i][e+1],nn,ring[i][e],nn,col,0);} } }
 static int skin_tex=-1;
 void mesh_draw(const Mesh*m,const float*M,float amb,float tr,float tg,float tb){
-  if(!m->n) return; Vtx*v=gfx_alloc(m->n); if(!v) return; gfx_model(M); gfx_tex(m->uv?skin_tex:-1);
+  if(!m->n) return; Vtx*v=gfx_alloc(m->n); if(!v) return; gfx_model(M); gfx_tex(m->uv?(m->tex?m->tex-1:skin_tex):-1);
   /* dot(M*n,SUN) == dot(n,transpose(M)*SUN) */
   V3 ls=v3(M[0]*SUN.x+M[1]*SUN.y+M[2]*SUN.z, M[4]*SUN.x+M[5]*SUN.y+M[6]*SUN.z, M[8]*SUN.x+M[9]*SUN.y+M[10]*SUN.z);
   for(int i=0;i<m->n;i++){ const int8_t*q=&m->nm[i*4]; float lam=(q[0]*ls.x+q[1]*ls.y+q[2]*ls.z)*(1.0f/127.0f); if(lam<0)lam=0; uint32_t c=m->c[i]; float sp=q[3]<0?-1.0f:q[3]*(1.0f/120.0f);

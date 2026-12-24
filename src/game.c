@@ -29,7 +29,8 @@ static const uint8_t gbias[6][N_GOODS]={{100,100,100,100,100,100,100},{105,135,9
 #define MDL_POLICE 15
 #define MDL_LOW 16
 static CarModel models[N_MODELS], models_far[N_MODELS]; static Humanoid bony, npc[NPC_N], npc_far[NPC_N];
-static Mesh tree_far_m, tree_m, lamp_m, hydrant_m, speedway_m, oval_m;
+static Mesh tree_far_m, tree_m, lamp_m, hydrant_m, speedway_m, oval_m, clay_m;
+extern const uint8_t clay_atlas[]; extern const uint32_t clay_atlas_pal[];
 static Car cars[N_CARS]; static Ped peds[N_PEDS];
 static struct { V3 p; float yaw, hp; int car; float punch; int dead; float dead_t; float walk; } pl;
 enum { W_FIST, W_BAT, W_PISTOL, W_SMG, W_SHOTGUN, W_FLAME, W_ROCKET, W_N };
@@ -97,11 +98,11 @@ static V3 ov_at(float th,float d,float up){ float ux=cosf(th)/OV_A,uz=sinf(th)/O
 static void ov_band(Mesh*m,float t0,float t1,float d0,float u0,float d1,float u1,uint32_t col){ m_quad(m,ov_at(t0,d0,u0),ov_at(t0,d1,u1),ov_at(t1,d1,u1),ov_at(t1,d0,u0),col,0); }
 static void build_oval(void){
   static const float across[7]={-7.5f,-4.6f,-1.8f,1.0f,3.8f,6.2f,8.6f};
-  static const uint8_t clay[6][3]={{132,84,52},{104,66,42},{112,70,44},{124,78,48},{140,90,56},{150,100,64}};   /* dark groove low, loose cushion up top */
+  static const uint8_t tile[6]={1,0,2,1,3,3};   /* atlas column per lane, bottom to top: dark groove low, loose cushion up top */
   uint32_t conc=RGBA(214,212,204,255),conc2=RGBA(188,186,180,255),steel=RGBA(96,102,110,255),red=RGBA(170,44,38,255);
   const int N=96;
-  for(int i=0;i<N;i++){ float t0=6.2831853f*i/N,t1=6.2831853f*(i+1)/N; unsigned h=(unsigned)i*2654435761u;
-    for(int k=0;k<6;k++){ int j=(int)((h>>(k*4))&7)-3; ov_band(&oval_m,t0,t1,across[k],0.16f,across[k+1],0.16f,RGBA(clay[k][0]+j,clay[k][1]+j,clay[k][2]+j,255)); }
+  for(int i=0;i<N;i++){ float t0=6.2831853f*i/N,t1=6.2831853f*(i+1)/N;
+    for(int k=0;k<6;k++) ov_band(&clay_m,t0,t1,across[k],0.16f,across[k+1],0.16f,RGBA(120,76,48,255));
     ov_band(&oval_m,t0,t1,8.6f,0.12f,15.0f,0.08f,RGBA(78,104,56,255));                                       /* grass bank behind the wall */
     V3 mid=ov_at((t0+t1)*0.5f,OV_WALL_OUT,0); if(!oval_gap(mid.x+OV_X,mid.z+OV_Z)){                          /* outer concrete wall and catch fence */
       ov_band(&oval_m,t0,t1,7.6f,0.1f,7.6f,1.15f,i&1?conc:conc2); ov_band(&oval_m,t0,t1,7.6f,1.15f,8.1f,1.15f,conc); ov_band(&oval_m,t0,t1,8.1f,1.15f,8.1f,0.1f,conc2);
@@ -110,6 +111,12 @@ static void build_oval(void){
       ov_band(&oval_m,t0,t1,7.9f,2.1f,7.9f,2.18f,steel); ov_band(&oval_m,t0,t1,7.9f,3.05f,7.9f,3.13f,steel); }
     mid=ov_at((t0+t1)*0.5f,-OV_WALL_IN,0); if(!oval_gap(mid.x+OV_X,mid.z+OV_Z)){                             /* infield barriers */
       ov_band(&oval_m,t0,t1,-8.45f,0.05f,-8.3f,0.8f,conc2); ov_band(&oval_m,t0,t1,-8.3f,0.8f,-8.05f,0.8f,conc); ov_band(&oval_m,t0,t1,-8.05f,0.8f,-7.9f,0.05f,conc); } }
+  /* one whole tile per segment, flipped every other one so the joins do not show */
+  clay_m.uv=clay_m.n==N*36?malloc(clay_m.n*2*sizeof(float)):NULL;
+  if(clay_m.uv){ static const uint8_t cu[6]={0,1,1,0,1,0},cv[6]={0,0,1,0,1,1};
+    clay_m.tex=gfx_tex_static8(512,128,clay_atlas,clay_atlas_pal)+1;
+    for(int v=0;v<clay_m.n;v++){ int q=v/6,c=v%6,col=tile[q%6],seg=q/6;
+      clay_m.uv[v*2]=(col*128+(cu[c]?127.5f:0.5f))/512.0f; clay_m.uv[v*2+1]=((cv[c]^(seg&1))?127.5f:0.5f)/128.0f; } }
 }
 
 static void build_props(void){
@@ -134,7 +141,7 @@ static void build_props(void){
   m_tube(&tree_m,v3(0,0,0),v3(0,2.6f,0),0.18f,0.12f,RGBA(86,60,40,255),6,1);
   m_blob(&tree_m,v3(0,3.8f,0),v3(1.7f,1.6f,1.7f),RGBA(56,110,46,255),5,8); m_blob(&tree_m,v3(0.6f,4.6f,0.3f),v3(1.2f,1.1f,1.2f),RGBA(70,128,56,255),4,8); m_blob(&tree_m,v3(-0.7f,4.3f,-0.4f),v3(1.1f,1.0f,1.1f),RGBA(48,98,42,255),4,8);
   m_tube(&lamp_m,v3(0,0,0),v3(0,5.6f,0),0.06f,0.045f,RGBA(50,52,58,255),6,1); m_tube(&lamp_m,v3(0,5.6f,0),v3(0.9f,5.9f,0),0.04f,0.04f,RGBA(50,52,58,255),5,1); m_box(&lamp_m,v3(0.95f,5.82f,0),v3(0.5f,0.1f,0.22f),RGBA(70,72,80,255)); m_box(&lamp_m,v3(0.95f,5.74f,0),v3(0.4f,0.04f,0.16f),RGBA(255,236,170,255));
-  build_oval(); mesh_trim(&oval_m);
+  build_oval(); mesh_trim(&oval_m); mesh_trim(&clay_m);
   /* Synthetic short-track venue dressing, positioned around the Speedway
    * landmark rather than baked into the road/terrain raster. All dimensions
    * are metres; keep the oval itself and its access spur unobstructed. */
@@ -1032,7 +1039,7 @@ void game_frame(const Pad*p,float dt){
     if(dx*dx+dz*dz<360.0f*360.0f){
       float M[16]; mat_trans(M,sx,ground_y(sx,sz),sz);
       mesh_draw(&speedway_m,M,amb,1,1,1);
-      mat_trans(M,OV_X,0,OV_Z); mesh_draw(&oval_m,M,amb,1,1,1);
+      mat_trans(M,OV_X,0,OV_Z); mesh_draw(&oval_m,M,amb,1,1,1); mesh_draw(&clay_m,M,amb,1,1,1);
     }
     break;
   }
