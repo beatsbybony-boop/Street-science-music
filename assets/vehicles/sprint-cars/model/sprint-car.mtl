@@ -1,0 +1,23 @@
+newmtl livery
+Kd 1 1 1
+map_Kd ../livery-red-white.png
+newmtl col_d6aa28
+Kd 0.839 0.667 0.157
+newmtl col_b0b6be
+Kd 0.690 0.714 0.745
+newmtl col_3a3e46
+Kd 0.227 0.243 0.275
+newmtl col_222226
+Kd 0.133 0.133 0.149
+newmtl col_e2e4e8
+Kd 0.886 0.894 0.910
+newmtl col_181a22
+Kd 0.094 0.102 0.133
+newmtl col_1e1e20
+Kd 0.118 0.118 0.125
+newmtl col_2e2e30
+Kd 0.180 0.180 0.188
+newmtl col_c4c8ce
+Kd 0.769 0.784 0.808
+newmtl col_3c3e42
+Kd 0.235 0.243 0.259

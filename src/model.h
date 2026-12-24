@@ -29,7 +29,8 @@ enum { CKS_SUV=10, CKS_HATCH, CKS_VAN, CKS_WAGON };
 enum { HS_SHORT_SLEEVES=1, HS_SHORTS=2, HS_LONG_HAIR=4, HS_BALD=8, HS_HOODIE=16, HS_VEST=32, HS_GLASSES=64, HS_HAT=128, HS_BAG=256, HS_PACK=512, HS_TIE=1024 };
 extern uint32_t hum_acc, hum_shoe;
 extern int hum_style;
-typedef struct { Mesh body, wheel; float wheel_x, wheel_zf, wheel_zr, wheel_r, len, wid; } CarModel;
+typedef struct { Mesh body, wheel; float wheel_x, wheel_zf, wheel_zr, wheel_r, len, wid;
+  Mesh skin, wheel_rl, wheel_rr; float rl_r, rr_r; /* sprint cars: UV-mapped panels and bigger rear tyres */ } CarModel;
 void build_car(CarModel*c,int kind,uint32_t color,uint32_t trim);
 void draw_car(const CarModel*c,V3 pos,float yaw,float roll,float pitch,float wheelspin,float steer,float amb,int lights,float glow);
 #endif

@@ -299,10 +299,11 @@ void build_car(CarModel*c,int kind,uint32_t col,uint32_t trim){
 void draw_car(const CarModel*c,V3 pos,float yaw,float roll,float pitch,float spin,float steer,float amb,int lights,float glow){
   float T[16],R[16],Rr[16],Rp[16],M0[16],M[16]; mat_trans(T,pos.x,pos.y,pos.z); mat_roty(R,yaw); mat_rotz(Rr,roll); mat_rotx(Rp,pitch);
   mat_mul(M0,T,R); mat_mul(M0,M0,Rp); mat_mul(M0,M0,Rr);
-  mesh_draw(&c->body,M0,amb,1,1,1);
-  for(int i=0;i<4;i++){ int front=i<2, right=i&1; float W1[16],S[16],Sp[16],A[16],B[16],Fl[16]; V3 p=v3(right?c->wheel_x-0.12f:-(c->wheel_x-0.12f),c->wheel_r,front?c->wheel_zf:c->wheel_zr);
+  mesh_draw(&c->body,M0,amb,1,1,1); if(c->skin.n&&c->skin.uv) mesh_draw(&c->skin,M0,amb,1,1,1);
+  for(int i=0;i<4;i++){ int front=i<2, right=i&1; float W1[16],S[16],Sp[16],A[16],B[16],Fl[16]; const Mesh*wm=&c->wheel; float wr=c->wheel_r; if(!front&&c->rr_r>0){ wm=right?&c->wheel_rl:&c->wheel_rr; wr=right?c->rl_r:c->rr_r; }
+    V3 p=v3(right?c->wheel_x-0.12f:-(c->wheel_x-0.12f),wr,front?c->wheel_zf:c->wheel_zr);
     mat_trans(W1,p.x,p.y,p.z); mat_roty(S,front?steer:0); mat_rotx(Sp,spin); mat_mul(A,W1,S); mat_mul(B,A,Sp);
     if(!right){ mat_roty(Fl,3.14159265f); mat_mul(B,A,Fl); mat_mul(B,B,Sp); }
-    mat_mul(M,M0,B); mesh_draw(&c->wheel,M,amb,1,1,1); } }
+    mat_mul(M,M0,B); mesh_draw(wm,M,amb,1,1,1); } }
 
 void mesh_trim(Mesh*m){ if(!m->p||m->cap<=m->n||m->n<=0) return; int n=m->n; V3*p=realloc(m->p,n*sizeof(V3)); if(p) m->p=p; int8_t*q=realloc(m->nm,n*4); if(q) m->nm=q; uint32_t*c=realloc(m->c,n*sizeof(uint32_t)); if(c) m->c=c; m->cap=n; }

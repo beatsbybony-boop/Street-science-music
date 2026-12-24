@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+ <linearGradient id="wing" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#102b50"/><stop offset=".48" stop-color="#1764aa"/><stop offset="1" stop-color="#e5e8e8"/></linearGradient>
+ <clipPath id="p1"><rect x="34" y="34" width="956" height="426" rx="26"/></clipPath>
+ <clipPath id="p2"><rect x="34" y="526" width="456" height="464" rx="26"/></clipPath>
+ <clipPath id="p3"><rect x="526" y="526" width="464" height="464" rx="26"/></clipPath>
+ <style>
+ .outline{fill:#f5f6f2;stroke:#0d1f3b;stroke-width:9}
+ .num{font-family:DejaVu Sans,Arial,sans-serif;font-weight:900;font-style:italic;font-size:190px;fill:#102b50;text-anchor:middle}
+ .name{font-family:DejaVu Sans,Arial,sans-serif;font-weight:900;font-style:italic;fill:#fff;stroke:#102b50;stroke-width:3;paint-order:stroke;font-size:42px}
+ .small{font-family:DejaVu Sans,Arial,sans-serif;font-weight:900;fill:#fff;font-size:22px;letter-spacing:1px}
+ .sponsor{font-family:DejaVu Sans,Arial,sans-serif;font-weight:900;fill:#102b50;font-size:17px;text-anchor:middle}
+ </style>
+</defs>
+<rect width="1024" height="1024" fill="#e8e9e5"/>
+<g>
+ <rect class="outline" x="34" y="34" width="956" height="426" rx="26"/>
+ <g clip-path="url(#p1)">
+  <path d="M20 62 L330 34 L780 460 L570 460Z" fill="#1764aa"/>
+  <path d="M180 20 L285 20 L735 460 L630 460Z" fill="#102b50"/>
+  <path d="M340 20 L390 20 L840 460 L790 460Z" fill="#cd2531"/>
+  <path d="M20 365 L1000 275 L1000 490 L20 490Z" fill="#191d22"/>
+  <path d="M20 340 L1000 250" stroke="#fff" stroke-width="10"/>
+  <text class="name" x="78" y="125">KYLE LARSON</text>
+  <rect x="75" y="150" width="225" height="43" rx="7" fill="#fff" stroke="#102b50" stroke-width="3"/><text class="sponsor" x="187" y="179">SILVA MOTORSPORTS</text>
+  <circle cx="735" cy="225" r="151" fill="#f5f6f2" stroke="#102b50" stroke-width="16"/>
+  <circle cx="735" cy="225" r="137" fill="none" stroke="#cd2531" stroke-width="6"/>
+  <text class="num" x="735" y="292">57</text>
+  <text class="small" x="78" y="424">NO. 57  •  WINGED 410</text>
+ </g>
+</g>
+<g>
+ <rect class="outline" x="34" y="526" width="456" height="464" rx="26"/>
+ <g clip-path="url(#p2)">
+  <path d="M20 545 L175 526 L510 990 L345 990Z" fill="#1764aa"/>
+  <path d="M115 520 L170 520 L505 990 L450 990Z" fill="#cd2531"/>
+  <path d="M20 865 L510 815 L510 1000 L20 1000Z" fill="#191d22"/>
+  <text class="name" x="58" y="630" font-size="30">SILVA MOTORSPORTS</text>
+  <circle cx="300" cy="735" r="125" fill="#f5f6f2" stroke="#102b50" stroke-width="13"/>
+  <circle cx="300" cy="735" r="113" fill="none" stroke="#cd2531" stroke-width="5"/>
+  <text class="num" x="300" y="800" font-size="155">57</text>
+  <text class="small" x="58" y="950">NO. 57 • SIDE PANEL</text>
+ </g>
+</g>
+<g>
+ <rect class="outline" x="526" y="526" width="464" height="464" rx="26"/>
+ <g clip-path="url(#p3)">
+  <path d="M510 545 L680 526 L1010 990 L830 990Z" fill="#1764aa"/>
+  <path d="M615 520 L670 520 L1010 990 L955 990Z" fill="#cd2531"/>
+  <path d="M510 865 L1010 815 L1010 1000 L510 1000Z" fill="#191d22"/>
+  <text class="name" x="550" y="630" font-size="34">KYLE LARSON</text>
+  <circle cx="790" cy="735" r="125" fill="#f5f6f2" stroke="#102b50" stroke-width="13"/>
+  <circle cx="790" cy="735" r="113" fill="none" stroke="#cd2531" stroke-width="5"/>
+  <text class="num" x="790" y="800" font-size="155">57</text>
+  <text class="small" x="550" y="950">NO. 57 • NOSE / TAIL</text>
+ </g>
+</g>
+<rect x="4" y="4" width="1016" height="1016" fill="none" stroke="#191d22" stroke-width="8"/>
+</svg>
