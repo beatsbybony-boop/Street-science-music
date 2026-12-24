@@ -46,9 +46,9 @@ int main(int argc, char **argv) {
       if (AUTOTEST == 5) { static const float L[12][2] = {{700,700},{1300,700},{1600,900},{500,1100},{1500,1300},{800,1400},{1200,1500},{1000,600},{1400,1100},{650,1250},{1100,800},{950,1300}}; game_debug_set_time(13.0f); game_debug_teleport(L[SPOT][0], L[SPOT][1], 1.0f); }
 #endif
     }
-    if (AUTOTEST == 2) { if (frame == 3) game_debug_enter_car(); if (frame > 6) { b = B_R; ly = -1; if (frame > 160) lx = 0.25f; } }
+    if (AUTOTEST == 2) { if (frame == 3) game_debug_enter_car(); if (frame > 6) { b = B_CROSS; ly = -1; if (frame > 160) lx = 0.25f; } }
     if (AUTOTEST == 4) { if (frame == 5) b = B_TRI; if (frame == 150) { game_debug_open_trade_at(1); game_debug_trade_message("NEW DAY","TOWN IS FLOODED WITH WEED. DIRT CHEAP.",NULL); } }
-    if (AUTOTEST == 6 && frame == 120) game_debug_enter_car(); if (AUTOTEST == 6 && frame > 126) { b = B_R; ly = -1; if (frame > 300) lx = 0.25f; }
+    if (AUTOTEST == 6 && frame == 120) game_debug_enter_car(); if (AUTOTEST == 6 && frame > 126) { b = B_CROSS; ly = -1; if (frame > 300) lx = 0.25f; }
     if (frame == 30) t0 = sceKernelGetSystemTimeWide();
     if (frame >= (AUTOTEST == 6 ? 900 : 180)) { float secs = (sceKernelGetSystemTimeWide() - t0) / 1000000.0f; printf("freemem %d KB maxfree %d KB\n", (int)(sceKernelTotalFreeMemSize()/1024), (int)(sceKernelMaxFreeMemSize()/1024)); printf("builds %d fail %d path %d bytes %d cache %d\n", world_builds, world_fail, world_fi[0], world_fi[1], world_fi[2]); printf("AUTOTEST %d: %d frames in %.2f emulated s (%.1f fps), slow frames %d, worst %.1f ms, heap used %d KB, tris %d, calls %d\n", AUTOTEST, frame - 30, secs, (frame - 30) / secs, slow, worst * 1000.0f, mallinfo().uordblks/1024, gfx_frame_tris, gfx_frame_calls); running = 0; }
     frame++;

@@ -43,7 +43,7 @@ static float shot_t, flash_t, bat_t, flame_acc; static V3 tr_o[6], tr_e[6]; stat
 typedef struct { int on; V3 p, v; float life; } Rocket; static Rocket rk[2]; typedef struct { V3 p; float t; } Expl; static Expl ex[3];
 typedef struct { V3 p, v; float t; } Fl; static Fl fl[28]; static V3 ctr_o[4], ctr_e[4]; static float ctr_t[4];
 #define WHAS(w) (G.wh[w]||cheat_guns)
-static float heat, heat_quiet, gtime=17.6f*60, cam_yaw=3.14159f, cam_dist=5.2f, cam_tilt=0; static int freeroam, menu_story; static int state; static int menu_sel, menu_pw, save_found, opt_sel, opt_ret, opt_mus=8, opt_sfx=8;
+static float heat, heat_quiet, gtime=17.6f*60, cam_yaw=3.14159f, cam_dist=5.2f, cam_tilt=0; static float look_off, jump_h, jump_v; static int cam_mode, aim_on, aim_kind, aim_id; static const float CAM_K[3]={1.0f,1.45f,0.7f}; static int freeroam, menu_story; static int state; static int menu_sel, menu_pw, save_found, opt_sel, opt_ret, opt_mus=8, opt_sfx=8;
 static void opts_save(void){ FILE*f=fopen("settings.dat","wb"); if(f){ fwrite(&opt_mus,4,1,f); fwrite(&opt_sfx,4,1,f); fclose(f); } }
 static void opts_load(void){ FILE*f=fopen("settings.dat","rb"); int a,b; if(f){ if(fread(&a,4,1,f)==1&&fread(&b,4,1,f)==1&&a>=0&&a<=10&&b>=0&&b<=10){ opt_mus=a; opt_sfx=b; } fclose(f); } audio_volume(opt_mus); audio_sfx_volume(opt_sfx); }
 static int opt_rs; static float opt_rx,opt_ry; static int rs_seen; /* set once the right stick really moves: emulators report a centred stick even when none is mapped */
@@ -53,7 +53,7 @@ static void do_opt_input(const Pad*p){ if(p->rx||p->ry) rs_seen=1; opt_rs=rs_see
 static void draw_opts(void){ draw_rect(0,0,SCR_W,SCR_H,RGBA(8,6,22,238)); const char*t="SOUND"; draw_text(SCR_W/2-text_w(t,3)/2,36,t,RGBA(255,225,60,255),3);
   const char*nm[3]={"MUSIC VOLUME","EFFECTS VOLUME","BACK"}; for(int i=0;i<3;i++){ int y=100+i*40; int sel=i==opt_sel; if(sel) draw_rect(70,y-8,SCR_W-140,30,RGBA(70,40,130,230)); draw_text(86,y,nm[i],sel?RGBA(255,230,90,255):RGBA(225,225,240,255),2);
     if(i<2){ int v=i?opt_sfx:opt_mus; for(int k=0;k<10;k++) draw_rect(320+k*16,y+2,12,14,k<v?RGBA(120,255,120,255):RGBA(60,60,90,255)); } }
-  { char rb[64]; if(opt_rs) snprintf(rb,64,"RIGHT STICK: DETECTED  X %+.2f  Y %+.2f",opt_rx,opt_ry); else snprintf(rb,64,"RIGHT STICK: NOT SEEN - D-PAD TURNS CAMERA"); draw_text(86,226,rb,opt_rs?RGBA(120,255,120,255):RGBA(255,170,90,255),1); } t="LEFT/RIGHT ADJUST   O BACK"; draw_text(SCR_W/2-text_w(t,1)/2,SCR_H-26,t,RGBA(170,180,210,255),1); } static int state; /* 0 play 1 trade 2 end 3 busted/wasted */
+  { char rb[64]; if(opt_rs) snprintf(rb,64,"RIGHT STICK: DETECTED  X %+.2f  Y %+.2f",opt_rx,opt_ry); else snprintf(rb,64,"RIGHT STICK: NOT SEEN - USE L TO LOOK"); draw_text(86,226,rb,opt_rs?RGBA(120,255,120,255):RGBA(255,170,90,255),1); } t="LEFT/RIGHT ADJUST   O BACK"; draw_text(SCR_W/2-text_w(t,1)/2,SCR_H-26,t,RGBA(170,180,210,255),1); } static int state; /* 0 play 1 trade 2 end 3 busted/wasted */
 static int paused;
 static char msg[3][64]; static float msg_t; static int cursor; static char banner[64]; static float banner_t;
 static float shake, busted_t; static int spot_near=-1; static uint32_t seed=7;
@@ -542,6 +542,20 @@ static void explode(V3 p){
   for(int i=0;i<N_CARS;i++){ Car*c=&cars[i]; if(!c->used||c->ai==AI_WRECK) continue; float d=v3len(v3sub(c->p,p)); if(d<9.0f){ float dmg=30+90*(1-d/9); if(c->ai==AI_PLAYER) dmg*=0.4f; c->hp-=dmg; if(c->hp<=0&&c->ai!=AI_PLAYER){ c->ai=AI_WRECK; c->v=0; c->wreck_t=0; } } }
   { float d=v3len(v3sub(pl.p,p)); if(pl.car<0&&d<6.0f) pl.hp-=45*(1-d/6); }
   peds_flee_from(p,25.0f,8.0f); }
+/* R holds a target: the nearest thing in front of the camera; D-pad left/right moves to the next one over */
+static int aim_pos(int kind,int id,V3*out){ if(kind==0){ Ped*d=&peds[id]; if(!d->used||d->down>0) return 0; *out=d->p; } else { Car*c=&cars[id]; if(!c->used||c->ai==AI_PLAYER||c->ai==AI_WRECK) return 0; *out=c->p; } return 1; }
+static float aim_angle(V3 q){ float a=atan2f(q.x-pl.p.x,q.z-pl.p.z)-cam_yaw; while(a>3.14159f)a-=6.2831853f; while(a<-3.14159f)a+=6.2831853f; return a; }
+static void aim_update(const Pad*p){
+  if(!(p->held&B_R)||(p->held&B_L)){ aim_on=0; return; }
+  V3 cur; int have=aim_on&&aim_id>=0&&aim_pos(aim_kind,aim_id,&cur)&&v3len(v3sub(cur,pl.p))<34.0f;
+  int dir=(p->pressed&B_LEFT)?1:(p->pressed&B_RIGHT)?-1:0;   /* left is a larger angle */
+  if(!have||dir){ float base=have?aim_angle(cur):0,best=1e9f; int bk=-1,bi=-1;
+    for(int k=0;k<2;k++) for(int i=0;i<(k?N_CARS:N_PEDS);i++){ V3 q; if(!aim_pos(k,i,&q)) continue; float d=v3len(v3sub(q,pl.p)),a=aim_angle(q); if(d>30.0f||fabsf(a)>0.9f) continue;
+      int wall=0; for(float t=1.5f;t<d-1.5f&&!wall;t+=1.5f) wall=solid_at(pl.p.x+(q.x-pl.p.x)*t/d,pl.p.z+(q.z-pl.p.z)*t/d); if(wall) continue;
+      float score; if(have&&dir){ score=(a-base)*dir; if(score<=0.001f) continue; } else score=fabsf(a)*10.0f+d*0.3f+k*4.0f;
+      if(score<best){ best=score; bk=k; bi=i; } }
+    if(bi>=0){ aim_kind=bk; aim_id=bi; have=1; } else if(!have) aim_id=-1; }
+  aim_on=1; if(have&&aim_pos(aim_kind,aim_id,&cur)) pl.yaw=atan2f(cur.x-pl.p.x,cur.z-pl.p.z); else pl.yaw=cam_yaw; }
 static void use_ammo(int w){ if(!cheat_guns&&G.wa[w]>0) G.wa[w]--; }
 static void weapon_update(const Pad*p,float dt,int on_foot){
   if(shot_t>0)shot_t-=dt; if(flash_t>0)flash_t-=dt; else ntr=0; if(bat_t>0)bat_t-=dt;
@@ -551,10 +565,12 @@ static void weapon_update(const Pad*p,float dt,int on_foot){
     for(int k=0;k<N_CARS&&!boom;k++) if(cars[k].used&&cars[k].ai!=AI_PLAYER&&cars[k].ai!=AI_WRECK&&v3len(v3sub(cars[k].p,r->p))<2.4f) boom=1;
     if(boom){ r->on=0; explode(r->p); } }
   for(int i=0;i<fl_n;){ fl[i].t-=dt; if(fl[i].t<=0){ fl[i]=fl[--fl_n]; continue; } fl[i].p=v3add(fl[i].p,v3mul(fl[i].v,dt)); fl[i].v.y+=1.5f*dt; i++; }
-  if(!on_foot) return;
-  if(p->pressed&(B_UP|B_DOWN|B_L)){ int dir=(p->pressed&B_DOWN)?-1:1; for(int k=1;k<=W_N;k++){ int w=(cur_w+dir*k+W_N*4)%W_N; if(w==W_FIST||WHAS(w)){ cur_w=w; break; } } }
+  if(!on_foot){ /* drive-by: needs the SMG, fires out of the side you are looking */
+    if((p->held&B_CIRCLE)&&fabsf(look_off)>1.0f&&fabsf(look_off)<2.0f&&WHAS(W_SMG)&&shot_t<=0){ float keep=pl.yaw; pl.yaw+=look_off; shot_t=0.085f; sfx_play(SFX_SMG,1); use_ammo(W_SMG); hitscan(((int)(R()%100)-50)*0.0009f,45,9); flash_t=0.06f; heat+=0.06f; peds_flee_from(pl.p,20.0f,6.0f); pl.yaw=keep; }
+    return; }
+  if(p->pressed&(B_LEFT|B_RIGHT)){ int dir=(p->pressed&B_LEFT)?-1:1; for(int k=1;k<=W_N;k++){ int w=(cur_w+dir*k+W_N*4)%W_N; if(w==W_FIST||WHAS(w)){ cur_w=w; break; } } }
   if(cur_w!=W_FIST&&!WHAS(cur_w)) cur_w=W_FIST;
-  int w=cur_w; if(w==W_FIST) return; int fp=(p->pressed&B_R)!=0, fh=(p->held&B_R)!=0; int ok=cheat_guns||G.wa[w]>0;
+  int w=cur_w; if(w==W_FIST) return; int fp=(p->pressed&B_CIRCLE)!=0, fh=(p->held&B_CIRCLE)!=0; int ok=cheat_guns||G.wa[w]>0;
   V3 fw=v3(sinf(pl.yaw),0,cosf(pl.yaw));
   if(w==W_BAT){ if(fp&&shot_t<=0){ shot_t=0.55f; bat_t=0.3f; sfx_play(SFX_SWISH,1); for(int i=0;i<N_PEDS;i++){ Ped*pd=&peds[i]; if(!pd->used||pd->down>0) continue; V3 d=v3sub(pd->p,pl.p); if(v3len(d)<2.3f&&d.x*fw.x+d.z*fw.z>0) { ped_shot_down(pd,6,"BATTERED A PEDESTRIAN!"); sfx_play(SFX_HIT,1); } } peds_flee_from(pl.p,10.0f,5.0f); } return; }
   if(!fp&&!(fh&&(w==W_SMG||w==W_FLAME))) return;
@@ -934,7 +950,8 @@ void game_frame(const Pad*p,float dt){
   { float ev=0,sv=0; if(state==0&&!paused&&pl.car>=0){ ev=fabsf(cars[pl.car].v)/32.0f; if(ev>1)ev=1; ev=0.1f+ev*0.9f; } if(state==0&&!paused&&!cheat_nowanted){ float md=1e9f; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_COP){ float d=v3len(v3sub(cars[i].p,pl.p)); if(d<md) md=d; } if(md<110) sv=(1.0f-md/110.0f); } sfx_engine(ev); sfx_siren(sv); }
   audio_mode((state==5||state==6&&opt_ret==5||(state==4&&menu_pw))?MUS_MENU:(heat>=1.0f&&!cheat_nowanted)?MUS_COPS:(ms.act&&(ms.type==MT_RACE||ms.type==MT_OVAL)&&pl.car>=0)?MUS_RACE:pl.car>=0?MUS_DRIVE:MUS_WALK);
   if(dt>0.1f) dt=0.1f;
-  if(state==0&&!pl.dead&&(p->pressed&B_SELECT)){ state=4; cheat_len=0; cheat_buf[0]=0; cheat_ltr=0; }
+  if(state==0&&!pl.dead&&!paused&&(p->pressed&B_SELECT)){ cam_mode=(cam_mode+1)%3; say(cam_mode==0?"CAMERA: NORMAL":cam_mode==1?"CAMERA: FAR":"CAMERA: CLOSE"); }
+  if(state==0&&paused&&(p->pressed&B_SQUARE)){ state=4; menu_pw=0; cheat_len=0; cheat_buf[0]=0; cheat_ltr=0; }
   if(state==0&&!pl.dead&&(p->pressed&B_START)) paused=!paused;
   if(state==0&&paused&&(p->pressed&B_TRI)){ opt_ret=0; opt_sel=0; state=6; }
   if(paused) dt=0.0f;
@@ -942,23 +959,31 @@ void game_frame(const Pad*p,float dt){
   dt_avg+= (dt-dt_avg)*0.05f; if(dt_avg>0.040f&&world_R>24) world_R--; else if(dt_avg<0.031f&&world_R<40){ static int cnt; if(++cnt>90){cnt=0;world_R++;} }
   gtime+=dt*2.0f; if(gtime>=24*60*30) gtime-=24*60; update_daylight(); }
   Car*pc=pl.car>=0?&cars[pl.car]:NULL; V3 ppos=pc?pc->p:pl.p;
-  if(!paused){
+  if(!paused||state!=0){
   if(state==0&&!pl.dead){
-    /* camera look: D-pad left/right or right stick */ if(p->rx||p->ry) rs_seen=1; if(!rs_seen){ if(p->held&B_LEFT) cam_yaw-=2.0f*dt; if(p->held&B_RIGHT) cam_yaw+=2.0f*dt; } cam_yaw+=p->rx*2.8f*dt;
-    { float ry=p->rs?p->ry:0, want=ry<-0.25f?-ry*7.0f:ry>0.25f?-ry*2.0f:0; cam_tilt+=(want-cam_tilt)*fminf(1.0f,dt*5.0f); }   /* right stick up/down: look at the rooftops */
+    /* Liberty City Stories layout: tap L to swing behind, hold L and use the stick to look; a right stick still works */
+    int look=(p->held&B_L)!=0; look_off=0;
+    if(p->rx||p->ry) rs_seen=1;
+    if(pl.car<0){ if(p->pressed&B_L) cam_yaw=pl.yaw; if(look){ if(p->held&B_R) look_off=3.14159f; else cam_yaw-=p->lx*2.4f*dt; } }
+    else if(look){ if(p->ly>0.5f) look_off=3.14159f; else if(p->lx<-0.5f) look_off=1.5708f; else if(p->lx>0.5f) look_off=-1.5708f; }
+    cam_yaw+=p->rx*2.8f*dt;
+    { float ry=(look&&pl.car<0)?p->ly:p->rs?p->ry:0, want=ry<-0.25f?-ry*7.0f:ry>0.25f?-ry*2.0f:0; cam_tilt+=(want-cam_tilt)*fminf(1.0f,dt*5.0f); }   /* up/down: look at the rooftops */
     int took=0; if(!ms.act&&pl.car<0&&(p->pressed&B_TRI)){ int j=job_here(); if(v3len(v3sub(pl.p,ms_shop()))<5.0f){ ms_start(); took=1; } else if(j>=0){ job_start(j); took=1; } }
     spot_near=-1; for(int s=0;s<6;s++){ float dx=(spotm[s][0]+0.5f)*TS-ppos.x,dz=(spotm[s][1]+0.5f)*TS-ppos.z; if(dx*dx+dz*dz<5.0f*5.0f) spot_near=s; }
-    if(!pc){ /* on foot */ float mx=p->lx,my=-p->ly; float mag=sqrtf(mx*mx+my*my); if(mag>1)mag=1; V3 f=v3(sinf(cam_yaw),0,cosf(cam_yaw)),rt=v3(-cosf(cam_yaw),0,sinf(cam_yaw));
-      int run=(p->held&B_CROSS)?1:0; float sp=(run?8.6f:3.6f)*mag; V3 mv=v3add(v3mul(f,my),v3mul(rt,mx)); float ml=v3len(mv);
-      if(ml>0.1f){ V3 d=v3mul(mv,1/ml); float ty=atan2f(d.x,d.z); float dy=ty-pl.yaw; while(dy>3.14159f)dy-=6.2831853f; while(dy<-3.14159f)dy+=6.2831853f; pl.yaw+=dy*fminf(1,dt*12); V3 np=pl.p; np.x+=d.x*sp*dt; if(!solid_at(np.x+d.x*0.35f,np.z=pl.p.z)&&!solid_at(np.x,pl.p.z+0.3f)&&!solid_at(np.x,pl.p.z-0.3f)) pl.p.x=np.x; np.z=pl.p.z+d.z*sp*dt; if(!solid_at(pl.p.x,np.z+d.z*0.35f)&&!solid_at(pl.p.x+0.3f,np.z)&&!solid_at(pl.p.x-0.3f,np.z)) pl.p.z=np.z; pl.walk+=sp*dt*(run?1.9f:2.6f); } else pl.walk=asinf(sinf(pl.walk))*0.85f; /* same leg swing, then ease straight to standing */
+    if(!pc){ /* on foot */ float mx=p->lx,my=-p->ly; float mag=sqrtf(mx*mx+my*my); if(mag>1)mag=1; if(look){ mx=my=0; mag=0; } aim_update(p); V3 f=v3(sinf(cam_yaw),0,cosf(cam_yaw)),rt=v3(-cosf(cam_yaw),0,sinf(cam_yaw));
+      int run=(p->held&B_CROSS)&&!aim_on; float sp=(run?8.6f:3.6f)*mag; V3 mv=v3add(v3mul(f,my),v3mul(rt,mx)); float ml=v3len(mv);
+      if(ml>0.1f){ V3 d=v3mul(mv,1/ml); float ty=atan2f(d.x,d.z); float dy=ty-pl.yaw; while(dy>3.14159f)dy-=6.2831853f; while(dy<-3.14159f)dy+=6.2831853f; if(!aim_on) pl.yaw+=dy*fminf(1,dt*12); V3 np=pl.p; np.x+=d.x*sp*dt; if(!solid_at(np.x+d.x*0.35f,np.z=pl.p.z)&&!solid_at(np.x,pl.p.z+0.3f)&&!solid_at(np.x,pl.p.z-0.3f)) pl.p.x=np.x; np.z=pl.p.z+d.z*sp*dt; if(!solid_at(pl.p.x,np.z+d.z*0.35f)&&!solid_at(pl.p.x+0.3f,np.z)&&!solid_at(pl.p.x-0.3f,np.z)) pl.p.z=np.z; pl.walk+=sp*dt*(run?1.9f:2.6f); } else pl.walk=asinf(sinf(pl.walk))*0.85f; /* same leg swing, then ease straight to standing */
       pl.p.y=ground_y(pl.p.x,pl.p.z);
 
-      if(pl.punch>0)pl.punch-=dt; if((p->pressed&B_CIRCLE)&&pl.punch<=0){ pl.punch=0.4f; sfx_play(SFX_SWISH,0.8f); for(int i=0;i<N_PEDS;i++) if(peds[i].used&&!peds[i].down){ V3 d=v3sub(peds[i].p,pl.p); if(v3len(d)<1.6f&&d.x*sinf(pl.yaw)+d.z*cosf(pl.yaw)>0){ peds[i].down=6; peds[i].hp=0; heat+=0.9f; say("ASSAULT!"); } } peds_flee_from(pl.p,10.0f,5.0f); }
+      if((p->pressed&B_SQUARE)&&jump_h<=0){ jump_v=4.4f; jump_h=0.001f; }
+      if(jump_h>0){ jump_h+=jump_v*dt; jump_v-=13.0f*dt; if(jump_h<0) jump_h=0; }
+      if(pl.punch>0)pl.punch-=dt; if((p->pressed&B_CIRCLE)&&pl.punch<=0&&cur_w==W_FIST){ pl.punch=0.4f; sfx_play(SFX_SWISH,0.8f); for(int i=0;i<N_PEDS;i++) if(peds[i].used&&!peds[i].down){ V3 d=v3sub(peds[i].p,pl.p); if(v3len(d)<1.6f&&d.x*sinf(pl.yaw)+d.z*cosf(pl.yaw)>0){ peds[i].down=6; peds[i].hp=0; heat+=0.9f; say("ASSAULT!"); } } peds_flee_from(pl.p,10.0f,5.0f); }
       if((p->pressed&B_TRI)&&!took){ if(spot_near>=0){ open_trade(spot_near); } else { int c=near_car(pl.p,3.4f); if(c>=0){ Car*ct=&cars[c]; if(ct->ai==AI_TRAFFIC||ct->ai==AI_COP){ heat+=1.5f; say("CARJACKED!"); } pl.car=c; ct->ai=AI_PLAYER; ct->v=0; } } } }
-    else { /* driving */ if(p->pressed&B_SQUARE){ sfx_play(SFX_HORN,1); peds_flee_from(pc->p,10.0f,3.0f); } if(p->pressed&(B_UP|B_DOWN)) audio_skip(); float thr=(p->held&B_R)?1:0, brk=(p->held&B_L)?1:0, hb=(p->held&B_CROSS)?1:0; float st=-p->lx; if(p->held&B_LEFT)st=1; if(p->held&B_RIGHT)st=-1;
+    else { /* driving */ if(p->pressed&B_DOWN){ sfx_play(SFX_HORN,1); peds_flee_from(pc->p,10.0f,3.0f); } if(p->pressed&(B_LEFT|B_RIGHT)) audio_skip(); float thr=(p->held&B_CROSS)?1:0, brk=(p->held&B_SQUARE)?1:0, hb=(p->held&B_R)?1:0; float st=look?0:-p->lx;
       step_car(pc,dt,thr,brk,st,hb); pl.p=v3add(pc->p,v3(0,0,0)); pl.yaw=pc->yaw; /* camera follows */ float dy=pc->yaw-cam_yaw; while(dy>3.14159f)dy-=6.2831853f; while(dy<-3.14159f)dy+=6.2831853f; if(fabsf(p->rx)<0.2f) cam_yaw+=dy*fminf(1,dt*(fabsf(pc->v)>3?2.4f:0.6f));
       if(pc->hp<=0){ pc->ai=AI_WRECK; pc->v=0; pc->wreck_t=0; pl.car=-1; pl.p=car_exit_pos(pc,1); say("CAR WRECKED!"); }
       if(p->pressed&B_TRI){ if(spot_near>=0&&fabsf(pc->v)<3) { open_trade(spot_near); } else if(fabsf(pc->v)<8){ pl.car=-1; pc->ai=AI_PARKED; pl.p=car_exit_pos(pc,1); pc->v=0; } } }
+    if(pl.car>=0){ jump_h=0; aim_on=0; }
     /* world sim */ weapon_update(p,dt,pl.car<0);
     for(int i=0;i<N_CARS;i++){ if(!cars[i].used) continue; if(cars[i].ai==AI_WRECK){ cars[i].wreck_t+=dt; if(cars[i].wreck_t>15.0f){ cars[i].used=0; continue; } } if(cars[i].ai!=AI_PLAYER) car_ai(&cars[i],dt); } car_collisions(dt);
     for(int i=0;i<N_PEDS;i++) if(peds[i].used) ped_update(&peds[i],dt);
@@ -984,12 +1009,12 @@ void game_frame(const Pad*p,float dt){
 #endif
   /* ---------- render ---------- */
   ppos=pl.car>=0?cars[pl.car].p:pl.p; uint32_t top,hor; sky_color(&top,&hor); { uint32_t gr=((hor&255)*40/100)|((((hor>>8)&255)*52/100)<<8)|((((hor>>16)&255)*30/100)<<16)|0xFF000000u; gfx_begin(gr); }  /* clear to dark grass so any hairline gap between ground triangles shows green, not bright haze */
-  float P[16],V[16],I[16]; mat_persp(P,0.95f,(float)SCR_W/SCR_H,0.4f,300); float yawv=cam_yaw;
+  float P[16],V[16],I[16]; mat_persp(P,0.95f,(float)SCR_W/SCR_H,0.4f,300); float yawv=cam_yaw+look_off;
   /* Smooth the speed-based chase-camera pullback so acceleration and
    * braking do not make the camera pop between discrete distances. */
   float desired_cd=pl.car>=0?7.6f+fabsf(cars[pl.car].v)*0.08f:5.2f;
   cam_dist+=(desired_cd-cam_dist)*fminf(1.0f,dt*2.4f);
-  float cd=cam_dist, ch=pl.car>=0?3.2f:2.6f;
+  float cd=cam_dist*CAM_K[cam_mode], ch=(pl.car>=0?3.2f:2.6f)*(0.4f+0.6f*CAM_K[cam_mode]);
   V3 tgt=v3(ppos.x,ppos.y+(pl.car>=0?1.1f:1.35f),ppos.z); V3 fw=v3(sinf(yawv),0,cosf(yawv)); V3 eye=v3sub(tgt,v3add(v3mul(fw,cd),v3(0,-ch,0))); if(shake>0){ eye.x+=(RF()-0.5f)*shake*0.6f; eye.y+=(RF()-0.5f)*shake*0.4f; }
   /* keep camera out of buildings and above the ground; fall back close to the target if fully blocked */
   { V3 want=eye; int found=0;
@@ -1054,7 +1079,7 @@ void game_frame(const Pad*p,float dt){
   /* peds */ for(int i=0;i<N_PEDS;i++){ Ped*pd=&peds[i]; if(!pd->used) continue; float dx=pd->p.x-eye.x,dz=pd->p.z-eye.z; float d2=dx*dx+dz*dz; if(d2>50*50) continue; if(!in_view(dx,dz,fw,2)) continue; const Humanoid*hm=d2<15*15?&npc[pd->cloth]:&npc_far[pd->cloth]; draw_blob_shadow(pd->p,0.55f,0.4f);
     if(pd->down>0){ float M[16],T[16],Rr[16],Rx[16]; mat_trans(T,pd->p.x,pd->p.y+0.12f,pd->p.z); mat_roty(Rr,pd->yaw); mat_rotx(Rx,-1.5f); mat_mul(M,T,Rr); mat_mul(M,M,Rx); draw_human_down(hm,M,amb,tr,tg,tb); }
     else draw_human(hm,pd->p,pd->yaw,pd->walk,amb,tr,tg,tb,pd->flee>0); }
-  /* player */ if(pl.car<0&&!pl.dead){ draw_blob_shadow(pl.p,0.6f,0.5f); int run=(p->held&B_CROSS)&&(fabsf(p->lx)+fabsf(p->ly)>0.2f); draw_human(&bony,pl.p,pl.yaw,pl.walk,amb,tr,tg,tb,run); 
+  /* player */ if(pl.car<0&&!pl.dead){ draw_blob_shadow(pl.p,0.6f,0.5f); int run=(p->held&B_CROSS)&&!aim_on&&(fabsf(p->lx)+fabsf(p->ly)>0.2f); draw_human(&bony,v3(pl.p.x,pl.p.y+jump_h,pl.p.z),pl.yaw,pl.walk,amb,tr,tg,tb,run); 
     if(cur_w!=W_FIST){ float T[16],R_[16],L[16],M0[16],M[16],Sw[16]; mat_trans(T,pl.p.x,pl.p.y,pl.p.z); mat_roty(R_,pl.yaw); mat_mul(M0,T,R_); int w=cur_w; mat_trans(L,w==W_ROCKET?0.16f:0.27f,w==W_ROCKET?1.38f:1.0f,w==W_ROCKET?0.05f:0.30f); mat_mul(M,M0,L);
       if(w==W_BAT){ float a=bat_t>0?(0.3f-bat_t)/0.3f*2.4f-1.2f:-0.9f; mat_roty(Sw,a); mat_mul(M,M,Sw); } mesh_draw(&wmesh[w],M,amb,tr,tg,tb); } }
   else if(pl.dead){ float M[16],T[16],Rr[16],Rx[16]; mat_trans(T,pl.p.x,pl.p.y+0.12f,pl.p.z); mat_roty(Rr,pl.yaw); mat_rotx(Rx,-1.55f); mat_mul(M,T,Rr); mat_mul(M,M,Rx); draw_human_down(&bony,M,amb,tr,tg,tb); }
@@ -1080,6 +1105,10 @@ void game_frame(const Pad*p,float dt){
   { const char *street=street_name_at(ppos.x,ppos.z); if(street[0]){ int w=text_w(street,1); draw_rect(6,22,w+12,16,RGBA(8,10,18,140)); draw_text(12,25,street,RGBA(235,235,220,255),1); } }
   draw_rect(100,SCR_H-44,104,36,RGBA(8,10,18,150));
   draw_text(106,SCR_H-42,"HEALTH",RGBA(255,255,255,255),1);
+  if(aim_on&&aim_id>=0&&state==0){ V3 q; if(aim_pos(aim_kind,aim_id,&q)){ float x=q.x,y=q.y+(aim_kind?1.0f:1.2f),z=q.z;
+      float vx=V[0]*x+V[4]*y+V[8]*z+V[12],vy=V[1]*x+V[5]*y+V[9]*z+V[13],vz=V[2]*x+V[6]*y+V[10]*z+V[14];
+      if(vz<-1.0f){ int sx=(int)(SCR_W*0.5f+vx/-vz*P[0]*SCR_W*0.5f),sy=(int)(SCR_H*0.5f-vy/-vz*P[5]*SCR_H*0.5f); uint32_t rc=RGBA(255,60,50,255);
+        draw_rect(sx-11,sy-1,7,2,rc); draw_rect(sx+4,sy-1,7,2,rc); draw_rect(sx-1,sy-11,2,7,rc); draw_rect(sx-1,sy+4,2,7,rc); } } }
   if(cur_w!=W_FIST&&pl.car<0){ char ab[40]; if(cur_w==W_BAT) snprintf(ab,40,"%s",wname[cur_w]); else if(cheat_guns) snprintf(ab,40,"%s INF",wname[cur_w]); else snprintf(ab,40,"%s %d",wname[cur_w],G.wa[cur_w]); int tw=text_w(ab,1)+12; draw_rect(208,SCR_H-44,tw>96?tw:96,36,RGBA(8,10,18,150)); draw_text(214,SCR_H-42,ab,(cheat_guns||cur_w==W_BAT||G.wa[cur_w]>0)?RGBA(255,255,255,255):RGBA(255,90,90,255),1); draw_text(214,SCR_H-28,"R FIRE  L SWITCH",RGBA(170,180,210,255),1); }
   if(cheat_god||cheat_nowanted||cheat_guns){ draw_text(SCR_W-84,SCR_H-60,"CHEATS ON",RGBA(255,200,80,255),1); }
   draw_rect(106,SCR_H-24,88,8,RGBA(0,0,0,170)); draw_rect(107,SCR_H-23,86*(pl.hp>0?pl.hp/100:0),6,RGBA(220,50,50,255));
@@ -1088,7 +1117,13 @@ void game_frame(const Pad*p,float dt){
   if(spot_near>=0&&state==0){ char b[64]; snprintf(b,64,"%s - TRIANGLE TO DEAL",spot_name[spot_near]); int w=text_w(b,1); draw_rect(SCR_W/2-w/2-6,SCR_H-76,w+12,16,RGBA(8,10,18,160)); draw_text(SCR_W/2-w/2,SCR_H-73,b,RGBA(255,230,100,255),1); }
   else if(state==0&&pl.car<0&&near_car(pl.p,3.4f)>=0){ const char*t="TRIANGLE: GET IN"; int w=text_w(t,1); draw_rect(SCR_W/2-w/2-6,SCR_H-76,w+12,16,RGBA(8,10,18,160)); draw_text(SCR_W/2-w/2,SCR_H-73,t,RGBA(255,255,255,255),1); }
   if(banner_t>0) draw_text(SCR_W/2-text_w(banner,2)/2,SCR_H/2-60,banner,RGBA(255,255,255,255),2);
-  if(paused&&state==0){ draw_rect(0,0,SCR_W,SCR_H,RGBA(0,0,0,150)); draw_text(SCR_W/2-text_w("PAUSED",3)/2,SCR_H/2-24,"PAUSED",RGBA(255,255,255,255),3); draw_text(SCR_W/2-text_w("START TO RESUME   TRIANGLE SOUND",1)/2,SCR_H/2+18,"START TO RESUME   TRIANGLE OPTIONS",RGBA(220,220,230,255),1); }
+  if(paused&&state==0){ draw_rect(0,0,SCR_W,SCR_H,RGBA(0,0,0,150)); draw_text(SCR_W/2-text_w("PAUSED",3)/2,SCR_H/2-24,"PAUSED",RGBA(255,255,255,255),3); { static const char*const L[6]={"START RESUME   TRIANGLE OPTIONS   SQUARE PASSWORD",
+      "ON FOOT: X SPRINT  SQUARE JUMP  CIRCLE ATTACK  TRIANGLE CAR",
+      "R AIM   L CAMERA (HOLD + STICK TO LOOK)   L+R LOOK BEHIND",
+      "D-PAD LEFT/RIGHT WEAPON   SELECT CAMERA MODE",
+      "DRIVING: X GAS  SQUARE BRAKE  R HANDBRAKE  DOWN HORN",
+      "D-PAD LEFT/RIGHT MUSIC   L+STICK LOOK   CIRCLE DRIVE-BY"};
+      for(int k=0;k<6;k++) draw_text(SCR_W/2-text_w(L[k],1)/2,SCR_H/2+16+k*14,L[k],k?RGBA(170,180,210,255):RGBA(255,230,90,255),1); } }
   if(state==1) draw_trade();
   if(state==4) draw_cheat();
   if(state==2){ draw_rect(0,0,SCR_W,SCR_H,RGBA(0,0,0,200)); char b[64]; draw_text(150,70,"30 DAYS ARE UP!",RGBA(255,230,90,255),2); snprintf(b,64,"NET WORTH $%d",G.cash-G.debt); draw_text(150,110,b,G.cash-G.debt>0?RGBA(120,255,140,255):RGBA(255,100,100,255),2); draw_text(150,160,"TRIANGLE: PLAY AGAIN",RGBA(220,220,240,255),1); }

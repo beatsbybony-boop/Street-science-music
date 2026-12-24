@@ -12,4 +12,4 @@ Regenerate the map: fetch the data (branch `claude/true-lewistown-data` does it)
 After editing `tools/world_vec.head.inc`, `tools/world_vec.body.inc` or `tools/world_vec.tail.inc`, run `python3 tools/assemble_world.py` to regenerate `src/world_vec.c`.
 
 ## Controls
-Left stick move / steer, X sprint / accelerate, Square punch / brake, Circle handbrake, Triangle enter-exit car / deal, L/R camera, Start pause.
+Controls follow GTA: Liberty City Stories (PSP). On foot: X sprint, Square jump, Circle attack, Triangle enter car, R aim, L camera, D-pad left/right weapons. Driving: X gas, Square brake, R handbrake, D-pad down horn. Start pause (lists them all).
