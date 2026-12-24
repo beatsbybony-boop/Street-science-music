@@ -919,10 +919,10 @@ static void mission_update(float dt){
       if(ms.dmg>=40){ ms_fail("YOU BROKE THE LOAD."); break; }
       if(fabsf(pc->v)<3.0f&&v3len(v3sub(pc->p,ms.pt[0]))<9.0f){ ms.pay-=(int)(ms.dmg*15.0f); ms_end(1); } break; } }
 }
-#ifdef HOSTDBG
-void game_debug_jobs(void){ for(int i=0;i<N_JOBPLACE;i++){ V3 p=job_pos(i); fprintf(stderr,"PLACE %d %s tile %.1f %.1f off %.1f solid %d\n",i,jplace[i].name,p.x/TS,p.z/TS,hypotf(p.x-jplace[i].x,p.z-jplace[i].z),solid_at(p.x,p.z)); } }
 /* straight to the eight-car feature, for the frame-rate test */
 void game_debug_race(void){ int cash=G.cash; if(G.cash<OV_FEE) G.cash=OV_FEE; job_start(MT_OVAL); if(ms.act){ ms.stage=2; race_line(4); } G.cash=cash; }
+#ifdef HOSTDBG
+void game_debug_jobs(void){ for(int i=0;i<N_JOBPLACE;i++){ V3 p=job_pos(i); fprintf(stderr,"PLACE %d %s tile %.1f %.1f off %.1f solid %d\n",i,jplace[i].name,p.x/TS,p.z/TS,hypotf(p.x-jplace[i].x,p.z-jplace[i].z),solid_at(p.x,p.z)); } }
 /* put the player where the current job wants them next */
 void game_debug_job_step(void){
   if(ms.act&&ms.type==MT_OVAL){ if(race_go){ ms.prog+=2.0f; ms.ang=oval_angle(cars[ms.car].p); } fprintf(stderr,"JOB oval go=%d cd=%.1f prog=%.1f place=%d cash=%d\n",race_go,ms.cd,ms.prog,race_place(),G.cash);
