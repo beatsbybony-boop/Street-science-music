@@ -35,7 +35,9 @@ static CarModel models[N_MODELS], models_far[N_MODELS], spr[SPRINT_N], spr_far[S
 #define SPR_TEX(n) extern const uint8_t sprint_tex##n[]; extern const uint32_t sprint_tex##n##_pal[];
 SPR_TEX(0) SPR_TEX(1) SPR_TEX(2) SPR_TEX(3) SPR_TEX(4) SPR_TEX(5) SPR_TEX(6) SPR_TEX(7)
 static Humanoid bony, npc[NPC_N], npc_far[NPC_N];
-static Mesh tree_far_m, tree_m, lamp_m, hydrant_m, speedway_m, oval_m, clay_m;
+static Mesh tree_far_m, tree_m, lamp_m, hydrant_m, speedway_m;
+#define OVS 12
+static Mesh oval_m[OVS], clay_m[OVS];
 extern const uint8_t clay_atlas[]; extern const uint32_t clay_atlas_pal[];
 static Car cars[N_CARS]; static Ped peds[N_PEDS];
 static struct { V3 p; float yaw, hp; int car; float punch; int dead; float dead_t; float walk; } pl;
@@ -108,21 +110,20 @@ static void build_oval(void){
   uint32_t conc=RGBA(214,212,204,255),conc2=RGBA(188,186,180,255),steel=RGBA(96,102,110,255),red=RGBA(170,44,38,255);
   const int N=96;
   for(int i=0;i<N;i++){ float t0=6.2831853f*i/N,t1=6.2831853f*(i+1)/N;
-    for(int k=0;k<6;k++) ov_band(&clay_m,t0,t1,across[k],0.16f,across[k+1],0.16f,RGBA(120,76,48,255));
-    ov_band(&oval_m,t0,t1,8.6f,0.12f,15.0f,0.08f,RGBA(78,104,56,255));                                       /* grass bank behind the wall */
+    for(int k=0;k<6;k++) ov_band(&clay_m[i*OVS/N],t0,t1,across[k],0.16f,across[k+1],0.16f,RGBA(120,76,48,255));
+    ov_band(&oval_m[i*OVS/N],t0,t1,8.6f,0.12f,15.0f,0.08f,RGBA(78,104,56,255));                                       /* grass bank behind the wall */
     V3 mid=ov_at((t0+t1)*0.5f,OV_WALL_OUT,0); if(!oval_gap(mid.x+OV_X,mid.z+OV_Z)){                          /* outer concrete wall and catch fence */
-      ov_band(&oval_m,t0,t1,7.6f,0.1f,7.6f,1.15f,i&1?conc:conc2); ov_band(&oval_m,t0,t1,7.6f,1.15f,8.1f,1.15f,conc); ov_band(&oval_m,t0,t1,8.1f,1.15f,8.1f,0.1f,conc2);
-      ov_band(&oval_m,t0,t1,7.62f,0.72f,7.62f,0.9f,red);
-      if(!(i&1)){ V3 p=ov_at(t0,7.9f,1.1f); m_box(&oval_m,p,v3(0.16f,2.1f,0.16f),steel); }
-      ov_band(&oval_m,t0,t1,7.9f,2.1f,7.9f,2.18f,steel); ov_band(&oval_m,t0,t1,7.9f,3.05f,7.9f,3.13f,steel); }
+      ov_band(&oval_m[i*OVS/N],t0,t1,7.6f,0.1f,7.6f,1.15f,i&1?conc:conc2); ov_band(&oval_m[i*OVS/N],t0,t1,7.6f,1.15f,8.1f,1.15f,conc); ov_band(&oval_m[i*OVS/N],t0,t1,8.1f,1.15f,8.1f,0.1f,conc2);
+      ov_band(&oval_m[i*OVS/N],t0,t1,7.62f,0.72f,7.62f,0.9f,red);
+      if(!(i&1)){ V3 p=ov_at(t0,7.9f,1.1f); m_box(&oval_m[i*OVS/N],p,v3(0.16f,2.1f,0.16f),steel); }
+      ov_band(&oval_m[i*OVS/N],t0,t1,7.9f,2.1f,7.9f,2.18f,steel); ov_band(&oval_m[i*OVS/N],t0,t1,7.9f,3.05f,7.9f,3.13f,steel); }
     mid=ov_at((t0+t1)*0.5f,-OV_WALL_IN,0); if(!oval_gap(mid.x+OV_X,mid.z+OV_Z)){                             /* infield barriers */
-      ov_band(&oval_m,t0,t1,-8.45f,0.05f,-8.3f,0.8f,conc2); ov_band(&oval_m,t0,t1,-8.3f,0.8f,-8.05f,0.8f,conc); ov_band(&oval_m,t0,t1,-8.05f,0.8f,-7.9f,0.05f,conc); } }
-  /* one whole tile per segment, flipped every other one so the joins do not show */
-  clay_m.uv=clay_m.n==N*36?malloc(clay_m.n*2*sizeof(float)):NULL;
-  if(clay_m.uv){ static const uint8_t cu[6]={0,1,1,0,1,0},cv[6]={0,0,1,0,1,1};
-    clay_m.tex=gfx_tex_static8(512,128,clay_atlas,clay_atlas_pal)+1;
-    for(int v=0;v<clay_m.n;v++){ int q=v/6,c=v%6,col=tile[q%6],seg=q/6;
-      clay_m.uv[v*2]=(col*128+(cu[c]?127.5f:0.5f))/512.0f; clay_m.uv[v*2+1]=((cv[c]^(seg&1))?127.5f:0.5f)/128.0f; } }
+      ov_band(&oval_m[i*OVS/N],t0,t1,-8.45f,0.05f,-8.3f,0.8f,conc2); ov_band(&oval_m[i*OVS/N],t0,t1,-8.3f,0.8f,-8.05f,0.8f,conc); ov_band(&oval_m[i*OVS/N],t0,t1,-8.05f,0.8f,-7.9f,0.05f,conc); } }
+  { static const uint8_t cu[6]={0,1,1,0,1,0},cv[6]={0,0,1,0,1,1}; int tex=gfx_tex_static8(512,128,clay_atlas,clay_atlas_pal)+1;
+    for(int s=0;s<OVS;s++){ Mesh*m=&clay_m[s]; if(m->n!=N/OVS*36) continue; m->uv=malloc(m->n*2*sizeof(float)); if(!m->uv) continue; m->tex=tex;
+      for(int v=0;v<m->n;v++){ int q=v/6,c=v%6,col=tile[q%6],seg=s*(N/OVS)+q/6;
+        m->uv[v*2]=(col*128+(cu[c]?127.5f:0.5f))/512.0f; m->uv[v*2+1]=((cv[c]^(seg&1))?127.5f:0.5f)/128.0f; } } }
+  for(int s=0;s<OVS;s++){ mesh_trim(&oval_m[s]); mesh_trim(&clay_m[s]); }
 }
 
 static void build_props(void){
@@ -147,7 +148,7 @@ static void build_props(void){
   m_tube(&tree_m,v3(0,0,0),v3(0,2.6f,0),0.18f,0.12f,RGBA(86,60,40,255),6,1);
   m_blob(&tree_m,v3(0,3.8f,0),v3(1.7f,1.6f,1.7f),RGBA(56,110,46,255),5,8); m_blob(&tree_m,v3(0.6f,4.6f,0.3f),v3(1.2f,1.1f,1.2f),RGBA(70,128,56,255),4,8); m_blob(&tree_m,v3(-0.7f,4.3f,-0.4f),v3(1.1f,1.0f,1.1f),RGBA(48,98,42,255),4,8);
   m_tube(&lamp_m,v3(0,0,0),v3(0,5.6f,0),0.06f,0.045f,RGBA(50,52,58,255),6,1); m_tube(&lamp_m,v3(0,5.6f,0),v3(0.9f,5.9f,0),0.04f,0.04f,RGBA(50,52,58,255),5,1); m_box(&lamp_m,v3(0.95f,5.82f,0),v3(0.5f,0.1f,0.22f),RGBA(70,72,80,255)); m_box(&lamp_m,v3(0.95f,5.74f,0),v3(0.4f,0.04f,0.16f),RGBA(255,236,170,255));
-  build_oval(); mesh_trim(&oval_m); mesh_trim(&clay_m);
+  build_oval();
   /* Synthetic short-track venue dressing, positioned around the Speedway
    * landmark rather than baked into the road/terrain raster. All dimensions
    * are metres; keep the oval itself and its access spur unobstructed. */
@@ -1097,7 +1098,8 @@ void game_frame(const Pad*p,float dt){
     if(dx*dx+dz*dz<360.0f*360.0f){
       float M[16]; mat_trans(M,sx,ground_y(sx,sz),sz);
       mesh_draw(&speedway_m,M,amb,1,1,1);
-      mat_trans(M,OV_X,0,OV_Z); mesh_draw(&oval_m,M,amb,1,1,1); mesh_draw(&clay_m,M,amb,1,1,1);
+      mat_trans(M,OV_X,0,OV_Z); for(int k=0;k<OVS;k++){ float th=6.2831853f*(k+0.5f)/OVS,ox=OV_X+OV_A*cosf(th)-eye.x,oz=OV_Z+OV_B*sinf(th)-eye.z;
+        if(ox*sinf(yawv)+oz*cosf(yawv)<-30.0f) continue; mesh_draw(&oval_m[k],M,amb,1,1,1); mesh_draw(&clay_m[k],M,amb,1,1,1); }
     }
     break;
   }
@@ -1105,7 +1107,7 @@ void game_frame(const Pad*p,float dt){
   /* markers */ for(int s=0;s<6;s++){ float mx=(spotm[s][0]+0.5f)*TS,mz=(spotm[s][1]+0.5f)*TS; V3 mp=v3(mx,ground_y(mx,mz)+0.1f,mz); if(v3len(v3sub(mp,eye))<200) draw_marker(mp,tm,RGBA(255,210,40,255)); }
   float hx=(svcm[3][0]+0.5f)*TS,hz=(svcm[3][1]+0.5f)*TS; V3 hp_=v3(hx,ground_y(hx,hz)+0.1f,hz); draw_marker(hp_,tm,RGBA(60,230,120,255)); mission_markers(tm);
   /* cars */ for(int i=0;i<N_CARS;i++){ Car*c=&cars[i]; if(!c->used) continue; float dx=c->p.x-eye.x,dz=c->p.z-eye.z; float d2=dx*dx+dz*dz; if(d2>130*130) continue; if(!in_view(dx,dz,fw,6)) continue;
-    float car_ground=ground_y(c->p.x,c->p.z); draw_blob_shadow(v3(c->p.x,car_ground,c->p.z),3.1f,0.45f); V3 pp=c->p; pp.y=car_ground; draw_car(c->mdl>=MDL_SPRINT?(d2<22*22?&spr[c->mdl-MDL_SPRINT]:&spr_far[c->mdl-MDL_SPRINT]):d2<36*36?&models[c->mdl]:&models_far[c->mdl],pp,c->yaw,c->roll,c->pitch,c->spin,c->steer,amb,0,0);
+    float car_ground=ground_y(c->p.x,c->p.z); draw_blob_shadow(v3(c->p.x,car_ground,c->p.z),3.1f,0.45f); V3 pp=c->p; pp.y=car_ground; draw_car(c->mdl>=MDL_SPRINT?((c->ai==AI_PLAYER||d2<13*13)?&spr[c->mdl-MDL_SPRINT]:&spr_far[c->mdl-MDL_SPRINT]):d2<36*36?&models[c->mdl]:&models_far[c->mdl],pp,c->yaw,c->roll,c->pitch,c->spin,c->steer,amb,0,0);
     if(daylight<0.5f||c->ai==AI_COP){ float k=c->ai==AI_COP?1:(0.5f-daylight)*2; float s=sinf(c->yaw),co=cosf(c->yaw),cg=ground_y(c->p.x,c->p.z); gfx_blend(1); for(int sx=-1;sx<=1;sx+=2){ float hx=c->p.x+s*2.3f+co*sx*0.62f,hz=c->p.z+co*2.3f-s*sx*0.62f; V3 hl=v3(hx,ground_y(hx,hz)+0.65f,hz); if(daylight<0.5f) glow_quad(hl,0.7f,RGBA(255,246,200,(int)(200*k))); float tx=c->p.x-s*2.34f+co*sx*0.68f,tz=c->p.z-co*2.34f-s*sx*0.68f; V3 tl=v3(tx,ground_y(tx,tz)+0.65f,tz); glow_quad(tl,0.5f,RGBA(255,40,40,(int)(170*(c->ai==AI_PLAYER&&p->held&B_SQUARE?1:0.5f)))); }
       if(c->ai==AI_COP){ int ph=((int)(tm*8))&1; V3 lb=v3(c->p.x,cg+1.9f,c->p.z); glow_quad(v3(lb.x+co*0.4f*(ph?1:-1),lb.y,lb.z-s*0.4f*(ph?1:-1)),1.6f,ph?RGBA(255,40,40,230):RGBA(70,110,255,230)); }
       gfx_blend(0); } }
