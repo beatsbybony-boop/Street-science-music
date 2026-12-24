@@ -1,0 +1,34 @@
+name: Generate Middle Road Speedway clay tiles
+on:
+  push:
+    branches: [chatgpt/realistic-npc-textures]
+    paths:
+      - tools/generate_clay_track_tiles.py
+      - .github/workflows/generate-clay-track-tiles.yml
+      - assets/tracks/middle-road-speedway/README.md
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: chatgpt/realistic-npc-textures
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install pillow numpy
+      - run: python tools/generate_clay_track_tiles.py
+      - name: Commit generated clay tiles
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/tracks/middle-road-speedway/*.png
+          if git diff --cached --quiet; then
+            echo "No clay tile changes."
+          else
+            git commit -m "Add Middle Road Speedway clay track tiles"
+            git push
+          fi
