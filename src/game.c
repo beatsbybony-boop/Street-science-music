@@ -29,7 +29,7 @@ static const uint8_t gbias[6][N_GOODS]={{100,100,100,100,100,100,100},{105,135,9
 #define MDL_POLICE 15
 #define MDL_LOW 16
 static CarModel models[N_MODELS], models_far[N_MODELS]; static Humanoid bony, npc[NPC_N], npc_far[NPC_N];
-static Mesh tree_far_m, tree_m, lamp_m, hydrant_m, speedway_m;
+static Mesh tree_far_m, tree_m, lamp_m, hydrant_m, speedway_m, oval_m;
 static Car cars[N_CARS]; static Ped peds[N_PEDS];
 static struct { V3 p; float yaw, hp; int car; float punch; int dead; float dead_t; float walk; } pl;
 enum { W_FIST, W_BAT, W_PISTOL, W_SMG, W_SHOTGUN, W_FLAME, W_ROCKET, W_N };
@@ -91,6 +91,27 @@ static void prop_bin_add(int *heads,int *next,int index,const P2 *p){
   if(bx<0||by<0||bx>=prop_bw||by>=prop_bh)return;
   int bin=by*prop_bw+bx; next[index]=heads[bin]; heads[bin]=index;
 }
+static V3 ov_at(float th,float d,float up){ float ux=cosf(th)/OV_A,uz=sinf(th)/OV_B,l=sqrtf(ux*ux+uz*uz),x=OV_X+OV_A*cosf(th)+ux/l*d,z=OV_Z+OV_B*sinf(th)+uz/l*d;
+  return v3(x-OV_X,ground_y(x,z)+up,z-OV_Z); }
+/* quad from a ring of inner points to the next ring outward, wound to face up */
+static void ov_band(Mesh*m,float t0,float t1,float d0,float u0,float d1,float u1,uint32_t col){ m_quad(m,ov_at(t0,d0,u0),ov_at(t0,d1,u1),ov_at(t1,d1,u1),ov_at(t1,d0,u0),col,0); }
+static void build_oval(void){
+  static const float across[7]={-7.5f,-4.6f,-1.8f,1.0f,3.8f,6.2f,8.6f};
+  static const uint8_t clay[6][3]={{132,84,52},{104,66,42},{112,70,44},{124,78,48},{140,90,56},{150,100,64}};   /* dark groove low, loose cushion up top */
+  uint32_t conc=RGBA(214,212,204,255),conc2=RGBA(188,186,180,255),steel=RGBA(96,102,110,255),red=RGBA(170,44,38,255);
+  const int N=96;
+  for(int i=0;i<N;i++){ float t0=6.2831853f*i/N,t1=6.2831853f*(i+1)/N; unsigned h=(unsigned)i*2654435761u;
+    for(int k=0;k<6;k++){ int j=(int)((h>>(k*4))&7)-3; ov_band(&oval_m,t0,t1,across[k],0.16f,across[k+1],0.16f,RGBA(clay[k][0]+j,clay[k][1]+j,clay[k][2]+j,255)); }
+    ov_band(&oval_m,t0,t1,8.6f,0.12f,15.0f,0.08f,RGBA(78,104,56,255));                                       /* grass bank behind the wall */
+    V3 mid=ov_at((t0+t1)*0.5f,OV_WALL_OUT,0); if(!oval_gap(mid.x+OV_X,mid.z+OV_Z)){                          /* outer concrete wall and catch fence */
+      ov_band(&oval_m,t0,t1,7.6f,0.1f,7.6f,1.15f,i&1?conc:conc2); ov_band(&oval_m,t0,t1,7.6f,1.15f,8.1f,1.15f,conc); ov_band(&oval_m,t0,t1,8.1f,1.15f,8.1f,0.1f,conc2);
+      ov_band(&oval_m,t0,t1,7.62f,0.72f,7.62f,0.9f,red);
+      if(!(i&1)){ V3 p=ov_at(t0,7.9f,1.1f); m_box(&oval_m,p,v3(0.16f,2.1f,0.16f),steel); }
+      ov_band(&oval_m,t0,t1,7.9f,2.1f,7.9f,2.18f,steel); ov_band(&oval_m,t0,t1,7.9f,3.05f,7.9f,3.13f,steel); }
+    mid=ov_at((t0+t1)*0.5f,-OV_WALL_IN,0); if(!oval_gap(mid.x+OV_X,mid.z+OV_Z)){                             /* infield barriers */
+      ov_band(&oval_m,t0,t1,-8.45f,0.05f,-8.3f,0.8f,conc2); ov_band(&oval_m,t0,t1,-8.3f,0.8f,-8.05f,0.8f,conc); ov_band(&oval_m,t0,t1,-8.05f,0.8f,-7.9f,0.05f,conc); } }
+}
+
 static void build_props(void){
   trees=malloc(sizeof(P2)*9000); lamps=malloc(sizeof(P2)*3000);
   prop_bw=(MAP_W+PROP_BIN_TILES-1)/PROP_BIN_TILES; prop_bh=(MAP_H+PROP_BIN_TILES-1)/PROP_BIN_TILES;
@@ -113,6 +134,7 @@ static void build_props(void){
   m_tube(&tree_m,v3(0,0,0),v3(0,2.6f,0),0.18f,0.12f,RGBA(86,60,40,255),6,1);
   m_blob(&tree_m,v3(0,3.8f,0),v3(1.7f,1.6f,1.7f),RGBA(56,110,46,255),5,8); m_blob(&tree_m,v3(0.6f,4.6f,0.3f),v3(1.2f,1.1f,1.2f),RGBA(70,128,56,255),4,8); m_blob(&tree_m,v3(-0.7f,4.3f,-0.4f),v3(1.1f,1.0f,1.1f),RGBA(48,98,42,255),4,8);
   m_tube(&lamp_m,v3(0,0,0),v3(0,5.6f,0),0.06f,0.045f,RGBA(50,52,58,255),6,1); m_tube(&lamp_m,v3(0,5.6f,0),v3(0.9f,5.9f,0),0.04f,0.04f,RGBA(50,52,58,255),5,1); m_box(&lamp_m,v3(0.95f,5.82f,0),v3(0.5f,0.1f,0.22f),RGBA(70,72,80,255)); m_box(&lamp_m,v3(0.95f,5.74f,0),v3(0.4f,0.04f,0.16f),RGBA(255,236,170,255));
+  build_oval(); mesh_trim(&oval_m);
   /* Synthetic short-track venue dressing, positioned around the Speedway
    * landmark rather than baked into the road/terrain raster. All dimensions
    * are metres; keep the oval itself and its access spur unobstructed. */
@@ -201,6 +223,19 @@ static int car_hits_solid(const Car*c){ float s=sinf(c->yaw),co=cosf(c->yaw); fl
 /* Read the four tyre contact heights so cars follow the LiDAR road surface
  * instead of remaining visually level while their centre moves over hills.
  * Keep the response bounded: isolated DEM spikes should not flip a vehicle. */
+/* a car against the speedway walls slides along them: push it back and turn it down the wall */
+static void oval_scrape(Car*c,V3 old,float dt){
+  float od,nx,nz; if(!oval_offset(old.x,old.z,&od,0,0)) return;
+  float lo=-1e9f,hi=1e9f; if(od>OV_WALL_OUT) lo=OV_WALL_OUT+1.4f; else if(od<-OV_WALL_IN) hi=-OV_WALL_IN-1.4f; else { lo=-OV_WALL_IN+1.3f; hi=OV_WALL_OUT-1.3f; }
+  float push=0,px=0,pz=0;
+  for(int k=-1;k<=1;k++){ float x=c->p.x+sinf(c->yaw)*1.7f*k,z=c->p.z+cosf(c->yaw)*1.7f*k,d; if(oval_gap(x,z)||!oval_offset(x,z,&d,&nx,&nz)) continue;
+    float e=d>hi?hi-d:d<lo?lo-d:0; if(fabsf(e)>fabsf(push)){ push=e; px=nx; pz=nz; } }
+  if(push==0) return;
+  c->p.x+=px*push; c->p.z+=pz*push;
+  float fx=sinf(c->yaw),fz=cosf(c->yaw),into=fabsf((fx*px+fz*pz)*c->v),tx=-pz,tz=px; if(fx*tx+fz*tz<0){ tx=-tx; tz=-tz; }
+  float want=atan2f(tx,tz),dy=want-c->yaw; while(dy>3.14159f)dy-=6.2831853f; while(dy<-3.14159f)dy+=6.2831853f; c->yaw+=dy*fminf(1.0f,dt*6.0f);
+  c->v-=c->v*fminf(1.0f,dt*0.8f);
+  if(into>7.0f){ c->hp-=into*0.15f; shake=0.2f; if(c->ai==AI_PLAYER) sfx_play(SFX_CRASH,fminf(1.0f,into/20.0f)); } }
 static void car_surface_attitude(const Car*c,float*pitch,float*roll){
   float sn=sinf(c->yaw),cs=cosf(c->yaw);
   float front_x=c->p.x+sn*2.05f,front_z=c->p.z+cs*2.05f;
@@ -238,7 +273,8 @@ static void step_car(Car*c,float dt,float thr,float brk,float steer_in,float hb)
    * because yaw is driven by signed vehicle velocity. */
   float yr=c->v/3.15f*tanf(c->steer); if(hb>0) yr*=1.35f; c->yaw+=yr*dt;
   V3 old=c->p; c->p.x+=sinf(c->yaw)*c->v*dt; c->p.z+=cosf(c->yaw)*c->v*dt;
-  if(car_hits_solid(c)){ c->p=old; if(fabsf(c->v)>6){ c->hp-=fabsf(c->v)*0.6f; shake=0.3f; if(c->ai==AI_PLAYER) sfx_play(SFX_CRASH,fminf(1.0f,fabsf(c->v)/25.0f)); if(c->ai==AI_PLAYER){ pl.hp-=fabsf(c->v)*0.35f; peds_flee_from(c->p,9.0f,4.0f); } } c->v*=-0.25f; }
+  oval_scrape(c,old,dt); oval_walls_off=1; int hit=car_hits_solid(c); oval_walls_off=0;
+  if(hit){ c->p=old; if(fabsf(c->v)>6){ c->hp-=fabsf(c->v)*0.6f; shake=0.3f; if(c->ai==AI_PLAYER) sfx_play(SFX_CRASH,fminf(1.0f,fabsf(c->v)/25.0f)); if(c->ai==AI_PLAYER){ pl.hp-=fabsf(c->v)*0.35f; peds_flee_from(c->p,9.0f,4.0f); } } c->v*=-0.25f; }
   c->p.y=ground_y(c->p.x,c->p.z);
   float terrain_pitch=0.0f,terrain_roll=0.0f;
   car_surface_attitude(c,&terrain_pitch,&terrain_roll);
@@ -377,10 +413,6 @@ int game_debug_car_collision_test(void){
 }
 #endif
 /* Middle Road Speedway: the dirt oval in the map, centre and half-widths in metres. Cars run it anticlockwise, like a real short track. */
-#define OV_X 1055.0f
-#define OV_Z 4075.0f
-#define OV_A 42.0f
-#define OV_B 80.0f
 #define OV_LAPS 3
 static int race_go;   /* 0 while the field waits for the green flag */
 static float oval_angle(V3 p){ return atan2f((p.z-OV_Z)/OV_B,(p.x-OV_X)/OV_A); }
@@ -396,6 +428,7 @@ static void racer_step(Car*c,float dt){
   float turn=2.2f*dt; c->yaw+=d>turn?turn:d<-turn?-turn:d; c->steer=fmaxf(-1,fminf(1,d*2));
   float th2=th-16.0f/ds,ds2=hypotf(OV_A*sinf(th2),OV_B*cosf(th2)),rad=ds2*ds2*ds2/(OV_A*OV_B),top=fminf(c->wait,sqrtf(17.0f*rad));
   c->v+=fmaxf(-18.0f*dt,fminf(9.0f*dt,top-c->v)); c->p.x+=sinf(c->yaw)*c->v*dt; c->p.z+=cosf(c->yaw)*c->v*dt; c->p.y=ground_y(c->p.x,c->p.z); c->spin+=c->v*dt*2.8f;
+  { float pi_=0,ro=0; car_surface_attitude(c,&pi_,&ro); c->pitch=pi_; c->roll=ro; }
   oval_track(c->p,&c->shoot,&c->t); }
 static void car_ai(Car*c,float dt){
   if(c->ai==AI_RACER){ racer_step(c,dt); return; }
@@ -999,6 +1032,7 @@ void game_frame(const Pad*p,float dt){
     if(dx*dx+dz*dz<360.0f*360.0f){
       float M[16]; mat_trans(M,sx,ground_y(sx,sz),sz);
       mesh_draw(&speedway_m,M,amb,1,1,1);
+      mat_trans(M,OV_X,0,OV_Z); mesh_draw(&oval_m,M,amb,1,1,1);
     }
     break;
   }

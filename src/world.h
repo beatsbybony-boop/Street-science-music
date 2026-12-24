@@ -27,6 +27,17 @@ int  tile_walk(int tx,int ty);
 const char *street_name_at(float x,float z);
 int  solid_at(float x,float z);
 int  business_front(const char*key,float*x,float*z);
+/* Middle Road Speedway: the dirt oval in the map (centre and half-widths in metres), banked and walled after Port Royal Speedway */
+#define OV_X 1055.0f
+#define OV_Z 4075.0f
+#define OV_A 42.0f
+#define OV_B 80.0f
+#define OV_WALL_OUT 7.8f   /* concrete wall, metres outside the racing centre line */
+#define OV_WALL_IN  8.2f   /* barriers, metres inside it */
+int   oval_offset(float x,float z,float*d,float*nx,float*nz);  /* near the oval: offset from the centre line (+ outward) and the outward direction */
+float oval_bank(float x,float z);
+int   oval_gap(float x,float z);   /* where the access road goes through the walls */
+extern int oval_walls_off;         /* set while testing cars, which scrape along the walls instead of stopping dead */
 float ground_y(float x,float z);
 float building_h(int tx,int ty);
 void sky_color(uint32_t*top,uint32_t*horizon);

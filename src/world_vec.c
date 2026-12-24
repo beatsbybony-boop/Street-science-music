@@ -336,7 +336,22 @@ static void bridge_prep(void){ if(bridge_ready) return; bridge_ready=1;
       float t=(cx*dx+cz*dz)/l2; if(t<0)t=0; if(t>1)t=1;
       float ox=cx-dx*t,oz=cz-dz*t; if(ox*ox+oz*oz>pad*pad) continue;
       int c=j*DEM_N+i; bridge_cell[c>>3]|=1<<(c&7); } } }
-float ground_y(float x,float z){
+int oval_walls_off;
+int oval_offset(float x,float z,float*d,float*nx,float*nz){
+  float dx=x-OV_X,dz=z-OV_Z; if(fabsf(dx)>OV_A+18||fabsf(dz)>OV_B+18) return 0;
+  float th=atan2f(dz/OV_B,dx/OV_A),c=cosf(th),s=sinf(th),ux=c/OV_A,uz=s/OV_B,l=sqrtf(ux*ux+uz*uz); ux/=l; uz/=l;
+  *d=(dx-OV_A*c)*ux+(dz-OV_B*s)*uz; if(nx){ *nx=ux; *nz=uz; } return 1; }
+/* progressive banking: about 5 degrees down the straights and 16 in the turns, steeper the higher you run */
+float oval_bank(float x,float z){
+  float d; if(!oval_offset(x,z,&d,0,0)||d<=-7.5f||d>=15.0f) return 0;
+  float s=sinf(atan2f((z-OV_Z)/OV_B,(x-OV_X)/OV_A)),t=0.087f+0.20f*s*s,u=fminf(d+7.5f,15.0f),h=t*u*(0.7f+0.3f*u/15.0f);
+  if(d>8.6f) h*=(15.0f-d)/6.4f; return h; }
+int oval_gap(float x,float z){ float ax=1097.0f,az=4075.0f,dx=981.2f-ax,dz=4228.8f-az,t=((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz); if(t<0||t>1) return 0; return hypotf(x-ax-dx*t,z-az-dz*t)<6.0f; }
+static int oval_wall_at(float x,float z){ float d; if(!oval_offset(x,z,&d,0,0)) return 0; if(fabsf(d-OV_WALL_OUT)>0.45f&&fabsf(d+OV_WALL_IN)>0.45f) return 0; return !oval_gap(x,z); }
+static float base_y(float x,float z);
+float ground_y(float x,float z){ return base_y(x,z)+oval_bank(x,z); }
+/* the ground mesh is built from base_y: the banked surface is its own mesh laid over it */
+static float base_y(float x,float z){
   float h=terrain_y(x,z);
   if(!bridge_ready) bridge_prep();
   { int i=(int)(x/DEM_STEP),j=(int)(z/DEM_STEP); if(i<0||j<0||i>=DEM_N||j>=DEM_N) return h; int c=j*DEM_N+i; if(!(bridge_cell[c>>3]>>(c&7)&1)) return h; }
@@ -359,7 +374,7 @@ static int parapet_at(float x,float z){
     float deck=br->ha+(br->hb-br->ha)*t; if(deck-terrain_y(x,z)>1.2f) return 1; }
   return 0; }
 int solid_at(float x,float z){ int tx=(int)floorf(x/TS),ty=(int)floorf(z/TS); if(!inb(tx,ty)) return 1; int g=MAP_GROUND(tx,ty);
-  if(parapet_at(x,z)) return 1; if(g==T_ROAD||g==T_DIRT_TRACK) return 0; if(g==T_WATER0) return 1; return bld_at(x,z)>=0; }
+  if(parapet_at(x,z)) return 1; if(!oval_walls_off&&oval_wall_at(x,z)) return 1; if(g==T_ROAD||g==T_DIRT_TRACK) return 0; if(g==T_WATER0) return 1; return bld_at(x,z)>=0; }
 const char *street_name_at(float x,float z){
   int cx=(int)(x/CH),cz=(int)(z/CH); float best=14.0f*14.0f; int name=0;
   for(int j=cz-1;j<=cz+1;j++)for(int i=cx-1;i<=cx+1;i++){ if(i<0||j<0||i>=NCH||j>=NCH) continue;
@@ -371,10 +386,10 @@ const char *street_name_at(float x,float z){
 typedef struct { Vtx*v; int n,cap; int gnd,dev; float lift; } Bk;
 static Vtx bk_discard[6];
 static Vtx* bk_add(Bk*b,int k){ if(k>6) k=6; if(b->n+k>b->cap){ int nc=b->cap?b->cap*2:256; while(nc<b->n+k)nc*=2; Vtx*nv=realloc(b->v,nc*sizeof(Vtx)); if(!nv){ free(b->v); b->v=NULL; b->cap=0; b->n=0; return bk_discard; } b->v=nv; b->cap=nc; } Vtx*r=b->v+b->n; b->n+=k; return r; }
-static float curve_lift(float x,float z){ float h=ground_y(x,z),d=5.0f;
+static float curve_lift(float x,float z){ float h=base_y(x,z),d=5.0f;
   float c=(ground_y(x+d,z)+ground_y(x-d,z)+ground_y(x,z+d)+ground_y(x,z-d))*0.25f-h; if(c<0)c=-c; c*=0.6f; return c>0.5f?0.5f:c; }
 static void tri(Bk*b,V3 a,V3 bb,V3 c,uint32_t col,float uvs){
-  if(b->gnd){ a.y+=ground_y(a.x,a.z); bb.y+=ground_y(bb.x,bb.z); c.y+=ground_y(c.x,c.z);
+  if(b->gnd){ a.y+=base_y(a.x,a.z); bb.y+=base_y(bb.x,bb.z); c.y+=base_y(c.x,c.z);
     if(b->lift>0&&b->dev){ /* painted layers ride a little higher where the ground curves; a function of position only, so shared corners never crack */
       a.y+=b->lift+curve_lift(a.x,a.z); bb.y+=b->lift+curve_lift(bb.x,bb.z); c.y+=b->lift+curve_lift(c.x,c.z); }
     else if(b->lift>0){ a.y+=b->lift; bb.y+=b->lift; c.y+=b->lift; } }
