@@ -55,21 +55,29 @@ static float v8(V8*e,float rev,float detune){ float f=(62.0f+rev*330.0f)*detune;
   x=x*2.4f/(1.0f+fabsf(x*2.4f)); e->lp+=(0.18f+0.4f*rev)*(x-e->lp); return e->lp; }
 /* n stereo frames at 44100 Hz */
 static void sfx_mix(short*out,int n){
-  static float ep,ep2,sp,lfo,es,ss,ey; static V8 me,p1,p2; static float on,rv,pk,pv,pan,cr,clo,chi,swell;
+  static float s_ep,s_ep2,s_sp,s_lfo,s_es,s_ss,s_ey; static V8 me,p1,p2; static float on,rv,pk,pv,pan,cr,clo,chi,swell;
   while(q_t!=q_h){ int id=q_id[q_t]; float v=q_vol[q_t]; q_t=(q_t+1)&15; if(id==SFX_CHEER){ cheer_t=0; cheer_v=v; continue; } if(id==SFX_BEEP||id==SFX_GO||id==SFX_BELL||id==SFX_FLAG){ jing=id; jing_t=0; jing_v=v; continue; } if(id<0||id>=SFX_N||!sfx_len[id]) continue; int k=0,best=0; float bp=-1; for(k=0;k<10;k++){ if(vc[k].vol<=0){ best=k; bp=1e9f; break; } if(vc[k].pos>bp){ bp=vc[k].pos; best=k; } } vc[best].id=id; vc[best].pos=0; vc[best].vol=v*sfx_gain[id]; }
   float master=g_sfxvol/10.0f; float et=g_eng, st=g_sir, ot=r_on, rt=r_rev, kt=r_pack, vt=r_prev, nt=r_pan, ct=r_crowd;
+  /* work on locals: these change 44100 times a second */
+  float ep=s_ep,ep2=s_ep2,sp=s_sp,lfo=s_lfo,es=s_es,ss=s_ss,ey=s_ey;
+  /* race levels move once per block, and snap to zero so they never decay into denormals */
+  on+=(ot-on)*0.34f; rv+=(rt-rv)*0.23f; pk+=(kt-pk)*0.14f; pv+=(vt-pv)*0.14f; pan+=(nt-pan)*0.14f; cr+=(ct-cr)*0.05f;
+  if(ot==0&&on<0.01f) on=0; if(kt==0&&pk<0.01f) pk=0; if(ct==0&&cr<0.01f) cr=0;
+  int live=0; for(int k=0;k<10;k++) if(vc[k].vol>0) live=1;
   for(int i=0;i<n;i++){ float m=0;
-    for(int k=0;k<10;k++) if(vc[k].vol>0){ int p=(int)vc[k].pos; if(p>=sfx_len[vc[k].id]){ vc[k].vol=0; continue; } m+=sfx_buf[vc[k].id][p]*vc[k].vol/32768.0f; vc[k].pos+=0.5f; }
-    es+=(et-es)*0.0003f; ss+=(st-ss)*0.0005f; on+=(ot-on)*0.0008f; rv+=(rt-rv)*0.0005f; pk+=(kt-pk)*0.0003f; pv+=(vt-pv)*0.0003f; pan+=(nt-pan)*0.0003f; cr+=(ct-cr)*0.0001f;
+    if(live) for(int k=0;k<10;k++) if(vc[k].vol>0){ int p=(int)vc[k].pos; if(p>=sfx_len[vc[k].id]){ vc[k].vol=0; continue; } m+=sfx_buf[vc[k].id][p]*vc[k].vol/32768.0f; vc[k].pos+=0.5f; }
+    es+=(et-es)*0.0003f; ss+=(st-ss)*0.0005f;
     if(es>0.01f){ float fr=26+es*95; ep+=fr/44100.0f; if(ep>1) ep-=1; ep2+=fr*2.01f/44100.0f; if(ep2>1) ep2-=1; ey+=0.3f*(rnd()-ey); m+=((ep*2-1)*0.5f+(ep2<0.5f?0.5f:-0.5f)*0.35f+ey*0.4f)*0.16f*(0.35f+es*0.65f); }
     if(ss>0.01f){ lfo+=0.7f/44100.0f; if(lfo>1) lfo-=1; float f=780+(lfo<0.5f?lfo*2:2-lfo*2)*420; sp+=f/44100.0f; if(sp>1) sp-=1; float w=sinf(sp*6.2831853f); m+=(w+0.3f*sinf(sp*12.566f))*0.16f*ss; }
     if(jing>=0) m+=jingle();
-    m+=cheering();
+    if(cheer_t<=2.0f) m+=cheering();
     float l=m,r=m;
     if(on>0.01f){ float mine=v8(&me,rv,1.0f)*(0.20f+0.14f*rv)*on; l+=mine; r+=mine;
       if(pk>0.01f){ float o=(v8(&p1,pv,1.07f)+v8(&p2,pv*0.92f,0.93f))*0.17f*pk; l+=o*(1.0f-0.7f*pan); r+=o*(1.0f+0.7f*pan); } }
     if(cr>0.01f){ float x=rnd(); clo+=0.16f*(x-clo); chi+=0.025f*(clo-chi); swell+=0.33f/44100.0f; if(swell>1) swell-=1; float c=(clo-chi)*cr*(0.17f+0.05f*(swell<0.5f?swell*2:2-swell*2)); l+=c; r+=c; }
-    l*=master; r*=master; if(l>0.95f) l=0.95f; if(l<-0.95f) l=-0.95f; if(r>0.95f) r=0.95f; if(r<-0.95f) r=-0.95f; out[i*2]=(short)(l*32000); out[i*2+1]=(short)(r*32000); } }
+    l*=master; r*=master; if(l>0.95f) l=0.95f; if(l<-0.95f) l=-0.95f; if(r>0.95f) r=0.95f; if(r<-0.95f) r=-0.95f; out[i*2]=(short)(l*32000); out[i*2+1]=(short)(r*32000); }
+  if(et==0&&es<0.005f) es=0; if(st==0&&ss<0.005f) ss=0;
+  s_ep=ep; s_ep2=ep2; s_sp=sp; s_lfo=lfo; s_es=es; s_ss=ss; s_ey=ey; }
 #ifdef __PSP__
 #include <pspkernel.h>
 #include <pspaudio.h>
