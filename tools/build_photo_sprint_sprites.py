@@ -14,9 +14,9 @@ from rembg import remove, new_session
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets/vehicles/sprint-cars/photo-sprites"
 SOURCES = [
-    {"id":"mello-42","driver":"Kyle Petty","number":"42","url":"https://images.launchbox-app.com/914a23d7-c93a-479e-b90e-dde1893bb1b3.jpg","source":"LaunchBox image archive","note":"Actual Mello Yello #42 stock-car reference; not a sprint car."},
+    {"id":"mello-42","driver":"Kyle Petty","number":"42","url":"https://storage.googleapis.com/hippostcard/p/6f20a5c1666a8df968fe48387b49c6b9-800.jpg","source":"HipPostcard racing photo archive","note":"Actual on-track Mello Yello #42 stock-car reference; not a sprint car."},
     {"id":"larson-57","driver":"Kyle Larson","number":"57","url":"https://staticg.sportskeeda.com/editor/2025/07/7a1a4-17529532477994-1920.jpg","source":"Sportskeeda","note":"Actual #57 sprint-car photo reference."},
-    {"id":"macri-39m","driver":"Anthony Macri","number":"39M","url":"https://s.yimg.com/ny/api/res/1.2/YZJVJhRlcp3l90JHgT2GXw--/YXBwaWQ9aGlnaGxhbmRlcjt3PTk2MDtoPTY0MDtjZj13ZWJw/https%3A/media.zenfs.com/en/pennlive_com_articles_353/f5efda02b2b8e21397117ac830b2e384","source":"PennLive / Yahoo image CDN","note":"Actual #39M sprint-car photo reference."},
+    {"id":"macri-39m","driver":"Anthony Macri","number":"39M","url":"https://pbs.twimg.com/media/HCc-pN3a8AAaIk1.jpg","source":"Macri Motorsports official X account photo","note":"Actual #39M sprint-car photo reference."},
     {"id":"dietrich-48","driver":"Danny Dietrich","number":"48","url":"https://cdn.myracepass.com/images/v2/s1280x640-wN86rEqW4Fx1155598.jpg","source":"MyRacePass","note":"Actual #48 Weikert's sprint-car photo reference."},
     {"id":"deitz-23","driver":"Chase Dietz","number":"23","url":"https://chasedietzracing.com/cdn/shop/files/93D53A1A-B639-430A-BDF4-67FFD4086E16_1_102_o.jpg?v=1779396740&width=2000","source":"Chase Dietz Racing","note":"Actual #23 sprint-car photo reference."},
     {"id":"day-14","driver":"Corey Day","number":"14","url":"https://i0.wp.com/speedsport.com/wp-content/uploads/2025/08/DMP_4293.jpg?fit=1200%2C762&ssl=1","source":"SPEED SPORT","note":"Actual #14 sprint-car photo reference."},
