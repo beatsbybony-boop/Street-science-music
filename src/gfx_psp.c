@@ -63,7 +63,7 @@ int gfx_tex_static16(int w,int h,const uint16_t*px){
 int gfx_tex_static8(int w,int h,const uint8_t*px,const uint32_t*pal){
   if(ntx>=128||!px||!pal) return -1;
   Tex*t=&tx[ntx]; t->w=w;t->h=h;t->rep=0; t->px=(uint32_t*)px; t->pal=pal; sceKernelDcacheWritebackRange((void*)px,w*h); sceKernelDcacheWritebackRange((void*)pal,1024); return ntx++; }
-void gfx_tex_update8(int id,const uint8_t*px,const uint32_t*pal){ if(id<0||id>=ntx) return; sceKernelDcacheWritebackRange((void*)px,tx[id].w*tx[id].h); sceKernelDcacheWritebackRange((void*)pal,1024); sceGuTexFlush(); }
+void gfx_tex_update8(int id,const uint8_t*px,const uint32_t*pal){ if(id<0||id>=ntx) return; tx[id].px=(uint32_t*)px; sceKernelDcacheWritebackRange((void*)px,tx[id].w*tx[id].h); sceKernelDcacheWritebackRange((void*)pal,1024); sceGuTexFlush(); }
 void gfx_tex(int id){
   cur=id;
   if(id<0||id>=ntx){ sceGuDisable(GU_TEXTURE_2D); return; }

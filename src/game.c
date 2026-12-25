@@ -1,3 +1,5 @@
+#include <malloc.h>
+#include <stdlib.h>
 #include "world.h"
 #include "model.h"
 #include "sprint.h"
@@ -967,19 +969,22 @@ static void do_menu_input(const Pad*p,float dt){ cam_yaw+=dt*0.12f;
     else if(menu_sel==1) new_run(1);
     else if(menu_sel==2){ opt_ret=5; opt_sel=0; state=6; }
     else { menu_pw=1; cheat_len=0; cheat_buf[0]=0; cheat_ltr=0; state=4; } } }
+int world_drop_chunk(void);
 /* ---------------- town map: the whole of Lewistown, numbered markers and a key ---------------- */
-#define MAP_TEX 512
-static uint8_t map_px[MAP_TEX*MAP_TEX] __attribute__((aligned(16)));
+#define MAP_TEX 256
+static uint8_t*map_px;   /* held only while the map is open: the town needs the memory */
 static const uint32_t map_pal[256] __attribute__((aligned(16)))={ RGBA(20,24,34,255),RGBA(130,130,134,255),RGBA(64,104,64,255),RGBA(150,100,70,255),RGBA(96,86,108,255),RGBA(60,100,170,255),RGBA(225,220,190,255) };
 static int map_tex=-1, map_zoom, map_sel, pause_sel; static float map_cx=MAP_W*TS*0.5f, map_cz=MAP_H*TS*0.5f, map_step; static float map_hx=-1, map_hz, map_hs;
 static const float MAP_SPAN[3]={MAP_W*TS,1700.0f,520.0f};
 static int map_class(int x,int y){ if(x<0||y<0||x>=MAP_W||y>=MAP_H) return 0; if(MAP_HT(x,y)) return 4; if(tile_road(x,y)) return 6; if(tile_water(x,y)) return 5; int gg=MAP_GROUND(x,y); if(gg==T_GRASS||gg==T_PARK||gg==T_TURF_A||gg==T_TURF_B) return 2; if(gg==T_RAIL) return 3; return 1; }
 static void map_paint(float x0,float z0,float span){   /* each pixel takes the most telling thing under it: road, water, rail, building, grass */
-  float px=span/MAP_TEX; int n=(int)(px/TS+0.5f); if(n<1) n=1; if(n>3) n=3;
+  float px=span/MAP_TEX; int n=(int)(px/TS+0.5f); if(n<1) n=1; if(n>4) n=4;
   for(int j=0;j<MAP_TEX;j++)for(int i=0;i<MAP_TEX;i++){ int best=0; for(int b=0;b<n;b++)for(int a=0;a<n;a++){ int c=map_class((int)((x0+(i+(a+0.5f)/n)*px)/TS),(int)((z0+(j+(b+0.5f)/n)*px)/TS)); if(c>best) best=c; } map_px[j*MAP_TEX+i]=(uint8_t)best; } }
 /* the view, kept inside the world */
 static void map_view(float*x0,float*z0,float*span){ float s=MAP_SPAN[map_zoom], lim=MAP_W*TS-s; float a=map_cx-s*0.5f,b=map_cz-s*0.5f; if(a<0)a=0; if(a>lim)a=lim; if(b<0)b=0; if(b>lim)b=lim; *x0=a; *z0=b; *span=s; }
-static void map_refresh(void){ float x0,z0,s; map_view(&x0,&z0,&s); if(map_tex>=0&&x0==map_hx&&z0==map_hz&&s==map_hs) return; map_paint(x0,z0,s); map_hx=x0; map_hz=z0; map_hs=s;
+static void map_close(void){ free(map_px); map_px=NULL; state=0; }
+static void map_refresh(void){ float x0,z0,s; map_view(&x0,&z0,&s); if(map_px&&x0==map_hx&&z0==map_hz&&s==map_hs) return;
+  if(!map_px){ while(!(map_px=memalign(16,MAP_TEX*MAP_TEX))) if(!world_drop_chunk()) return; } map_paint(x0,z0,s); map_hx=x0; map_hz=z0; map_hs=s;
   if(map_tex<0) map_tex=gfx_tex_static8(MAP_TEX,MAP_TEX,map_px,map_pal); else gfx_tex_update8(map_tex,map_px,map_pal); }
 typedef struct { const char*name; V3 p; uint32_t col; } MapMark;
 static int map_marks(MapMark*m){
@@ -998,7 +1003,7 @@ static int map_marks(MapMark*m){
   #undef TILE
   return n; }
 static void do_map_input(const Pad*p,float dt){ MapMark m[20]; int n=map_marks(m);
-  if(p->pressed&(B_CIRCLE|B_START|B_SELECT)){ state=0; return; }
+  if(p->pressed&(B_CIRCLE|B_START|B_SELECT)){ map_close(); return; }
   if(p->pressed&(B_UP|B_DOWN)){ map_sel+=(p->pressed&B_DOWN)?1:-1; if(map_sel<0) map_sel=n-1; if(map_sel>=n) map_sel=0; map_cx=m[map_sel].p.x; map_cz=m[map_sel].p.z; sfx_play(SFX_CLICK,0.6f); }
   if((p->pressed&(B_R|B_CROSS))&&map_zoom<2){ map_zoom++; map_cx=m[map_sel].p.x; map_cz=m[map_sel].p.z; sfx_play(SFX_CLICK,0.8f); }
   if((p->pressed&(B_L|B_SQUARE))&&map_zoom>0){ map_zoom--; sfx_play(SFX_CLICK,0.8f); }
@@ -1009,7 +1014,7 @@ static void do_map_input(const Pad*p,float dt){ MapMark m[20]; int n=map_marks(m
 static void draw_map(float t){ MapMark m[20]; int n=map_marks(m); if(map_sel>=n) map_sel=0; map_refresh(); float x0,z0,span; map_view(&x0,&z0,&span);
   const float X=4,Y=4,S=264;
   draw_rect(0,0,SCR_W,SCR_H,RGBA(10,10,20,255));
-  { Vtx*v=gfx_alloc(6); if(v){ uint32_t w=RGBA(255,255,255,255); v[0]=(Vtx){0,0,w,X,Y,0}; v[1]=(Vtx){1,0,w,X+S,Y,0}; v[2]=(Vtx){1,1,w,X+S,Y+S,0}; v[3]=v[0]; v[4]=v[2]; v[5]=(Vtx){0,1,w,X,Y+S,0}; gfx_tex(map_tex); gfx_tris(v,6); } }
+  { Vtx*v=gfx_alloc(6); if(v){ uint32_t w=RGBA(255,255,255,255); v[0]=(Vtx){0,0,w,X,Y,0}; v[1]=(Vtx){1,0,w,X+S,Y,0}; v[2]=(Vtx){1,1,w,X+S,Y+S,0}; v[3]=v[0]; v[4]=v[2]; v[5]=(Vtx){0,1,w,X,Y+S,0}; gfx_tex(map_px?map_tex:-1); gfx_tris(v,6); } }
   /* badges push each other apart where places crowd together; a line leads back to the true spot */
   float ax[20],ay[20],bx[20],by[20]; int on[20];
   for(int i=0;i<n;i++){ ax[i]=X+(m[i].p.x-x0)/span*S; ay[i]=Y+(m[i].p.z-z0)/span*S; on[i]=ax[i]>=X&&ax[i]<=X+S&&ay[i]>=Y&&ay[i]<=Y+S; bx[i]=ax[i]; by[i]=ay[i]; }

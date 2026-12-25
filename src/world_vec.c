@@ -1113,6 +1113,8 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empt
   gfx_static_ready(dst->buf,total);
 }
 
+/* for anyone who needs memory for a moment: let go of the least recently drawn piece of town */
+int world_drop_chunk(void){ frame_no++; return drop_oldest(NULL); }
 static Chunk* get_chunk(int cx,int cz,int lod,int tk,int*budget){
   int key=((cz*NCH+cx)*2+lod)*16+tk; Chunk*c=NULL,*old=NULL;
   for(int i=0;i<NCACHE;i++){ Chunk*k=&cache[i]; if(k->used&&k->key==key){c=k;break;} if(!old||(old->used&&(!k->used||k->used<old->used))) old=k; }

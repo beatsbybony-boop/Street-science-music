@@ -12,16 +12,18 @@ static void gen(int id,float secs,float decay,float lp,float f0,float f1,float t
   float y=0,ph=0; for(int i=0;i<n;i++){ float t=(float)i/SR, e=expf(-t*decay); y+=lp*(rnd()-y); float fr=f0+(f1-f0)*(t/secs); ph+=6.2831853f*fr/SR;
     float v=(y*noise+sinf(ph)*thump)*e; if(t<0.002f) v*=t/0.002f; if(v>1)v=1; if(v<-1)v=-1; b[i]=(short)(v*30000); }
   sfx_buf[id]=b; sfx_len[id]=n; sfx_gain[id]=gain; }
-static short*sfx_alloc(int id,float secs,float gain){ int n=(int)(secs*SR); if(n>MAXLEN) n=MAXLEN; short*b=(short*)malloc(n*sizeof(short)); if(!b){ sfx_len[id]=0; return 0; } sfx_buf[id]=b; sfx_len[id]=n; sfx_gain[id]=gain; return b; }
-/* the sounds of race night that a swept tone cannot make */
-static void gen_race(void){
-  short*b; int n;
-  if((b=sfx_alloc(SFX_CHEER,2.0f,0.9f))){ n=sfx_len[SFX_CHEER]; float lo=0,hi=0; for(int i=0;i<n;i++){ float t=(float)i/SR, e=(t<0.35f?t/0.35f:expf(-(t-0.35f)*1.5f)); float x=rnd(); lo+=0.28f*(x-lo); hi+=0.05f*(lo-hi);
-      float v=(lo-hi)*(1.0f+0.35f*sinf(t*41.0f)*sinf(t*7.3f))*e*1.8f; if(v>1)v=1; if(v<-1)v=-1; b[i]=(short)(v*30000); } }
-  if((b=sfx_alloc(SFX_BELL,1.4f,0.7f))){ n=sfx_len[SFX_BELL]; for(int i=0;i<n;i++){ float t=(float)i/SR, u=fmodf(t,0.28f), e=expf(-u*9.0f)*(t<1.12f?1.0f:expf(-(t-1.12f)*12.0f));
-      b[i]=(short)((sinf(6.2831853f*1046.0f*t)*0.6f+sinf(6.2831853f*1568.0f*t)*0.3f+sinf(6.2831853f*2637.0f*t)*0.15f)*e*26000); } }
-  if((b=sfx_alloc(SFX_FLAG,1.3f,0.6f))){ n=sfx_len[SFX_FLAG]; static const float nt[4]={523,659,784,1047}; for(int i=0;i<n;i++){ float t=(float)i/SR; int k=(int)(t/0.16f); if(k>3)k=3; float u=t-k*0.16f, e=k<3?expf(-u*6.0f):expf(-u*2.5f); if(u<0.005f) e*=u/0.005f;
-      float ph=6.2831853f*nt[k]*t; b[i]=(short)((sinf(ph)+0.4f*sinf(ph*2)+0.2f*sinf(ph*3))*e*17000); } } }
+/* race-night tones and the cheer are made as they play: the PSP has no memory to spare for recordings of them */
+static float jing_t,jing_v,cheer_t=9,cheer_v; static int jing=-1;
+static float jingle(void){
+  float t=jing_t; jing_t+=1.0f/44100.0f;
+  if(jing==SFX_BEEP){ if(t>0.22f){ jing=-1; return 0; } return sinf(6.2831853f*700*t)*expf(-t*7)*0.5f*jing_v; }
+  if(jing==SFX_GO){ if(t>0.75f){ jing=-1; return 0; } return sinf(6.2831853f*1400*t)*expf(-t*2.2f)*0.6f*jing_v; }
+  if(jing==SFX_BELL){ if(t>1.4f){ jing=-1; return 0; } float u=fmodf(t,0.28f), e=expf(-u*9.0f)*(t<1.12f?1.0f:expf(-(t-1.12f)*12.0f)); return (sinf(6.2831853f*1046*t)*0.6f+sinf(6.2831853f*1568*t)*0.3f+sinf(6.2831853f*2637*t)*0.15f)*e*0.55f*jing_v; }
+  if(t>1.3f){ jing=-1; return 0; }
+  { static const float nt[4]={523,659,784,1047}; int k=(int)(t/0.16f); if(k>3)k=3; float u=t-k*0.16f, e=k<3?expf(-u*6.0f):expf(-u*2.5f); if(u<0.005f) e*=u/0.005f; float ph=6.2831853f*nt[k]*t; return (sinf(ph)+0.4f*sinf(ph*2)+0.2f*sinf(ph*3))*e*0.32f*jing_v; } }
+static float cheering(void){
+  static float lo,hi; float t=cheer_t; if(t>2.0f) return 0; cheer_t+=1.0f/44100.0f;
+  float e=t<0.35f?t/0.35f:expf(-(t-0.35f)*1.5f); float x=rnd(); lo+=0.16f*(x-lo); hi+=0.025f*(lo-hi); return (lo-hi)*(1.0f+0.35f*sinf(t*41.0f)*sinf(t*7.3f))*e*1.6f*cheer_v; }
 static void sfx_synth(void){
   gen(SFX_PISTOL,0.28f,16,0.55f,180,60,0.5f,1.0f,0.8f);
   gen(SFX_SMG,0.14f,28,0.6f,200,80,0.4f,1.0f,0.6f);
@@ -36,10 +38,7 @@ static void sfx_synth(void){
   gen(SFX_EMPTY,0.06f,50,0.6f,500,300,0.7f,0.3f,0.5f);
   gen(SFX_FLAME,0.35f,5,0.18f,0,0,0,1.0f,0.45f);
   gen(SFX_HIT,0.16f,26,0.5f,260,90,0.7f,0.6f,0.6f);
-  gen(SFX_HORN,0.55f,1.5f,0.9f,330,330,0.9f,0.0f,0.4f);
-  gen(SFX_BEEP,0.22f,7,0.9f,700,700,0.9f,0.0f,0.55f);
-  gen(SFX_GO,0.75f,2.2f,0.9f,1400,1400,0.9f,0.0f,0.7f);
-  gen_race(); }
+  gen(SFX_HORN,0.55f,1.5f,0.9f,330,330,0.9f,0.0f,0.4f); }
 typedef struct { int id; float pos,vol; } Voice;
 static Voice vc[10]; static volatile int q_id[16]; static volatile float q_vol[16]; static volatile int q_h,q_t;
 static volatile float g_eng=0,g_sir=0; static volatile int g_sfxvol=8;
@@ -57,13 +56,15 @@ static float v8(V8*e,float rev,float detune){ float f=(62.0f+rev*330.0f)*detune;
 /* n stereo frames at 44100 Hz */
 static void sfx_mix(short*out,int n){
   static float ep,ep2,sp,lfo,es,ss,ey; static V8 me,p1,p2; static float on,rv,pk,pv,pan,cr,clo,chi,swell;
-  while(q_t!=q_h){ int id=q_id[q_t]; float v=q_vol[q_t]; q_t=(q_t+1)&15; if(id<0||id>=SFX_N||!sfx_len[id]) continue; int k=0,best=0; float bp=-1; for(k=0;k<10;k++){ if(vc[k].vol<=0){ best=k; bp=1e9f; break; } if(vc[k].pos>bp){ bp=vc[k].pos; best=k; } } vc[best].id=id; vc[best].pos=0; vc[best].vol=v*sfx_gain[id]; }
+  while(q_t!=q_h){ int id=q_id[q_t]; float v=q_vol[q_t]; q_t=(q_t+1)&15; if(id==SFX_CHEER){ cheer_t=0; cheer_v=v; continue; } if(id==SFX_BEEP||id==SFX_GO||id==SFX_BELL||id==SFX_FLAG){ jing=id; jing_t=0; jing_v=v; continue; } if(id<0||id>=SFX_N||!sfx_len[id]) continue; int k=0,best=0; float bp=-1; for(k=0;k<10;k++){ if(vc[k].vol<=0){ best=k; bp=1e9f; break; } if(vc[k].pos>bp){ bp=vc[k].pos; best=k; } } vc[best].id=id; vc[best].pos=0; vc[best].vol=v*sfx_gain[id]; }
   float master=g_sfxvol/10.0f; float et=g_eng, st=g_sir, ot=r_on, rt=r_rev, kt=r_pack, vt=r_prev, nt=r_pan, ct=r_crowd;
   for(int i=0;i<n;i++){ float m=0;
     for(int k=0;k<10;k++) if(vc[k].vol>0){ int p=(int)vc[k].pos; if(p>=sfx_len[vc[k].id]){ vc[k].vol=0; continue; } m+=sfx_buf[vc[k].id][p]*vc[k].vol/32768.0f; vc[k].pos+=0.5f; }
     es+=(et-es)*0.0003f; ss+=(st-ss)*0.0005f; on+=(ot-on)*0.0008f; rv+=(rt-rv)*0.0005f; pk+=(kt-pk)*0.0003f; pv+=(vt-pv)*0.0003f; pan+=(nt-pan)*0.0003f; cr+=(ct-cr)*0.0001f;
     if(es>0.01f){ float fr=26+es*95; ep+=fr/44100.0f; if(ep>1) ep-=1; ep2+=fr*2.01f/44100.0f; if(ep2>1) ep2-=1; ey+=0.3f*(rnd()-ey); m+=((ep*2-1)*0.5f+(ep2<0.5f?0.5f:-0.5f)*0.35f+ey*0.4f)*0.16f*(0.35f+es*0.65f); }
     if(ss>0.01f){ lfo+=0.7f/44100.0f; if(lfo>1) lfo-=1; float f=780+(lfo<0.5f?lfo*2:2-lfo*2)*420; sp+=f/44100.0f; if(sp>1) sp-=1; float w=sinf(sp*6.2831853f); m+=(w+0.3f*sinf(sp*12.566f))*0.16f*ss; }
+    if(jing>=0) m+=jingle();
+    m+=cheering();
     float l=m,r=m;
     if(on>0.01f){ float mine=v8(&me,rv,1.0f)*(0.20f+0.14f*rv)*on; l+=mine; r+=mine;
       if(pk>0.01f){ float o=(v8(&p1,pv,1.07f)+v8(&p2,pv*0.92f,0.93f))*0.17f*pk; l+=o*(1.0f-0.7f*pan); r+=o*(1.0f+0.7f*pan); } }
