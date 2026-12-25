@@ -3,13 +3,13 @@
     "id": "mello-42",
     "driver": "Kyle Petty",
     "number": "42",
-    "url": "https://images.launchbox-app.com/914a23d7-c93a-479e-b90e-dde1893bb1b3.jpg",
-    "source": "LaunchBox image archive",
-    "note": "Actual Mello Yello #42 stock-car reference; not a sprint car.",
+    "url": "https://cdn.rmsothebys.com/2/c/1/7/9/3/2c17935604b45b1bcf16c6f8c956addc3eb59859.webp",
+    "source": "HipPostcard racing photo archive",
+    "note": "Actual Mello Yello #42 stock-car reference; parked side-profile photo, not a sprint car.",
     "file": "mello-42.png",
     "source_dimensions": [
       1920,
-      1080
+      1440
     ],
     "sprite_dimensions": [
       1024,
@@ -37,13 +37,13 @@
     "id": "macri-39m",
     "driver": "Anthony Macri",
     "number": "39M",
-    "url": "https://s.yimg.com/ny/api/res/1.2/YZJVJhRlcp3l90JHgT2GXw--/YXBwaWQ9aGlnaGxhbmRlcjt3PTk2MDtoPTY0MDtjZj13ZWJw/https%3A/media.zenfs.com/en/pennlive_com_articles_353/f5efda02b2b8e21397117ac830b2e384",
-    "source": "PennLive / Yahoo image CDN",
+    "url": "https://pbs.twimg.com/media/HCc-pN3a8AAaIk1.jpg",
+    "source": "Macri Motorsports official X account photo",
     "note": "Actual #39M sprint-car photo reference.",
     "file": "macri-39m.png",
     "source_dimensions": [
-      960,
-      640
+      1200,
+      800
     ],
     "sprite_dimensions": [
       1024,
