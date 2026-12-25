@@ -1,0 +1,41 @@
+name: Build photo-derived sprint-car sprites
+
+on:
+  push:
+    branches: [chatgpt/photo-sprint-sprites]
+    paths:
+      - ".github/workflows/photo-sprint-sprites.yml"
+      - "tools/build_photo_sprint_sprites.py"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  photo-cutouts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: chatgpt/photo-sprint-sprites
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install photo cutout dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "Pillow>=10" "rembg[cpu]>=2.0.60"
+      - name: Download real car photos and make transparent cutouts
+        run: python tools/build_photo_sprint_sprites.py
+      - name: Commit generated photo sprites
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/vehicles/sprint-cars/photo-sprites
+          if git diff --cached --quiet; then
+            echo "No sprite changes to commit"
+          else
+            git commit -m "Add photo-derived driver car sprites"
+            git push origin HEAD:chatgpt/photo-sprint-sprites
+          fi
