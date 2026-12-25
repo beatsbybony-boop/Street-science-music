@@ -23,7 +23,7 @@ int main(void){
   static CarModel c; mdl_detail=2; build_sprint(&c,RGBA(214,170,40,255));
   o=fopen(OUT "sprint-car.obj","w"); mt=fopen(OUT "sprint-car.mtl","w"); if(!o||!mt){ perror(OUT); return 1; }
   fprintf(o,"# Street Science sprint car. Metres, +Y up, +Z forward, car's right side is -X.\nmtllib sprint-car.mtl\n");
-  fprintf(mt,"newmtl livery\nKd 1 1 1\nmap_Kd ../livery-red-white.png\n");
+  fprintf(mt,"newmtl livery\nKd 1 1 1\nmap_Kd ../livery-mello-42.png\n");
   dump("painted_panels",&c.skin,v3(0,0,0),0); dump("chassis_driver",&c.body,v3(0,0,0),0);
   float x=c.wheel_x-0.12f;
   dump("wheel_front_left",&c.wheel,v3(x,c.wheel_r,c.wheel_zf),0); dump("wheel_front_right",&c.wheel,v3(-x,c.wheel_r,c.wheel_zf),1);

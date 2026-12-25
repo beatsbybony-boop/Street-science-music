@@ -42,6 +42,18 @@ def centered(draw, xy, text, fnt, fill, stroke_width=0, stroke_fill=(0,0,0)):
     draw.text((x-(b[2]-b[0])/2, y-(b[3]-b[1])/2-b[1]), text, font=fnt,
               fill=fill, stroke_width=stroke_width, stroke_fill=stroke_fill)
 
+INK, PAPER = (18, 20, 24), (246, 245, 235)
+
+def readable(on):
+    """Dark ink on light paint, light ink on dark paint."""
+    return INK if 0.299*on[0] + 0.587*on[1] + 0.114*on[2] > 120 else PAPER
+
+def label(draw, xy, text, size, max_w, fill, italic=False):
+    """Centred text, shrunk to fit, outlined so it reads across the colour bands."""
+    while size > 10 and draw.textlength(text, font=font(size, italic=italic)) > max_w:
+        size -= 1
+    centered(draw, xy, text, font(size, italic=italic), fill, 4, readable(fill))
+
 def paint_panel(draw, rect, car, panel):
     x0,y0,x1,y1 = rect
     name,num,driver,sponsor,base,accent,second,trim = car
@@ -53,34 +65,36 @@ def paint_panel(draw, rect, car, panel):
         draw.polygon([(x0+w*.18,y0),(x0+w*.26,y0),(x0+w*.86,y1),(x0+w*.77,y1)], fill=second)
         draw.polygon([(x0+w*.34,y0),(x0+w*.39,y0),(x0+w*.99,y1),(x0+w*.93,y1)], fill=trim)
         draw.rectangle((x0,y0+h*.78,x1,y1), fill=base)
-        centered(draw,(x0+w*.28,y0+h*.19),driver,font(34,italic=True),trim)
-        centered(draw,(x0+w*.28,y0+h*.29),sponsor,font(24),accent)
+        text = [(x0+w*.27,y0+h*.19,driver,34,w*.47,True),(x0+w*.27,y0+h*.30,sponsor,24,w*.47,False)]
         cx,cy=x0+w*.76,y0+h*.48
         r=min(w,h)*.285
     elif panel == "side":
         draw.polygon([(x0-15,y0),(x0+w*.24,y0),(x0+w*.83,y1),(x0+w*.58,y1)], fill=accent)
         draw.polygon([(x0+w*.17,y0),(x0+w*.25,y0),(x0+w*.84,y1),(x0+w*.76,y1)], fill=second)
         draw.polygon([(x0,y0+h*.79),(x1,y0+h*.67),(x1,y1),(x0,y1)], fill=base)
-        centered(draw,(x0+w*.33,y0+h*.20),sponsor,font(25),trim)
+        text = [(x0+w*.27,y0+h*.20,sponsor,25,w*.50,False)]
         cx,cy=x0+w*.70,y0+h*.48
         r=min(w,h)*.30
     else:
         draw.polygon([(x0,y0+h*.72),(x1,y0+h*.58),(x1,y1),(x0,y1)], fill=base)
         draw.polygon([(x0+w*.05,y0),(x0+w*.16,y0),(x0+w*.80,y1),(x0+w*.69,y1)], fill=accent)
         draw.polygon([(x0+w*.17,y0),(x0+w*.22,y0),(x0+w*.86,y1),(x0+w*.81,y1)], fill=second)
-        centered(draw,(x0+w*.36,y0+h*.18),driver,font(27,italic=True),trim)
+        text = [(x0+w*.60,y0+h*.12,driver,34,w*.56,True)]
         cx,cy=x0+w*.73,y0+h*.48
         r=min(w,h)*.30
     # Number panel with double keyline and shadow for legibility in the PSP game.
     draw.ellipse((cx-r+7,cy-r+8,cx+r+7,cy+r+8),fill=(0,0,0))
-    draw.ellipse((cx-r,cy-r,cx+r,cy+r),fill=(246,245,235),outline=trim,width=10)
+    draw.ellipse((cx-r,cy-r,cx+r,cy+r),fill=PAPER,outline=accent,width=10)
     draw.ellipse((cx-r+9,cy-r+9,cx+r-9,cy+r-9),outline=accent,width=5)
     nsize=int(r*1.02) if len(num)<=2 else int(r*.78)
-    centered(draw,(cx,cy-3),num,font(nsize,italic=True),base,2,base)
+    centered(draw,(cx,cy-3),num,font(nsize,italic=True),INK,2,INK)
     # small sponsor bar / realistic decal blocks rather than random tiny fake text
     bx=x0+w*.055; by=y0+h*.84
-    draw.rounded_rectangle((bx,by,bx+w*.34,by+h*.095),radius=7,fill=trim)
-    centered(draw,(bx+w*.17,by+h*.047),sponsor,font(max(12,int(h*.027))),base)
+    plate=readable(base)
+    draw.rounded_rectangle((bx,by,bx+w*.40,by+h*.11),radius=7,fill=plate)
+    label(draw,(bx+w*.20,by+h*.055),sponsor,max(14,int(h*.06)),w*.36,readable(plate))
+    for tx,ty,t,size,max_w,italic in text:
+        label(draw,(tx,ty),t,size,max_w,readable(base),italic)
 
 def build(car):
     name=car[0]
@@ -90,6 +104,13 @@ def build(car):
     paint_panel(d,(480,34,990,460),car,"wing")
     paint_panel(d,(34,600,490,850),car,"side")
     paint_panel(d,(526,526,990,990),car,"nose")
+    # front wing top (40,60)-(460,200): bands and number, nothing else fits
+    x0,y0,x1,y1=40,60,460,200
+    d.rectangle((x0,y0,x1,y1),fill=car[4])
+    d.polygon([(x0+40,y0),(x0+100,y0),(x0+170,y1),(x0+110,y1)],fill=car[5])
+    d.polygon([(x1-170,y0),(x1-110,y0),(x1-40,y1),(x1-100,y1)],fill=car[5])
+    d.ellipse((190,70,310,190),fill=PAPER,outline=car[5],width=7)
+    label(d,(250,130),car[1],72,100,INK,True)
     # Unused UV areas remain a matching neutral dark, avoiding accidental
     # brightly-coloured paint on unassigned mesh regions.
     im.save(OUT/f"livery-{name}.png", optimize=True)
