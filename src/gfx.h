@@ -16,6 +16,7 @@ int  gfx_tex_static(int w, int h, const uint32_t *rgba);   /* like gfx_tex_creat
 int  gfx_tex_static16(int w, int h, const uint16_t *px565);   /* the same for 16-bit 5650 pixels */
 int  gfx_tex_static8(int w, int h, const uint8_t *idx, const uint32_t *pal);   /* 8-bit pixels with a 256-colour palette; both 16-byte aligned, never freed */
 void gfx_tex(int id);                                   /* -1 = untextured */
+void gfx_tex_update8(int id, const uint8_t *idx, const uint32_t *pal);   /* the pixels of a gfx_tex_static8 texture were rewritten */
 void gfx_tris(const Vtx *v, int n);                     /* n vertices (3 per tri) */
 void gfx_mode2d(int on);                                /* pixel coords, no depth */
 void gfx_blend(int on);

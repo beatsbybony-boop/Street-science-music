@@ -31,6 +31,7 @@ int gfx_tex_create(int w,int h,const uint32_t*px,int rep){ if(ntx>=MAXTEX||w<=0|
 int gfx_tex_static(int w,int h,const uint32_t*px){ return gfx_tex_create(w,h,px,0); }
 int gfx_tex_static16(int w,int h,const uint16_t*px){ uint32_t*m=malloc((size_t)w*h*4); if(!m) return -1; for(int i=0;i<w*h;i++){ unsigned v=px[i],r=v&31,g=(v>>5)&63,b=(v>>11)&31; m[i]=0xFF000000u|((b<<3|b>>2)<<16)|((g<<2|g>>4)<<8)|(r<<3|r>>2); } int id=gfx_tex_create(w,h,m,0); free(m); return id; }
 int gfx_tex_static8(int w,int h,const uint8_t*px,const uint32_t*pal){ uint32_t*m=malloc((size_t)w*h*4); if(!m) return -1; for(int i=0;i<w*h;i++) m[i]=pal[px[i]]; int id=gfx_tex_create(w,h,m,0); free(m); return id; }
+void gfx_tex_update8(int id,const uint8_t*px,const uint32_t*pal){ if(id<0||id>=ntx) return; for(int i=0;i<tx[id].w*tx[id].h;i++) tx[id].px[i]=pal[px[i]]; }
 void gfx_tex(int id){ cur=(id>=0&&id<ntx)?id:-1; }
 void gfx_blend(int on){ blend=on; }
 static int cullon; void gfx_cull(int on){ cullon=on; }

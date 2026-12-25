@@ -12,7 +12,7 @@ jobs:
         run: |
           mkdir -p out/game
           make -j2 MUSIC=1 >/dev/null && cp EBOOT.PBP out/game/
-          for n in 1 2 3 7; do
+          for n in 1 2 3 7 8; do
             rm -f src/*.o *.elf EBOOT.PBP
             make -j2 XCF="-DAUTOTEST=$n" >/dev/null
             mkdir -p out/t$n && cp EBOOT.PBP out/t$n/
@@ -51,7 +51,7 @@ jobs:
         run: |
           sudo apt-get update -qq; sudo apt-get install -y -qq libopengl0 libgl1 libglu1-mesa libcurl4 libfontconfig1 libsdl2-2.0-0 >/dev/null 2>&1 || true
           mkdir -p res
-          for n in 1 2 3 7; do
+          for n in 1 2 3 7 8; do
             ./ppsspp-build/PPSSPPHeadless --graphics=software --timeout=300 --screenshot-save=res/shot$n.png out/t$n/EBOOT.PBP > res/log$n.txt 2>&1 || echo "exit $?" >> res/log$n.txt
           done
           mkdir -p fat/.config/ppsspp/PSP/SYSTEM && printf '[SystemParam]\nPSPModel = 0\n' > fat/.config/ppsspp/PSP/SYSTEM/ppsspp.ini
