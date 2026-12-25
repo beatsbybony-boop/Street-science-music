@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 int tex_shadow, tex_font, tex_glow; float daylight=0.75f; int world_R=40;
-static int tex_ground[9], tex_roof, tex_roof_metal, tex_roof_clay, tex_wall_metal, tex_curb, tex_fac[18][2][2], tex_photo[7]; /* style,night,gf */
+static int tex_ground[9], tex_roof, tex_roof_metal, tex_roof_clay, tex_wall_metal, tex_curb, tex_fac[18][2][2], tex_photo[9]; /* style,night,gf */
 static unsigned rs=12345; static unsigned rnd(void){ rs=rs*1664525u+1013904223u; return rs>>8; }
 static unsigned hash2(int x,int y){ unsigned h=x*374761393u+y*668265263u; h=(h^(h>>13))*1274126177u; return h^(h>>16); }
 /* Pick a neighboring façade treatment from the same material family. This
@@ -209,6 +209,8 @@ static void make_textures(void){
     PHOTO(4,oip_wall,256,256)
     PHOTO(5,oip_sign,256,64)
     PHOTO(6,oip_awning,256,16)
+    PHOTO(7,coleman_wall,512,512)
+    PHOTO(8,coleman_sign,256,32)
 #undef PHOTO
   }
   detail_tile(buf,5,215,0); tex_roof=gfx_tex_create(n,n,buf,1);          /* shingles */

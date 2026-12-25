@@ -728,6 +728,7 @@ static V3 job_pos(int i){ static V3 at[N_JOBPLACE]; static uint8_t got[N_JOBPLAC
   if(!strcmp(key,"MIDDLE ROAD SPEEDWAY")) return at[i]=tilev(1080/TS,4075/TS);   /* the infield of the oval */
   if(!strcmp(key,"MILLER CINEMA")) return at[i]=tilev(2505/TS,2651/TS);   /* the photo landmarks have no board: their own fronts */
   if(!strcmp(key,"DOWNTOWN OIP")) return at[i]=tilev(2674/TS,2514/TS);
+  if(!strcmp(key,"COLEMAN HOUSE")) return at[i]=tilev(2541.4f/TS,2622/TS);
   float x,z; if(business_front(key,&x,&z)) return at[i]=tilev(x/TS,z/TS);
   uint16_t in[2]={(uint16_t)(jplace[i].x/TS),(uint16_t)(jplace[i].z/TS)},out[2]; snap_point(in,out); return at[i]=tilev(out[0]+0.5f,out[1]+0.5f); }
 static void draw_radar(float cx,float cy,float rad,float yaw){

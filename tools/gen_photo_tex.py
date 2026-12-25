@@ -54,6 +54,8 @@ stripes = np.zeros((16, 256, 3), np.uint8)
 pat = [(228,198,150)]*4 + [(176,92,52)]*2 + [(228,198,150)]*2 + [(196,140,80)] + [(228,198,150)]*2 + [(44,40,46)]*2
 for x in range(256): stripes[:, x] = pat[x % len(pat)]
 out += emit("oip_wall", boost(wall).resize((256, 256), Image.LANCZOS)) + emit("oip_sign", boost(sign)) + emit("oip_awning", Image.fromarray(stripes))
+import draw_coleman
+out += emit("coleman_wall", draw_coleman.wall()) + emit("coleman_sign", draw_coleman.sign())
 out += "const float oip_at[5]={%.4ff,%.4ff,%.4ff,%.4ff,%.4ff};   /* sign left, right, bottom, top; awning top */\n" % (x0, x1, y0, y1, 1-awn/H)
 print("sign", x0, x1, y0, y1, "awning top", 1-awn/H)
 (root/"src/photo_tex.c").write_text(out)
