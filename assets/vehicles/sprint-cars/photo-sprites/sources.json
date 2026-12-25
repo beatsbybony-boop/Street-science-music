@@ -1,0 +1,138 @@
+[
+  {
+    "id": "mello-42",
+    "driver": "Kyle Petty",
+    "number": "42",
+    "url": "https://cdn.rmsothebys.com/2/c/1/7/9/3/2c17935604b45b1bcf16c6f8c956addc3eb59859.webp",
+    "source": "HipPostcard racing photo archive",
+    "note": "Actual Mello Yello #42 stock-car reference; parked side-profile photo, not a sprint car.",
+    "file": "mello-42.png",
+    "source_dimensions": [
+      1920,
+      1440
+    ],
+    "sprite_dimensions": [
+      1024,
+      1024
+    ]
+  },
+  {
+    "id": "larson-57",
+    "driver": "Kyle Larson",
+    "number": "57",
+    "url": "https://staticg.sportskeeda.com/editor/2025/07/7a1a4-17529532477994-1920.jpg",
+    "source": "Sportskeeda",
+    "note": "Actual #57 sprint-car photo reference.",
+    "file": "larson-57.png",
+    "source_dimensions": [
+      1920,
+      1280
+    ],
+    "sprite_dimensions": [
+      1024,
+      1024
+    ]
+  },
+  {
+    "id": "macri-39m",
+    "driver": "Anthony Macri",
+    "number": "39M",
+    "url": "https://pbs.twimg.com/media/HCc-pN3a8AAaIk1.jpg",
+    "source": "Macri Motorsports official X account photo",
+    "note": "Actual #39M sprint-car photo reference.",
+    "file": "macri-39m.png",
+    "source_dimensions": [
+      1200,
+      800
+    ],
+    "sprite_dimensions": [
+      1024,
+      1024
+    ]
+  },
+  {
+    "id": "dietrich-48",
+    "driver": "Danny Dietrich",
+    "number": "48",
+    "url": "https://cdn.myracepass.com/images/v2/s1280x640-wN86rEqW4Fx1155598.jpg",
+    "source": "MyRacePass",
+    "note": "Actual #48 Weikert's sprint-car photo reference.",
+    "file": "dietrich-48.png",
+    "source_dimensions": [
+      1280,
+      640
+    ],
+    "sprite_dimensions": [
+      1024,
+      1024
+    ]
+  },
+  {
+    "id": "deitz-23",
+    "driver": "Chase Dietz",
+    "number": "23",
+    "url": "https://chasedietzracing.com/cdn/shop/files/93D53A1A-B639-430A-BDF4-67FFD4086E16_1_102_o.jpg?v=1779396740&width=2000",
+    "source": "Chase Dietz Racing",
+    "note": "Actual #23 sprint-car photo reference.",
+    "file": "deitz-23.png",
+    "source_dimensions": [
+      2000,
+      1334
+    ],
+    "sprite_dimensions": [
+      1024,
+      1024
+    ]
+  },
+  {
+    "id": "day-14",
+    "driver": "Corey Day",
+    "number": "14",
+    "url": "https://i0.wp.com/speedsport.com/wp-content/uploads/2025/08/DMP_4293.jpg?fit=1200%2C762&ssl=1",
+    "source": "SPEED SPORT",
+    "note": "Actual #14 sprint-car photo reference.",
+    "file": "day-14.png",
+    "source_dimensions": [
+      1200,
+      762
+    ],
+    "sprite_dimensions": [
+      1024,
+      1024
+    ]
+  },
+  {
+    "id": "abreu-24",
+    "driver": "Rico Abreu",
+    "number": "24",
+    "url": "https://motorsports.media/wp-content/uploads/2023/09/WOO_9232023_2.jpg",
+    "source": "Motorsports Media",
+    "note": "Actual #24 sprint-car photo reference; this is the photographed white/blue ShopRico livery, not the 2025 Kubota variant.",
+    "file": "abreu-24.png",
+    "source_dimensions": [
+      1000,
+      614
+    ],
+    "sprite_dimensions": [
+      1024,
+      1024
+    ]
+  },
+  {
+    "id": "gravel-2",
+    "driver": "David Gravel",
+    "number": "2",
+    "url": "https://i0.wp.com/speedsport.com/wp-content/uploads/2025/06/David-Gravel-Ohsweken-WoO-May-15-Julia-Johnson-Photos-162.jpg?fit=1200%2C800&ssl=1",
+    "source": "SPEED SPORT / Julia Johnson Photos",
+    "note": "Actual #2 Huset's Speedway sprint-car photo reference.",
+    "file": "gravel-2.png",
+    "source_dimensions": [
+      1200,
+      800
+    ],
+    "sprite_dimensions": [
+      1024,
+      1024
+    ]
+  }
+]
