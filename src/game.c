@@ -69,6 +69,7 @@ static char msg[3][64]; static float msg_t; static int cursor; static char banne
 static float shake, busted_t; static int spot_near=-1; static uint32_t seed=7;
 static unsigned R(void){ seed=seed*1664525u+1013904223u; return seed>>8; }
 static float RF(void){ return (R()&65535)/65535.0f; }
+static void season_load(void);
 static void say(const char*a){ snprintf(banner,64,"%s",a?a:""); banner_t=3.5f; }
 static void say_lines(const char*a,const char*b,const char*c){ snprintf(msg[0],64,"%s",a?a:""); snprintf(msg[1],64,"%s",b?b:""); snprintf(msg[2],64,"%s",c?c:""); msg_t=5.0f; }
 static V3 tilev(float tx,float ty){ float x=tx*TS,z=ty*TS; return v3(x,ground_y(x,z),z); }
@@ -698,7 +699,7 @@ hst[i]
 #ifdef HOSTDBG
  { long a0=0,a1=0; for(int i=0;i<NPC_USE;i++) for(int j=0;j<BONY_N;j++){ a0+=npc[i].part[j].n; a1+=npc_far[i].part[j].n; } printf("NPCVERTS near %ld far %ld  (x20B = %ld / %ld KB)\n",a0,a1,a0*20/1024,a1*20/1024); }
 #endif
- for(int i=0;i<W_N;i++) mesh_trim(&wmesh[i]); } save_found=load_game(); opts_load();
+ for(int i=0;i<W_N;i++) mesh_trim(&wmesh[i]); } save_found=load_game(); opts_load(); season_load();
   snap_init(); respawn(house_pos()); pl.yaw=3.14159f; cam_yaw=3.14159f;
   int road_node=0; float road_dist=1.0e9f; for(int n=0;n<N_NODES;n++){ V3 q=tilev(node_pos[n][0]/NODE_SUB,node_pos[n][1]/NODE_SUB); float d=v3len(v3sub(q,pl.p)); if(d<road_dist){road_dist=d;road_node=n;} } int road_next=-1; float road_len=-1; for(int k=0;k<6;k++){ int n=node_link[road_node][k]; if(n<0)continue; V3 q=tilev(node_pos[n][0]/NODE_SUB,node_pos[n][1]/NODE_SUB); float d=v3len(v3sub(q,tilev(node_pos[road_node][0]/NODE_SUB,node_pos[road_node][1]/NODE_SUB))); if(d>road_len){road_len=d;road_next=n;} } V3 car_spawn=tilev(node_pos[road_node][0]/NODE_SUB,node_pos[road_node][1]/NODE_SUB),car_dir=v3(0,0,1); if(road_next>=0){ V3 q=tilev(node_pos[road_next][0]/NODE_SUB,node_pos[road_next][1]/NODE_SUB); car_dir=v3norm(v3sub(q,car_spawn)); } V3 lane_off=v3(-car_dir.z*1.8f,0,car_dir.x*1.8f); car_spawn=v3add(car_spawn,lane_off); if(solid_at(car_spawn.x,car_spawn.z))car_spawn=v3sub(car_spawn,v3mul(lane_off,2)); Car*c=car_new(CK_LOWRIDER,AI_PARKED,car_spawn,atan2f(car_dir.x,car_dir.z),RGBA(122,52,170,255)); if(c)c->mdl=9;
   for(int i=0;i<N_PARKED;i++){ Car*pc=car_new(parked_pos[i][0]==2?CK_PICKUP:CK_SEDAN,AI_PARKED,tilev(parked_pos[i][1]+0.5f,parked_pos[i][2]+0.5f),parked_pos[i][3]*6.2831853f/4096,carcol[i%8]); }
@@ -829,8 +830,42 @@ static int job_here(void){ for(int j=0;j<MT_N-MT_SHOP;j++){ V3 s=job_pos(job_at[
 static int other_place(int not_){ int i; do i=R()%N_DEST; while(i==not_||v3len(v3sub(job_pos(i),job_pos(not_)))<70); return i; }
 static V3 ms_shop(void){ return tilev(svcm[1][0]+0.5f,svcm[1][1]+0.5f); }
 static float ms_len(void){ float L=0; V3 a=pl.p; for(int i=0;i<ms.n;i++){ L+=v3len(v3sub(ms.pt[i],a)); a=ms.pt[i]; } return L; }
+/* ---------------- speedway season: ten race nights, points, lap times; kept in season.dat ---------------- */
+#define SEASON_NIGHTS 10
+#define SEASON_BONUS 5000
+#define SEASON_MAGIC 0x314E5353   /* "SSN1" */
+typedef struct { int magic, season, night, titles, pts[8], wins[8]; float best, record; } Season;   /* driver 0 is Bony, 1..7 match the sprint liveries */
+static Season sn; static int heat_bonus=-1, feature_scored; static float race_clock, lap_from, last_lap; static int lap_no;
+static float season_t; static int season_back, champ=-1;   /* champ: who took the title on the night just run */
+static const char*const DRIVER[8]={"BONY #42","LARSON #57","MACRI #39M","DIETRICH #48","DEITZ #23","DAY #14","ABREU #24","GRAVEL #2"};
+static void season_reset(void){ float rec=sn.record; int titles=sn.titles, no=sn.season; memset(&sn,0,sizeof sn); sn.magic=SEASON_MAGIC; sn.record=rec; sn.titles=titles; sn.season=no+1; }
+static void season_load(void){ Season t; FILE*f=fopen("season.dat","rb"); int ok=0; if(f){ ok=fread(&t,sizeof t,1,f)==1&&t.magic==SEASON_MAGIC&&t.night>=0&&t.night<=SEASON_NIGHTS&&t.season>0; fclose(f); } if(ok) sn=t; else { memset(&sn,0,sizeof sn); season_reset(); } }
+static void season_save(void){ FILE*f=fopen("season.dat","wb"); if(f){ fwrite(&sn,sizeof sn,1,f); fclose(f); } }
+/* places by points, then wins */
+static void season_order(int*o){ for(int i=0;i<8;i++){ int j=i; while(j>0&&(sn.pts[i]>sn.pts[o[j-1]]||(sn.pts[i]==sn.pts[o[j-1]]&&sn.wins[i]>sn.wins[o[j-1]]))){ o[j]=o[j-1]; j--; } o[j]=i; } }
+static int driver_of(const Car*c){ int d=c->mdl-MDL_SPRINT; return d>=1&&d<=7?d:-1; }
+/* the feature is over (or thrown away): hand out the night's points */
+static void season_score(int quit){
+  static const int PTS[8]={50,44,40,36,32,30,28,26};
+  if(feature_scored) return; feature_scored=1;
+  if(sn.night>=SEASON_NIGHTS) season_reset();
+  int order[8],n=0; float at[8];
+  for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_RACER&&driver_of(&cars[i])>0&&n<7){ int d=driver_of(&cars[i]); float pr=cars[i].t; int j=n++; while(j>0&&pr>at[j-1]){ at[j]=at[j-1]; order[j]=order[j-1]; j--; } at[j]=pr; order[j]=d; }
+  { int j=n++; while(j>0&&!quit&&ms.prog>at[j-1]){ at[j]=at[j-1]; order[j]=order[j-1]; j--; } order[j]=0; }
+  for(int k=0;k<n;k++) sn.pts[order[k]]+=PTS[k];
+  sn.wins[order[0]]++; if(heat_bonus>=0) sn.pts[heat_bonus]+=2; heat_bonus=-1;
+  sn.night++; champ=-1;
+  if(sn.night>=SEASON_NIGHTS){ int o[8]; season_order(o); champ=o[0]; if(champ==0){ sn.titles++; G.cash+=SEASON_BONUS; } }
+  season_save(); }
+/* lap timing for the player; the first lap starts from a standstill on the grid, so it does not count */
+static void season_lap(float dt){
+  race_clock+=dt; int k=(int)floorf(ms.prog/6.2831853f); if(k<=lap_no) return;
+  float t=race_clock-lap_from; lap_from=race_clock; int flying=lap_no>=1; lap_no=k; if(!flying||t<5.0f) return;
+  last_lap=t; if(sn.best<=0||t<sn.best) sn.best=t;
+  if(sn.record<=0||t<sn.record){ sn.record=t; char b[64]; snprintf(b,64,"NEW TRACK RECORD  %.2f",t); say(b); sfx_play(SFX_CASH,1); season_save(); } }
+static void season_open(int from_pause){ season_back=from_pause; season_t=0; state=8; }
 static void ms_end(int ok){
-  if(!ms.act) return; ms.act=0; if(ms.type==MT_OVAL){ race_go=1; if(ms.car>=0&&cars[ms.car].used&&cars[ms.car].mdl==PLAYER_MDL) cars[ms.car].mdl=MDL_LOW; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_RACER) cars[i].used=0; } for(int i=0;i<N_PEDS;i++) peds[i].keep=0;
+  if(!ms.act) return; ms.act=0; if(ms.type==MT_OVAL){ if(ms.stage==2&&race_go&&!feature_scored) season_score(1); race_go=1; if(ms.car>=0&&cars[ms.car].used&&cars[ms.car].mdl==PLAYER_MDL) cars[ms.car].mdl=MDL_LOW; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_RACER) cars[i].used=0; } for(int i=0;i<N_PEDS;i++) peds[i].keep=0;
   if(ok){ G.cash+=ms.pay; ms_done++; char b[64]; snprintf(b,64,"MISSION PASSED  +$%d",ms.pay); say_lines("MISSION PASSED",b,NULL); sfx_play(SFX_CASH,1); }
   else sfx_play(SFX_CRASH,0.5f); }
 static void ms_fail(const char*why){ if(!ms.act) return; say_lines("MISSION FAILED",why,NULL); ms_end(0); }
@@ -856,13 +891,13 @@ static void race_line(int mine){
   for(int k=0;k<n;k++){ float th=0.04f+(k/2)*0.11f+(k&1)*0.03f,off=(k&1)?-2.8f:2.8f; V3 p=oval_point(th,off),q=oval_point(th-0.05f,off); float yaw=atan2f(q.x-p.x,q.z-p.z);
     if(k==mine){ Car*c=&cars[ms.car]; c->p=p; c->yaw=yaw; c->v=0; c->steer=0; c->hp=100; pl.car=ms.car; pl.p=p; pl.yaw=cam_yaw=yaw; ms.ang=th; ms.prog=-th; continue; }
     Car*c=car_new(CK_SEDAN,AI_RACER,p,yaw,RGBA(200,200,200,255)); if(!c){ ms_fail("NO ROOM ON THE TRACK."); return; }
-    c->mdl=MDL_SPRINT+1+ai; c->lane=off; c->wait=ms.stage==2?feat_top[ai]:heat_top[ai]; c->shoot=th; c->t=-th; c->p.y=ground_y(p.x,p.z); ai++; }
-  race_go=0; ms.cd=3.5f; ms.t0=ms.t=ms.stage==2?240.0f:150.0f; }
+    c->mdl=MDL_SPRINT+1+ai; c->lane=off; c->wait=(ms.stage==2?feat_top[ai]:heat_top[ai])+((int)(R()%25)-12)*0.1f;   /* good nights and bad nights */ c->shoot=th; c->t=-th; c->p.y=ground_y(p.x,p.z); ai++; }
+  race_go=0; ms.cd=3.5f; ms.t0=ms.t=ms.stage==2?240.0f:150.0f; race_clock=lap_from=last_lap=0; lap_no=0; feature_scored=0; }
 static void race_grid(void){
   if(G.cash<OV_FEE){ ms.act=0; say("IT COSTS $200 TO ENTER."); return; }
   Car*c=car_new(CK_LOWRIDER,AI_PLAYER,oval_point(0.3f,0),0,RGBA(122,52,170,255)); if(!c){ ms.act=0; say("NO ROOM ON THE TRACK."); return; }
   if(pl.car>=0&&pl.car<N_CARS&&cars[pl.car].used&&&cars[pl.car]!=c) cars[pl.car].ai=AI_PARKED;
-  c->mdl=PLAYER_MDL; ms.car=(int)(c-cars); ms.stage=0; G.cash-=OV_FEE; race_line(4); }
+  c->mdl=PLAYER_MDL; ms.car=(int)(c-cars); ms.stage=0; G.cash-=OV_FEE; heat_bonus=-1; if(sn.night>=SEASON_NIGHTS){ season_reset(); season_save(); } race_line(4); }
 static int race_place(void){ int p=1; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_RACER&&cars[i].t>ms.prog) p++; return p; }
 static void job_start(int type){
   memset(&ms,0,sizeof ms); ms.act=1; ms.type=type; ms.car=-1; ms.pay=mt_pay[type]; int here=job_at[type-MT_SHOP];
@@ -902,13 +937,14 @@ static void mission_update(float dt){
       if(ms.stage==1){ ms.t=ms.t0; ms.cd-=dt; if(ms.cd<=0){ ms.stage=2; race_line(ms.n); if(ms.act) say("FEATURE TIME!"); } break; }
       if(!race_go){ ms.cd-=dt; ms.t=ms.t0; me->v=0; if(ms.cd<=0){ race_go=1; say("GREEN FLAG!"); sfx_play(SFX_GO,1); sfx_play(SFX_CHEER,1); } break; }
       oval_track(me->p,&ms.ang,&ms.prog);
+      season_lap(dt);
       if(v3len(v3sub(me->p,v3(OV_X,me->p.y,OV_Z)))>140.0f){ ms_fail("YOU LEFT THE SPEEDWAY."); break; }
       if(ms.prog>=race_laps()*6.2831853f){ sfx_play(SFX_FLAG,1); sfx_play(SFX_CHEER,1); int p=race_place(); static const char*const nth[8]={"1ST","2ND","3RD","4TH","5TH","6TH","7TH","8TH"}; char b[96];
-        if(ms.stage==0){ static const int slot[5]={0,2,4,6,7}; ms.n=slot[p-1]; ms.stage=1; ms.cd=5.0f; ms.ang=0; if(p==1){ G.cash+=250; sfx_play(SFX_CASH,1); }
+        if(ms.stage==0){ static const int slot[5]={0,2,4,6,7}; heat_bonus=0; { float top=ms.prog; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_RACER&&cars[i].t>top){ top=cars[i].t; heat_bonus=driver_of(&cars[i]); } } ms.n=slot[p-1]; ms.stage=1; ms.cd=5.0f; ms.ang=0; if(p==1){ G.cash+=250; sfx_play(SFX_CASH,1); }
           snprintf(b,96,p==1?"YOU WON THE HEAT +$250 - POLE FOR THE FEATURE":"HEAT: %s - YOU START %s IN THE FEATURE",nth[p-1],nth[slot[p-1]]); say(b); }
-        else { static const int prize[8]={2000,1200,800,500,300,200,100,0}; ms.pay=prize[p-1]; snprintf(b,96,"YOU CAME IN %s.",nth[p-1]);
+        else { static const int prize[8]={2000,1200,800,500,300,200,100,0}; ms.pay=prize[p-1]; snprintf(b,96,"YOU CAME IN %s.",nth[p-1]); season_score(0);
           if(ms.pay) ms_end(1); else ms_fail(b);
-          if(p>1&&ms.pay) say(b); } }
+          if(p>1&&ms.pay) say(b); paused=1; season_open(0); } }
       break; }
     case MT_FARE: { Ped*p=&peds[ms.tgt];
       if(ms.stage==0){ if(!p->used||p->down>0){ ms_fail("YOU RAN OVER YOUR FARE."); break; }
@@ -947,7 +983,9 @@ static void mission_hud(void){
   char b[96]; const char*o=obj[ms.type][ms.stage<2?ms.stage:0]; if(ms.type==MT_RACE) snprintf(b,96,"CHECKPOINT %d/%d",ms.stage+1,ms.n); else if(ms.type==MT_FARE){ if(ms.stage==0) snprintf(b,96,pl.car<0?"GET A CAR - FARE AT %s":"PICK UP YOUR FARE AT %s",jplace[ms.at[0]].name); else snprintf(b,96,"TAKE THEM TO %s",jplace[ms.at[1]].name); }
   else if(ms.type==MT_LUNCH) snprintf(b,96,"%d/%d  LUNCH FOR %s",ms.stage+1,ms.n,jplace[ms.at[ms.stage<ms.n?ms.stage:0]].name);
   else if(ms.type==MT_HAUL) snprintf(b,96,pl.car<0?"GET A CAR - LOAD FOR %s":"%s  DAMAGE %d%%",jplace[ms.at[0]].name,(int)(ms.dmg*2.5f));
-  else if(ms.type==MT_OVAL){ const char*nm=ms.stage==2?"FEATURE":"HEAT"; if(ms.stage==1) snprintf(b,96,"HEAT OVER - FEATURE IN %d",(int)ms.cd+1); else if(!race_go) snprintf(b,96,"%s - GET READY... %d",nm,(int)ms.cd+1>3?3:(int)ms.cd+1);
+  else if(ms.type==MT_OVAL){ if(ms.stage!=1&&state==0){ char c[64]; snprintf(c,64,"SEASON %d  NIGHT %d/%d",sn.season,sn.night<SEASON_NIGHTS?sn.night+1:1,SEASON_NIGHTS); draw_rect(SCR_W/2-110,78,220,sn.record>0?30:17,RGBA(8,10,18,170)); draw_text(SCR_W/2-text_w(c,1)/2,81,c,RGBA(255,255,255,255),1);
+      if(sn.record>0){ if(last_lap>0) snprintf(c,64,"LAST %.2f  RECORD %.2f",last_lap,sn.record); else snprintf(c,64,"TRACK RECORD %.2f",sn.record); draw_text(SCR_W/2-text_w(c,1)/2,94,c,RGBA(255,230,90,255),1); } }
+    const char*nm=ms.stage==2?"FEATURE":"HEAT"; if(ms.stage==1) snprintf(b,96,"HEAT OVER - FEATURE IN %d",(int)ms.cd+1); else if(!race_go) snprintf(b,96,"%s - GET READY... %d",nm,(int)ms.cd+1>3?3:(int)ms.cd+1);
     else { int lap=(int)(ms.prog/6.2831853f)+1; snprintf(b,96,"%s LAP %d/%d   POSITION %d/%d",nm,lap<1?1:lap>race_laps()?race_laps():lap,race_laps(),race_place(),race_cars()); } }
   else snprintf(b,96,"%s",o);
   int w=text_w(b,1); draw_rect(SCR_W/2-w/2-6,42,w+12,16,RGBA(8,10,18,170)); draw_text(SCR_W/2-w/2,45,b,RGBA(255,255,255,255),1);
@@ -1034,18 +1072,31 @@ static void draw_map(float t){ MapMark m[20]; int n=map_marks(m); if(map_sel>=n)
     draw_text(298,y,m[i].name,sel?RGBA(255,230,90,255):RGBA(225,225,240,255),1); }
   draw_text(274,SCR_H-30,"UP/DOWN PICK  O BACK",RGBA(170,180,210,255),1); draw_text(274,SCR_H-16,map_zoom?"L/R ZOOM  STICK MOVE":"R OR X TO ZOOM IN",RGBA(170,180,210,255),1); }
 static void open_map(void){ state=7; map_sel=0; map_zoom=0; map_cx=MAP_W*TS*0.5f; map_cz=MAP_H*TS*0.5f; }
+static void do_season_input(const Pad*p,float dt){ season_t+=dt; if(season_t<0.8f) return;   /* a thumb still on the gas must not skip it */
+  if(p->pressed&(B_CROSS|B_CIRCLE|B_START)){ state=0; if(!season_back) paused=0; champ=-1; sfx_play(SFX_CLICK,0.8f); } }
+static void draw_season(void){ char b[96]; int o[8]; season_order(o);
+  draw_rect(0,0,SCR_W,SCR_H,RGBA(8,6,22,242)); snprintf(b,96,"SEASON %d",sn.season); draw_text(SCR_W/2-text_w(b,3)/2,6,b,RGBA(255,225,60,255),3);
+  if(champ==0) snprintf(b,96,"BONY IS THE CHAMPION!  +$%d",SEASON_BONUS); else if(champ>0) snprintf(b,96,"CHAMPION: %s",DRIVER[champ]); else snprintf(b,96,"%d OF %d RACE NIGHTS RUN",sn.night,SEASON_NIGHTS);
+  draw_text(SCR_W/2-text_w(b,1)/2,44,b,champ>=0?RGBA(120,255,140,255):RGBA(200,200,230,255),1);
+  draw_text(96,64,"POS  DRIVER",RGBA(150,160,200,255),1); draw_text(304,64,"POINTS  WINS",RGBA(150,160,200,255),1);
+  for(int k=0;k<8;k++){ int d=o[k],y=80+k*18; if(d==0) draw_rect(88,y-3,306,17,RGBA(70,40,130,240)); uint32_t c=d==0?RGBA(255,230,90,255):RGBA(225,225,240,255);
+    snprintf(b,96,"%d    %s",k+1,DRIVER[d]); draw_text(96,y,b,c,1); snprintf(b,96,"%4d    %2d",sn.pts[d],sn.wins[d]); draw_text(304,y,b,c,1); }
+  if(sn.record>0){ char r[24]; snprintf(r,24,"%.2f",sn.record); char l[24]; if(sn.best>0) snprintf(l,24,"%.2f",sn.best); else snprintf(l,24,"--"); snprintf(b,96,"BEST LAP THIS SEASON %s    TRACK RECORD %s",l,r); } else snprintf(b,96,"NO LAP TIMES YET");
+  draw_text(SCR_W/2-text_w(b,1)/2,230,b,RGBA(120,190,255,255),1);
+  if(sn.titles) { snprintf(b,96,"TITLES WON: %d",sn.titles); draw_text(8,SCR_H-16,b,RGBA(255,225,60,255),1); }
+  if(season_t>=0.8f) draw_text(SCR_W-100,SCR_H-16,"X  CLOSE",RGBA(170,180,210,255),1); }
 /* ---------------- pause menu ---------------- */
-enum { PM_RESUME, PM_MAP, PM_MUSIC, PM_EFFECTS, PM_PASSWORD, PM_N };
+enum { PM_RESUME, PM_MAP, PM_SEASON, PM_MUSIC, PM_EFFECTS, PM_PASSWORD, PM_N };
 static void do_pause_input(const Pad*p){
   if(p->pressed&(B_UP|B_DOWN)){ pause_sel=(pause_sel+((p->pressed&B_DOWN)?1:PM_N-1))%PM_N; sfx_play(SFX_CLICK,0.8f); }
   int d=((p->pressed&B_RIGHT)?1:0)-((p->pressed&B_LEFT)?1:0);
   if(d&&pause_sel==PM_MUSIC){ opt_mus+=d; if(opt_mus<0)opt_mus=0; if(opt_mus>10)opt_mus=10; audio_volume(opt_mus); opts_save(); sfx_play(SFX_CLICK,0.8f); }
   if(d&&pause_sel==PM_EFFECTS){ opt_sfx+=d; if(opt_sfx<0)opt_sfx=0; if(opt_sfx>10)opt_sfx=10; audio_sfx_volume(opt_sfx); opts_save(); sfx_play(SFX_PISTOL,0.7f); }
-  if(p->pressed&B_CROSS){ if(pause_sel==PM_RESUME) paused=0; else if(pause_sel==PM_MAP) open_map(); else if(pause_sel==PM_PASSWORD){ state=4; menu_pw=0; cheat_len=0; cheat_buf[0]=0; cheat_ltr=0; } } }
+  if(p->pressed&B_CROSS){ if(pause_sel==PM_RESUME) paused=0; else if(pause_sel==PM_MAP) open_map(); else if(pause_sel==PM_SEASON) season_open(1); else if(pause_sel==PM_PASSWORD){ state=4; menu_pw=0; cheat_len=0; cheat_buf[0]=0; cheat_ltr=0; } } }
 static void draw_pause(void){
   draw_rect(0,0,SCR_W,SCR_H,RGBA(0,0,0,185)); draw_text(SCR_W/2-text_w("PAUSED",3)/2,8,"PAUSED",RGBA(255,255,255,255),3);
-  static const char*const nm[PM_N]={"RESUME","MAP","MUSIC VOLUME","EFFECTS VOLUME","PASSWORD"};
-  for(int i=0;i<PM_N;i++){ int y=54+i*24, sel=i==pause_sel; if(sel) draw_rect(70,y-5,SCR_W-140,22,RGBA(70,40,130,240)); draw_text(86,y,nm[i],sel?RGBA(255,230,90,255):RGBA(225,225,240,255),1);
+  static const char*const nm[PM_N]={"RESUME","MAP","SPEEDWAY SEASON","MUSIC VOLUME","EFFECTS VOLUME","PASSWORD"};
+  for(int i=0;i<PM_N;i++){ int y=50+i*21, sel=i==pause_sel; if(sel) draw_rect(70,y-4,SCR_W-140,19,RGBA(70,40,130,240)); draw_text(86,y,nm[i],sel?RGBA(255,230,90,255):RGBA(225,225,240,255),1);
     if(i==PM_MUSIC||i==PM_EFFECTS){ int v=i==PM_MUSIC?opt_mus:opt_sfx; for(int k=0;k<10;k++) draw_rect(260+k*14,y,10,11,k<v?RGBA(120,255,120,255):RGBA(60,60,90,255)); } }
   static const char*const L[6]={"X SELECT   LEFT/RIGHT ADJUST   START RESUME",
       "ON FOOT: X SPRINT  SQUARE JUMP  CIRCLE ATTACK  TRIANGLE CAR",
@@ -1143,6 +1194,7 @@ void game_frame(const Pad*p,float dt){
   else if(state==4){ if(was_state==4) do_cheat_input(p); }
   else if(state==5){ do_menu_input(p,dt); }
   else if(state==6){ do_opt_input(p); }
+  else if(state==8){ if(was_state==8) do_season_input(p,frame_dt); }
   else if(state==7){ if(was_state==7) do_map_input(p,frame_dt); }
   else if(state==2){ if(p->pressed&(B_TRI|B_START)) new_run(0); }
   else if(state==3){ if(p->pressed&(B_TRI|B_CROSS|B_START)||msg_t<=0) state=0; }
@@ -1272,6 +1324,7 @@ void game_frame(const Pad*p,float dt){
   if(state==0&&G.day==1&&G.last_spot<0&&gtime<17.9f*60){ const char*t="TRIANGLE: DEAL / ENTER CAR"; int w=text_w(t,1); draw_rect(6,4,w+12,16,RGBA(8,10,18,140)); draw_text(12,7,t,RGBA(255,255,255,255),1); }
   if(state==6) draw_opts();
   if(state==5) draw_menu();
+  if(state==8) draw_season();
   if(state==7){ static float mt; mt+=1.0f/60.0f; draw_map(mt); }
   gfx_mode2d(0);
   gfx_end(); }
