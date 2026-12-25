@@ -14,7 +14,7 @@ from rembg import remove, new_session
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets/vehicles/sprint-cars/photo-sprites"
 SOURCES = [
-    {"id":"mello-42","driver":"Kyle Petty","number":"42","url":"https://storage.googleapis.com/hippostcard/p/6f20a5c1666a8df968fe48387b49c6b9-800.jpg","source":"HipPostcard racing photo archive","note":"Actual on-track Mello Yello #42 stock-car reference; not a sprint car."},
+    {"id":"mello-42","driver":"Kyle Petty","number":"42","url":"https://cdn.rmsothebys.com/2/c/1/7/9/3/2c17935604b45b1bcf16c6f8c956addc3eb59859.webp","source":"HipPostcard racing photo archive","note":"Actual Mello Yello #42 stock-car reference; parked side-profile photo, not a sprint car."},
     {"id":"larson-57","driver":"Kyle Larson","number":"57","url":"https://staticg.sportskeeda.com/editor/2025/07/7a1a4-17529532477994-1920.jpg","source":"Sportskeeda","note":"Actual #57 sprint-car photo reference."},
     {"id":"macri-39m","driver":"Anthony Macri","number":"39M","url":"https://pbs.twimg.com/media/HCc-pN3a8AAaIk1.jpg","source":"Macri Motorsports official X account photo","note":"Actual #39M sprint-car photo reference."},
     {"id":"dietrich-48","driver":"Danny Dietrich","number":"48","url":"https://cdn.myracepass.com/images/v2/s1280x640-wN86rEqW4Fx1155598.jpg","source":"MyRacePass","note":"Actual #48 Weikert's sprint-car photo reference."},
