@@ -1080,6 +1080,9 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empt
       strip(&c->g[G_WALK],p,-w-0.14f,0.14f,curb,0.3f,step,0,len); strip(&c->g[G_WALK],p,w+0.14f,0.14f,curb,0.3f,step,0,len); }
     build_fillets(c,cx,cz);
     for(int i=0;i<N_XING;i++) if((int)(vxing[i].x*MAP_U/CH)==cx&&(int)(vxing[i].z*MAP_U/CH)==cz) build_xing(c,&vxing[i]); }
+  /* West Market Street frontage of the Coleman House and its neighbours: the sidewalk runs right up to the wall */
+  { const float H=MAP_W*TS*0.5f; Piece a={0}; a.ax=H-42.2f; a.az=H+85.5f; a.bx=H+0.1f; a.bz=H+50.7f;
+    if((int)((a.ax+a.bx)*0.5f/CH)==cx&&(int)((a.az+a.bz)*0.5f/CH)==cz) strip(&c->g[G_WALK],&a,-2.6f,2.9f,lit(232,228,218,1),0.3f,step,0,55.0f); }
   if(near) build_props(c,cx,cz);
   for(int b=ch_bld[cz][cx];b>=0;b=bld_next[b]){ const VBld*vb=&vbld[b]; int n0[S_N+1]; for(int i=0;i<=S_N;i++) n0[i]=c->s[i].n;
     build_building(c,vb,near);
