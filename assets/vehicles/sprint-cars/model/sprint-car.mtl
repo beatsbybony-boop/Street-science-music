@@ -1,6 +1,6 @@
 newmtl livery
 Kd 1 1 1
-map_Kd ../livery-red-white.png
+map_Kd ../livery-mello-42.png
 newmtl col_d6aa28
 Kd 0.839 0.667 0.157
 newmtl col_b0b6be
