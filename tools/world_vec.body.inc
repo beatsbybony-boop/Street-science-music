@@ -230,7 +230,8 @@ static float curve_lift(float x,float z){ float h=base_y(x,z),d=5.0f;
   float c=(gnd0(x+d,z)+gnd0(x-d,z)+gnd0(x,z+d)+gnd0(x,z-d))*0.25f-h; if(c<0)c=-c; c*=0.6f; return c>0.5f?0.5f:c; }
 static int tri_deck; static float tri_ref;   /* set while laying a street that is carried on a bridge, with that bridge's height */
 static float tri_y(float x,float z){ float g=base_y(x,z); if(!tri_deck||!deck_cell(x,z)) return g;
-  float h; if(deck_at(x,z,tri_ref,&h)&&fabsf(h-tri_ref)<3.5f&&h>g) return h; return g; }
+  float near_=0,bd=4.0f,h,off; for(int k=0;k<n_deck;k++) if(deck_cover(k,x,z,&h,&off)&&fabsf(h-tri_ref)<bd){ bd=fabsf(h-tri_ref); near_=h; }   /* the deck this street is on */
+  if(bd<4.0f&&deck_at(x,z,near_,&h)&&h>g) return h; return g; }
 static void tri(Bk*b,V3 a,V3 bb,V3 c,uint32_t col,float uvs){
   if(b->gnd){ a.y+=tri_y(a.x,a.z); bb.y+=tri_y(bb.x,bb.z); c.y+=tri_y(c.x,c.z);
     if(b->lift>0&&b->dev){ /* painted layers ride a little higher where the ground curves; a function of position only, so shared corners never crack */
@@ -959,8 +960,12 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empt
     for(int q=0;q<m;q++){ float t0=len*q/m,t1=len*(q+1)/m,f0=t0/len,f1=t1/len,y0=br->ha+(br->hb-br->ha)*f0,y1=br->ha+(br->hb-br->ha)*f1;
       float ax=br->ax+dx*t0,az=br->az+dz*t0,bx=br->ax+dx*t1,bz=br->az+dz*t1,wx=-dz*br->hw,wz=dx*br->hw;
       if(y0-terrain_y(ax,az)<0.9f&&y1-terrain_y(bx,bz)<0.9f) continue;
-      quad_uv(bk,v3(ax-wx,y0-0.06f,az-wz),v3(bx-wx,y1-0.06f,bz-wz),v3(bx+wx,y1-0.06f,bz+wz),v3(ax+wx,y0-0.06f,az+wz),0,0,1,1,top);
-      quad_uv(bk,v3(bx-wx,y1-0.7f,bz-wz),v3(ax-wx,y0-0.7f,az-wz),v3(ax+wx,y0-0.7f,az+wz),v3(bx+wx,y1-0.7f,bz+wz),0,0,1,1,under);
+      /* the slab follows the same eased surface as the road on it, so an overlapping carriageway cannot bury the lanes */
+      for(int u=0;u<4;u++){ float s0=u*0.5f-1.0f,s1=s0+0.5f,qx[4]={ax+wx*s0,bx+wx*s0,bx+wx*s1,ax+wx*s1},qz[4]={az+wz*s0,bz+wz*s0,bz+wz*s1,az+wz*s1},qy[4]={y0,y1,y1,y0};
+        for(int v=0;v<4;v++){ float h; if(deck_at(qx[v],qz[v],qy[v],&h)&&fabsf(h-qy[v])<2.5f) qy[v]=h; qy[v]-=0.14f; }
+        /* in with the paving: it is drawn before the road paint and the road then goes on top */
+        quad_uv(&c->g[G_PAVE],v3(qx[0],qy[0],qz[0]),v3(qx[1],qy[1],qz[1]),v3(qx[2],qy[2],qz[2]),v3(qx[3],qy[3],qz[3]),0,0,1,1,top); }
+      quad_uv(&c->g[G_PAVE],v3(bx-wx,y1-0.7f,bz-wz),v3(ax-wx,y0-0.7f,az-wz),v3(ax+wx,y0-0.7f,az+wz),v3(bx+wx,y1-0.7f,bz+wz),0,0,1,1,under);
       for(int side=-1;side<=1;side+=2){ float x0=ax+wx*side*0.95f,z0=az+wz*side*0.95f,x1=bx+wx*side*0.95f,z1=bz+wz*side*0.95f,ix=-dz*side*0.3f,iz=dx*side*0.3f;
         if(deck_inside((x0+x1)*0.5f,(z0+z1)*0.5f,(y0+y1)*0.5f,k)) continue;
         /* fascia and parapet: outer face, inner face and top */
