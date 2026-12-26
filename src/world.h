@@ -50,4 +50,5 @@ void draw_rect(float x,float y,float w,float h,uint32_t col);
 void draw_poly_fan(float cx,float cy,float r,int n,uint32_t col,float a0,float a1);
 void world_radar(float cx,float cy,float rad,V3 ctr,float yaw,float range);
 int world_under_deck(float x,float z);
+int world_prop_hit(float x,float z,float fx,float fz,float hl,float hw);
 #endif

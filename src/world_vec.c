@@ -421,14 +421,46 @@ float oval_bank(float x,float z){
 int oval_gap(float x,float z){ float ax=1097.0f,az=4075.0f,dx=981.2f-ax,dz=4228.8f-az,t=((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz); if(t<0||t>1) return 0; return hypotf(x-ax-dx*t,z-az-dz*t)<6.0f; }
 static int oval_wall_at(float x,float z){ float d; if(!oval_offset(x,z,&d,0,0)) return 0; if(fabsf(d-OV_WALL_OUT)>0.45f&&fabsf(d+OV_WALL_IN)>0.45f) return 0; return !oval_gap(x,z); }
 static float base_y(float x,float z);
+/* solid things standing outside the building outlines (porches, steps, street furniture), gathered as each near square is built */
+typedef struct { float x,z,ux,uz,hl,hw; } Ob;
+#define N_OB 900
+static Ob ob_new[N_OB]; static int n_ob;
+static void ob_box(float x,float z,float ux,float uz,float hl,float hw){ if(n_ob<N_OB) ob_new[n_ob++]=(Ob){x,z,ux,uz,hl,hw}; }
+static float road_level(float x,float z,float g);
 static float gnd0(float x,float z){ return base_y(x,z)+oval_bank(x,z); }   /* the land itself */
 /* what something at height y stands on: a deck if it is up there already, else the land below */
 float surf_y(float x,float z,float y){ float g=gnd0(x,z),h; if(deck_at(x,z,y,&h)&&h>g) return h; return g; }
 float ground_y(float x,float z){ return surf_y(x,z,1.0e9f); }
 int world_under_deck(float x,float z){ float h; return deck_cell(x,z)&&deck_at(x,z,1.0e9f,&h)&&h-gnd0(x,z)>1.5f; }   /* a bridge passes overhead */
+/* Streets are graded level from side to side: near a road the land takes the height found on the road's centre line,
+   easing back to the natural slope further out. Pieces are looked up through a coarse grid. */
+#define RB 32.0f
+#define NRB 160
+static uint32_t rb_at[NRB*NRB+1]; static uint16_t*rb_ix; static int rb_state;
+#define ROAD_FLAT 4.5f   /* level this far past the kerb (covers the sidewalk and one ground cell) */
+#define ROAD_EASE 8.0f
+static void road_bins(void){
+  rb_state=1; if(npc>65535) return;   /* 1 = building: heights asked for meanwhile are the natural ones */
+  bridge_prep(); static uint8_t skip[65536/8]; memset(skip,0,sizeof skip);
+  for(int k=0;k<npc;k++) if(vline[pc[k].line].kind>2||on_deck(pc[k].ax,pc[k].az,pc[k].bx,pc[k].bz,0)) skip[k>>3]|=1<<(k&7);
+  for(int pass=0;pass<2;pass++){
+    for(int k=0;k<npc;k++){ if(skip[k>>3]>>(k&7)&1) continue; const Piece*p=&pc[k]; float r=vline[p->line].w_dm*0.05f+ROAD_FLAT+ROAD_EASE;
+      int x0=clampc((int)((fminf(p->ax,p->bx)-r)/RB),NRB),x1=clampc((int)((fmaxf(p->ax,p->bx)+r)/RB),NRB),z0=clampc((int)((fminf(p->az,p->bz)-r)/RB),NRB),z1=clampc((int)((fmaxf(p->az,p->bz)+r)/RB),NRB);
+      for(int j=z0;j<=z1;j++)for(int i=x0;i<=x1;i++){ if(pass==0) rb_at[j*NRB+i]++; else rb_ix[--rb_at[j*NRB+i]]=(uint16_t)k; } }
+    if(pass==0){ uint32_t sum=0; for(int i=0;i<NRB*NRB;i++){ sum+=rb_at[i]; rb_at[i]=sum; } rb_at[NRB*NRB]=sum; rb_ix=malloc(sum*sizeof*rb_ix); if(!rb_ix) return; } }
+  rb_state=2; }
+static float road_level(float x,float z,float g){
+  if(!rb_state) road_bins();
+  if(rb_state!=2||x<0||z<0||x>=RB*NRB||z>=RB*NRB) return g;
+  int c=(int)(z/RB)*NRB+(int)(x/RB); float sw=0,sh=0,most=0;
+  for(uint32_t q=rb_at[c];q<rb_at[c+1];q++){ const Piece*p=&pc[rb_ix[q]]; float w=vline[p->line].w_dm*0.05f,reach=w+ROAD_FLAT+ROAD_EASE;
+    float dx=p->bx-p->ax,dz=p->bz-p->az,px=x-p->ax,pz=z-p->az,t=(px*dx+pz*dz)/(dx*dx+dz*dz+1e-6f); t=t<0?0:t>1?1:t; px-=dx*t; pz-=dz*t; float d2=px*px+pz*pz; if(d2>=reach*reach) continue;
+    float d=sqrtf(d2),in=d<w+ROAD_FLAT?1.0f:(reach-d)/ROAD_EASE,off=d>w?d-w:0.0f,wt=in*in/(off*off+0.05f);
+    sw+=wt; sh+=wt*terrain_y(p->ax+dx*t,p->az+dz*t); if(in>most) most=in; }
+  return sw>0?g+(sh/sw-g)*most:g; }
 /* the land: where a deck is barely off the ground it is banked up to meet it, and underpasses are dug out */
 static float base_y(float x,float z){
-  float g=terrain_y(x,z),h;
+  float g=road_level(x,z,terrain_y(x,z)),h;
   if(deck_at(x,z,g,&h)&&h>g&&h-g<=2.2f) g=h;
   if(deck_cell(x,z)) for(int k=0;k<n_deck;k++){ const VBridge*br=&deck[k]; if((deck_join[k]&3)==3) continue;   /* ease the land into each free end */
     float dx=br->bx-br->ax,dz=br->bz-br->az,len=sqrtf(dx*dx+dz*dz)+1e-6f,px=x-br->ax,pz=z-br->az,u=(px*dx+pz*dz)/len,off=fabsf(px*dz-pz*dx)/len;
@@ -480,11 +512,11 @@ enum { G_GRASS, G_PAVE, G_ROCK, G_WATER, G_WALK, G_ROAD, G_DIRT, G_PAINT, G_RAIL
 enum { S_FLAT=36, S_WMETAL, S_RSHINGLE, S_RMETAL, S_RCLAY, S_WALLPHOTO, S_SIGNPHOTO, S_MWALL, S_MSIGN, S_OWALL, S_OSIGN, S_OAWN, S_CWALL, S_CSIGN, S_GLYPH, S_FOUND, S_STEP, S_N };   /* 0..35 facade (style*2+groundfloor), then untextured, metal wall, and three roof materials */
 #define NBK (G_N+S_N+1)
 typedef struct { Bk g[G_N], s[S_N+1]; } Scratch;
-typedef struct { int key, lod, tintk, used, total; Vtx *buf; int off[NBK], cnt[NBK]; } Chunk;
+typedef struct { int key, lod, tintk, used, total; Vtx *buf; int off[NBK], cnt[NBK]; Ob *ob; int nob; } Chunk;
 #define NCACHE 72
 #define CHUNK_BYTES (6*1024*1024)
 static Chunk cache[NCACHE]; static Scratch sc; static int frame_no; static long cache_bytes;
-static void drop(Chunk*c){ cache_bytes-=c->total; free(c->buf); c->buf=NULL; c->total=0; memset(c->cnt,0,sizeof c->cnt); c->used=0; }
+static void drop(Chunk*c){ free(c->ob); c->ob=NULL; c->nob=0; cache_bytes-=c->total; free(c->buf); c->buf=NULL; c->total=0; memset(c->cnt,0,sizeof c->cnt); c->used=0; }
 static int drop_oldest(const Chunk*keep){ Chunk*o=NULL; for(int i=0;i<NCACHE;i++){ Chunk*k=&cache[i]; if(k==keep||!k->used||k->used==frame_no) continue; if(!o||k->used<o->used) o=k; } if(!o) return 0; drop(o); return 1; }
 
 /* a strip along a piece, cut so no triangle is large (the PSP drops oversized ones near the camera) */
@@ -912,6 +944,7 @@ static void build_grand(Scratch*c,const VBld*b,int near,const HouseLook*h){
   if(near){ uint32_t rail=h->style==0?lit(38,34,32,1):white;
     frect(&F,0.1f,W*0.58f,1.45f,1.55f,pd-0.1f,rail); for(float u=0.3f;u<W*0.58f;u+=0.3f) frect(&F,u,u+0.06f,0.7f,1.45f,pd-0.1f,rail);
   }
+  { V3 m=fpt(&F,W*0.5f,0,pd*0.5f),e=fpt(&F,W,0,0),o=fpt(&F,0,0,0); float ux=e.x-o.x,uz=e.z-o.z,l=sqrtf(ux*ux+uz*uz)+1e-6f; ob_box(m.x,m.z,ux/l,uz/l,W*0.5f,pd*0.5f); }
   { V3 d=fpt(&F,W*0.75f,0,pd); stoop.on=1; stoop.x=d.x; stoop.z=d.z; stoop.nx=F.f.x; stoop.nz=F.f.z; stoop.top=0.7f; stoop.porch=pd; } }
 
 static int build_special(Scratch*c,const VBld*b,int near,float cx,float cz){
@@ -981,6 +1014,7 @@ static void build_building(Scratch*c,const VBld*b,int near){
         quad_uv(&c->s[S_FOUND],v3(qa.x,0,qa.z),v3(qe.x,0,qe.z),v3(qe.x,0.3f,qe.z),v3(qa.x,0.3f,qa.z),0,0,0,0,lit(214,208,200,sh));
         quad_uv(&c->s[S_FOUND],v3(pa.x,0,pa.z),v3(qa.x,0,qa.z),v3(qa.x,0.3f,qa.z),v3(pa.x,0.3f,pa.z),0,0,0,0,lit(214,208,200,sh));
         quad_uv(&c->s[S_FOUND],v3(qe.x,0,qe.z),v3(pe.x,0,pe.z),v3(pe.x,0.3f,pe.z),v3(qe.x,0.3f,qe.z),0,0,0,0,lit(214,208,200,sh));
+        ob_box((pa.x+qe.x)*0.5f,(pa.z+qe.z)*0.5f,dx/len,dz/len,1.9f,pdp*0.5f);
         if(stoop_score<1000.0f){ stoop_score=1000.0f+len; stoop.on=1; stoop.x=(qa.x+qe.x)*0.5f; stoop.z=(qa.z+qe.z)*0.5f; stoop.nx=nx; stoop.nz=nz; stoop.top=0.3f; stoop.porch=pdp; }
         box(&c->s[S_FLAT],qa.x,1.4f,qa.z,0.1f,1.1f,0.1f,wh,dk); box(&c->s[S_FLAT],qe.x,1.4f,qe.z,0.1f,1.1f,0.1f,wh,dk); } }
       if(near&&b->kind==0&&front&&s==0&&len>stoop_score){ int bays_=bays,k=bays_/2; float t=1.0f-(k+0.73f)/bays_;   /* no porch: steps up to the door painted on this wall */
@@ -1062,7 +1096,7 @@ static void build_xing(Scratch*c,const VXing*x){
         V3 l=v3(cx+dx*t-dz*o,0,cz+dz*t+dx*o), r=v3(cx+dx*t-dz*(o+0.6f),0,cz+dz*t+dx*(o+0.6f)), tip=v3(cx+dx*(t+0.8f)-dz*(o+0.3f),0,cz+dz*(t+0.8f)+dx*(o+0.3f));
         tri(&c->g[G_PAINT],l,r,tip,white,1); } }
   else if(light){ p.ax=cx+dx*2.0f; p.az=cz+dz*2.0f; p.bx=p.ax-dz*side1; p.bz=p.az+dx*side1; strip(&c->g[G_PAINT],&p,0,0.2f,white,1,6.0f,0,side1); }
-  Bk*b=&c->s[S_FLAT]; float px=cx-dz*(hw+1.0f),pz=cz+dx*(hw+1.0f); int n0=b->n;
+  Bk*b=&c->s[S_FLAT]; float px=cx-dz*(hw+1.0f),pz=cz+dx*(hw+1.0f); int n0=b->n; ob_box(px,pz,1,0,0.14f,0.14f);
   uint32_t pole=lit(52,70,60,1),dark=lit(36,40,38,1);
   if(yield){ float sx=-dz,sz=dx; box(b,px,0.9f,pz,0.05f,0.9f,0.05f,lit(150,154,158,1),dark);
     /* inverted triangle, red with a white centre, facing the arriving driver */
@@ -1088,6 +1122,7 @@ static void build_props(Scratch*c,int cx,int cz){
       float x=p->ax+dx*t-dz*off,z=p->az+dz*t+dx*off; if((int)(x/CH)!=cx||(int)(z/CH)!=cz) continue;
       int tx=(int)(x/TS),tz=(int)(z/TS); if(!inb(tx,tz)||MAP_GROUND(tx,tz)!=T_WALK||solid_at(x,z)) continue;
       float g=gnd0(x,z); int kind=(h>>12)%10; int xdom=fabsf(dx)>fabsf(dz);
+      if(kind<8) ob_box(x,z,1,0,0.22f,0.22f); else ob_box(x,z,xdom?1:0,xdom?0:1,0.9f,0.25f);
       if(kind<3){ uint32_t r=lit(190,36,32,1),r2=lit(150,26,24,1); box(b,x,g+0.30f,z,0.11f,0.30f,0.11f,r,r2); box(b,x,g+0.62f,z,0.14f,0.05f,0.14f,r,r2); box(b,x,g+0.40f,z,0.2f,0.05f,0.05f,r,r2); }
       else if(kind<5){ uint32_t u=lit(40,70,160,1),u2=lit(28,52,124,1); box(b,x,g+0.55f,z,0.2f,0.3f,0.28f,u,u2); box(b,x,g+0.2f,z,0.05f,0.2f,0.05f,lit(70,70,74,1),lit(54,54,58,1)); }
       else if(kind<8){ uint32_t t1=lit(58,92,70,1),t2=lit(40,68,52,1); box(b,x,g+0.45f,z,0.24f,0.45f,0.24f,t1,t2); box(b,x,g+0.93f,z,0.27f,0.04f,0.27f,lit(48,48,52,1),lit(36,36,40,1)); }
@@ -1187,7 +1222,8 @@ static void build_steps(Scratch*c,float base){
     flat_quad(B,a,e,f,g,flat);
     V3 ring[4]={a,g,f,e}; for(int k=0;k<3;k++){ V3 p=ring[k],q=ring[k+1];
       flat_quad(B,v3(p.x,fminf(gnd0(p.x,p.z),top)-0.1f,p.z),v3(q.x,fminf(gnd0(q.x,q.z),top)-0.1f,q.z),q,p,face); } }
-  if(straight) flight(c,sx,sz,nx,nz,0.65f,top,foot,n); else flight(c,sx,sz,tx*side,tz*side,0.45f,top,foot,n); }
+  { float fx=straight?nx:tx*side,fz=straight?nz:tz*side,hw=straight?0.65f:0.45f,run_=(n-1)*0.28f+0.1f; flight(c,sx,sz,fx,fz,hw,top,foot,n);
+    ob_box(sx+fx*run_*0.5f,sz+fz*run_*0.5f,fx,fz,run_*0.5f,hw); if(land>0) ob_box(x+nx*0.45f,z+nz*0.45f,tx,tz,0.65f,0.45f); } }
 /* lay the stone and concrete tiles over triangles by where they are: flat ones from above, walls from the side */
 static void map_stone(Bk*b,int from){
   if(b->n<=from) return;
@@ -1209,7 +1245,7 @@ static void seat_building(Scratch*c,const VBld*vb,const int*n0,int near){
       quad_uv(&c->s[S_FLAT],v3(ax,base-0.14f,az),v3(ex,base-0.14f,ez),v3(ex,base,ez),v3(ax,base,az),0,0,0,0,sill); } }
   if(near&&stoop.on) build_steps(c,base);
   map_stone(&c->s[S_FOUND],n0[S_FOUND]); map_stone(&c->s[S_STEP],n0[S_STEP]); }
-static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empty=0;
+static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empty=0; n_ob=0;
   Scratch*c=&sc;
   for(int i=0;i<G_N;i++){ c->g[i].n=0; c->g[i].gnd=1; c->g[i].dev=i!=G_WATER; c->g[i].lift=i<=G_ROCK?0.0f:(i==G_WALK?0.07f:i==G_PAINT?0.15f:i==G_RAIL?0.11f:i==G_WATER?0.08f:0.11f); } for(int i=0;i<=S_N;i++)c->s[i].n=0;
   float x0=cx*CH,z0=cz*CH; int near=lod==0;
@@ -1291,6 +1327,7 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empt
   while(cache_bytes+bytes>CHUNK_BYTES){ if(!drop_oldest(dst)){ world_fail++; world_fi[0]=2; world_fi[1]=bytes; world_fi[2]=cache_bytes; return; } }
   while(!(dst->buf=malloc(bytes))){ if(!drop_oldest(dst)){ world_fail++; world_fi[0]=3; world_fi[1]=bytes; world_fi[2]=cache_bytes; return; } }
   dst->total=bytes; cache_bytes+=bytes;
+  if(lod==0&&n_ob){ dst->ob=malloc(n_ob*sizeof(Ob)); if(dst->ob){ memcpy(dst->ob,ob_new,n_ob*sizeof(Ob)); dst->nob=n_ob; } }
   int at=0; for(int i=0;i<NBK;i++){ const Bk*k=i<G_N?&c->g[i]:&c->s[i-G_N]; dst->off[i]=at; dst->cnt[i]=k->n; if(k->n) memcpy(dst->buf+at,k->v,k->n*sizeof(Vtx)); at+=k->n; }
   gfx_static_ready(dst->buf,total);
 }
@@ -1316,6 +1353,20 @@ static Chunk* get_chunk(int cx,int cz,int lod,int tk,int*budget){
   if(!old->buf&&!g_empty){ old->used=0; if(stale) drop(stale); return NULL; }   /* out of room: the stand-in gives up its memory and we try again next frame */
   if(stale) drop(stale);
   return old; }
+
+/* does a box at (x,z), lying along (fx,fz) with half length hl and half width hw, touch any of those things? */
+int world_prop_hit(float x,float z,float fx,float fz,float hl,float hw){
+  int cx=(int)(x/CH),cz=(int)(z/CH);
+  for(int i=0;i<NCACHE;i++){ const Chunk*k=&cache[i]; if(!k->used||!k->nob) continue; int cell=k->key/32; if(abs(cell%NCH-cx)>1||abs(cell/NCH-cz)>1) continue;
+    for(int j=0;j<k->nob;j++){ const Ob*o=&k->ob[j]; float dx=o->x-x,dz=o->z-z,r=o->hl+o->hw+hl+hw; if(dx*dx+dz*dz>r*r) continue;
+      /* separating axes of the two boxes */
+      float c=fabsf(o->ux*fx+o->uz*fz),s=fabsf(o->ux*fz-o->uz*fx);
+      if(fabsf(dx*fx+dz*fz)>hl+o->hl*c+o->hw*s) continue;
+      if(fabsf(dx*fz-dz*fx)>hw+o->hl*s+o->hw*c) continue;
+      if(fabsf(dx*o->ux+dz*o->uz)>o->hl+hl*c+hw*s) continue;
+      if(fabsf(dx*o->uz-dz*o->ux)>o->hw+hl*s+hw*c) continue;
+      return 1; } }
+  return 0; }
 
 float world_view_range(void){ float view=world_R*5.5f; if(view<150) view=150; if(view>220) view=220; return view; }
 int world_missing;   /* squares in view with nothing to show this frame */
@@ -1454,4 +1505,8 @@ void world_debug_bridge_test(void){
     if(!under) continue; crossings++;
     if(worst<3.0f||hit||lift){ badx++; printf("UNDER piece at %.0f,%.0f %s kind %d: headroom %.1f%s%s\n",wx,wz,street_name[l->name],l->kind,worst,hit?" BLOCKED":"",lift?" LIFTED":""); } }
   printf("bridges %d, with faults %d; road pieces under decks %d, with faults %d\n",chains,bad,crossings,badx); }
+void world_debug_tilt(void){ bridge_prep(); int n[6]={0},tot=0; float worst=0;
+  for(int k=0;k<npc;k++){ const Piece*p=&pc[k]; const VLine*l=&vline[p->line]; if(l->kind>2||on_deck(p->ax,p->az,p->bx,p->bz,0)) continue; float dx=p->bx-p->ax,dz=p->bz-p->az,len=hypotf(dx,dz); if(len<1) continue; float w=l->w_dm*0.05f-0.3f,x=(p->ax+p->bx)/2,z=(p->az+p->bz)/2;
+    float d=fabsf(gnd0(x-dz/len*w,z+dx/len*w)-gnd0(x+dz/len*w,z-dx/len*w)); n[d<0.1f?0:d<0.25f?1:d<0.5f?2:d<1?3:d<2?4:5]++; tot++; if(d>worst)worst=d; }
+  printf("TILT pieces %d: <.1:%d <.25:%d <.5:%d <1:%d <2:%d more:%d worst %.1f npc %d\n",tot,n[0],n[1],n[2],n[3],n[4],n[5],worst,npc); }
 #endif

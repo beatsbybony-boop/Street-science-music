@@ -241,6 +241,19 @@ static int car_hits_solid(const Car*c){ world_probe(c->p.y); float s=sinf(c->yaw
 /* Read the four tyre contact heights so cars follow the LiDAR road surface
  * instead of remaining visually level while their centre moves over hills.
  * Keep the response bounded: isolated DEM spikes should not flip a vehicle. */
+/* Trees and poles are solid. A lamp pole that has been knocked over keeps the time it was hit in .scale and the way it fell in .yaw. */
+static float prop_clock=1.0f;
+static int pole_at(int*heads,int*next,P2*list,float x,float z,float fx,float fz,float hl,float hw){
+  if(!heads||!next) return -1;
+  int bx=(int)(x/TS)/PROP_BIN_TILES,by=(int)(z/TS)/PROP_BIN_TILES;
+  for(int j=by-1;j<=by+1;j++)for(int i=bx-1;i<=bx+1;i++){ if(i<0||j<0||i>=prop_bw||j>=prop_bh) continue;
+    for(int k=heads[j*prop_bw+i];k>=0;k=next[k]){ float dx=list[k].x-x,dz=list[k].z-z; if(list==lamps&&list[k].scale>0) continue;
+      if(fabsf(dx*fx+dz*fz)<hl+0.2f&&fabsf(dx*fz-dz*fx)<hw+0.2f&&!world_under_deck(list[k].x,list[k].z)) return k; } }
+  return -1; }
+static int thing_at(float x,float z,float fx,float fz,float hl,float hw){
+  return world_prop_hit(x,z,fx,fz,hl,hw)||pole_at(tree_heads,tree_next,trees,x,z,fx,fz,hl,hw)>=0||pole_at(lamp_heads,lamp_next,lamps,x,z,fx,fz,hl,hw)>=0; }
+/* someone on foot may move from a to b unless that walks them into something (never trap whoever is already inside) */
+static int walk_into(V3 a,float x,float z){ return thing_at(x,z,0,1,0.28f,0.28f)&&!thing_at(a.x,a.z,0,1,0.28f,0.28f); }
 /* a car against the speedway walls slides along them: push it back and turn it down the wall */
 static void oval_scrape(Car*c,V3 old,float dt){
   float od,nx,nz; if(!oval_offset(old.x,old.z,&od,0,0)) return;
@@ -292,6 +305,10 @@ static void step_car(Car*c,float dt,float thr,float brk,float steer_in,float hb)
   float yr=c->v/3.15f*tanf(c->steer); if(hb>0) yr*=1.35f; c->yaw+=yr*dt;
   V3 old=c->p; c->p.x+=sinf(c->yaw)*c->v*dt; c->p.z+=cosf(c->yaw)*c->v*dt;
   oval_scrape(c,old,dt); oval_walls_off=1; int hit=car_hits_solid(c); oval_walls_off=0;
+  if(c->ai==AI_PLAYER){ float fx=sinf(c->yaw),fz=cosf(c->yaw);
+    if(fabsf(c->v)>3.0f){ int k=pole_at(lamp_heads,lamp_next,lamps,c->p.x,c->p.z,fx,fz,2.0f,0.9f);   /* at speed a pole goes over */
+      if(k>=0){ float way=c->v<0?-1.0f:1.0f; lamps[k].scale=prop_clock; lamps[k].yaw=atan2f(fx*way,fz*way); c->v*=0.75f; c->hp-=4; shake=0.3f; sfx_play(SFX_CRASH,0.8f); } }
+    if(!hit&&thing_at(c->p.x,c->p.z,fx,fz,2.0f,0.9f)&&!thing_at(old.x,old.z,sinf(c->yaw-yr*dt),cosf(c->yaw-yr*dt),2.0f,0.9f)) hit=1; }
   if(hit){ c->p=old; if(fabsf(c->v)>6){ c->hp-=fabsf(c->v)*0.6f; shake=0.3f; if(c->ai==AI_PLAYER) sfx_play(SFX_CRASH,fminf(1.0f,fabsf(c->v)/25.0f)); if(c->ai==AI_PLAYER){ pl.hp-=fabsf(c->v)*0.35f; peds_flee_from(c->p,9.0f,4.0f); } } c->v*=-0.25f; }
   c->p.y=surf_y(c->p.x,c->p.z,c->p.y);
   float terrain_pitch=0.0f,terrain_roll=0.0f;
@@ -1189,7 +1206,7 @@ void game_frame(const Pad*p,float dt){
     spot_near=-1; for(int s=0;s<6;s++){ float dx=(spotm[s][0]+0.5f)*TS-ppos.x,dz=(spotm[s][1]+0.5f)*TS-ppos.z; if(dx*dx+dz*dz<5.0f*5.0f) spot_near=s; }
     if(!pc){ /* on foot */ float mx=p->lx,my=-p->ly; float mag=sqrtf(mx*mx+my*my); if(mag>1)mag=1; if(look){ mx=0; mag=fabsf(my); if(mag>1)mag=1; } aim_update(p);   /* with L held the stick steers the camera, and you can keep running */ V3 f=v3(sinf(cam_yaw),0,cosf(cam_yaw)),rt=v3(-cosf(cam_yaw),0,sinf(cam_yaw));
       int run=(p->held&B_CROSS)&&!aim_on; float sp=(run?8.6f:3.6f)*mag; V3 mv=v3add(v3mul(f,my),v3mul(rt,mx)); float ml=v3len(mv);
-      world_probe(pl.p.y); if(ml>0.1f){ V3 d=v3mul(mv,1/ml); float ty=atan2f(d.x,d.z); float dy=ty-pl.yaw; while(dy>3.14159f)dy-=6.2831853f; while(dy<-3.14159f)dy+=6.2831853f; if(!aim_on) pl.yaw+=dy*fminf(1,dt*12); V3 np=pl.p; np.x+=d.x*sp*dt; if(!solid_at(np.x+d.x*0.35f,np.z=pl.p.z)&&!solid_at(np.x,pl.p.z+0.3f)&&!solid_at(np.x,pl.p.z-0.3f)) pl.p.x=np.x; np.z=pl.p.z+d.z*sp*dt; if(!solid_at(pl.p.x,np.z+d.z*0.35f)&&!solid_at(pl.p.x+0.3f,np.z)&&!solid_at(pl.p.x-0.3f,np.z)) pl.p.z=np.z; pl.walk+=sp*dt*(run?1.25f:2.3f);   /* a stride you can follow at 30 fps */ } else pl.walk=asinf(sinf(pl.walk))*0.85f; /* same leg swing, then ease straight to standing */
+      world_probe(pl.p.y); if(ml>0.1f){ V3 d=v3mul(mv,1/ml); float ty=atan2f(d.x,d.z); float dy=ty-pl.yaw; while(dy>3.14159f)dy-=6.2831853f; while(dy<-3.14159f)dy+=6.2831853f; if(!aim_on) pl.yaw+=dy*fminf(1,dt*12); V3 np=pl.p; np.x+=d.x*sp*dt; if(!walk_into(pl.p,np.x+d.x*0.15f,pl.p.z)&&!solid_at(np.x+d.x*0.35f,np.z=pl.p.z)&&!solid_at(np.x,pl.p.z+0.3f)&&!solid_at(np.x,pl.p.z-0.3f)) pl.p.x=np.x; np.z=pl.p.z+d.z*sp*dt; if(!walk_into(pl.p,pl.p.x,np.z+d.z*0.15f)&&!solid_at(pl.p.x,np.z+d.z*0.35f)&&!solid_at(pl.p.x+0.3f,np.z)&&!solid_at(pl.p.x-0.3f,np.z)) pl.p.z=np.z; pl.walk+=sp*dt*(run?1.25f:2.3f);   /* a stride you can follow at 30 fps */ } else pl.walk=asinf(sinf(pl.walk))*0.85f; /* same leg swing, then ease straight to standing */
       world_probe(1.0e9f); pl.p.y=surf_y(pl.p.x,pl.p.z,pl.p.y);
       /* drift in behind as you run, as in Liberty City Stories; running at the camera leaves it where it is */
       if(mag>0.2f&&!aim_on&&cam_hold<=0) cam_yaw+=sinf(pl.yaw-cam_yaw)*1.5f*mag*dt;
@@ -1266,7 +1283,7 @@ void game_frame(const Pad*p,float dt){
         float fade=1-yy/(hy*1.0f); if(fade<0.25f)fade=0.25f; uint32_t col=(cc&0xffffff)|((unsigned)(ca*fade*(0.55f+0.45f*((hh>>4)%10)/10.0f))<<24);
         Vtx q[6]; q[0]=(Vtx){0,0,col,x-w*0.5f,yy,0};q[1]=(Vtx){1,0,col,x+w*0.5f,yy,0};q[2]=(Vtx){1,1,col,x+w*0.5f,yy+hgt,0};q[3]=q[0];q[4]=q[2];q[5]=(Vtx){0,1,col,x-w*0.5f,yy+hgt,0}; gfx_tris(q,6); }
       gfx_blend(0); } } gfx_mode2d(0);
-  gfx_set_cam(P,V); mat_id(I); gfx_model(I); float view=world_view_range(); gfx_fog(view*0.42f,view*0.98f,hor); static float tm; tm+=dt; world_draw(eye,fw,tm);
+  gfx_set_cam(P,V); mat_id(I); gfx_model(I); float view=world_view_range(); gfx_fog(view*0.42f,view*0.98f,hor); static float tm; tm+=dt; prop_clock+=dt; world_draw(eye,fw,tm);
   float tr=0.62f+0.5f*daylight,tg=0.58f+0.46f*daylight,tb=0.72f+0.28f*daylight; if(tr>1.05f)tr=1.05f; if(tg>1.02f)tg=1.02f; if(tb>1.0f)tb=1.0f; float amb=0.5f+0.4f*daylight;
   /* Visit only nearby prop buckets; exact radius and forward tests remain
    * unchanged, so this is a CPU culling optimization with no visual pop. */
@@ -1276,8 +1293,8 @@ void game_frame(const Pad*p,float dt){
     for(int by=by0;by<=by1;by++)for(int bx=bx0;bx<=bx1;bx++)for(int i=tree_heads[by*prop_bw+bx];i>=0;i=tree_next[i]){float dx=trees[i].x-eye.x,dz=trees[i].z-eye.z;if(world_under_deck(trees[i].x,trees[i].z))continue;float d2=dx*dx+dz*dz;if(d2>65*65||!in_view(dx,dz,fw,3))continue;float T[16],Rr[16],S[16],M[16];mat_trans(T,trees[i].x,ground_y(trees[i].x,trees[i].z),trees[i].z);mat_roty(Rr,trees[i].yaw);mat_id(S);S[0]=S[5]=S[10]=trees[i].scale;mat_mul(M,T,Rr);mat_mul(M,M,S);mesh_draw(d2<28*28?&tree_m:&tree_far_m,M,amb,tr,tg,tb);}}
   if(lamp_heads&&lamp_next){int rad=(int)(90/TS)+1,bx0=(ptx-rad)/PROP_BIN_TILES,by0=(pty-rad)/PROP_BIN_TILES,bx1=(ptx+rad)/PROP_BIN_TILES,by1=(pty+rad)/PROP_BIN_TILES;
     if(bx0<0)bx0=0;if(by0<0)by0=0;if(bx1>=prop_bw)bx1=prop_bw-1;if(by1>=prop_bh)by1=prop_bh-1;
-    for(int by=by0;by<=by1;by++)for(int bx=bx0;bx<=bx1;bx++)for(int i=lamp_heads[by*prop_bw+bx];i>=0;i=lamp_next[i]){float dx=lamps[i].x-eye.x,dz=lamps[i].z-eye.z;if(world_under_deck(lamps[i].x,lamps[i].z))continue;if(dx*dx+dz*dz>75*75||!in_view(dx,dz,fw,6))continue;float M[16],Rr[16],T[16];int ty=(int)(lamps[i].z/TS),tx=(int)(lamps[i].x/TS);float ang=tile_road(tx+1,ty)?-1.5708f:tile_road(tx-1,ty)?1.5708f:tile_road(tx,ty+1)?3.14159f*0:0;mat_trans(T,lamps[i].x,ground_y(lamps[i].x,lamps[i].z),lamps[i].z);mat_roty(Rr,ang+1.5708f);mat_mul(M,T,Rr);mesh_draw(&lamp_m,M,amb,1,1,1);
-    if(daylight<0.5f){ float k=(0.5f-daylight)*2; gfx_blend(1); glow_quad(v3(lamps[i].x+sinf(ang+1.5708f)*0.95f,ground_y(lamps[i].x,lamps[i].z)+5.7f,lamps[i].z+cosf(ang+1.5708f)*0.95f),1.4f,RGBA(255,230,160,(int)(200*k))); Vtx*v=gfx_alloc(6); if(v){ uint32_t gc=RGBA(255,220,140,(int)(90*k)); float y=ground_y(lamps[i].x,lamps[i].z)+0.05f; V3 c=v3(lamps[i].x+sinf(ang+1.5708f)*2,y,lamps[i].z+cosf(ang+1.5708f)*2); float r=5; v[0]=(Vtx){0,0,gc,c.x-r,y,c.z-r};v[1]=(Vtx){1,0,gc,c.x+r,y,c.z-r};v[2]=(Vtx){1,1,gc,c.x+r,y,c.z+r};v[3]=v[0];v[4]=v[2];v[5]=(Vtx){0,1,gc,c.x-r,y,c.z+r}; gfx_tex(tex_glow); gfx_tris(v,6); } gfx_blend(0); } }
+    for(int by=by0;by<=by1;by++)for(int bx=bx0;bx<=bx1;bx++)for(int i=lamp_heads[by*prop_bw+bx];i>=0;i=lamp_next[i]){float dx=lamps[i].x-eye.x,dz=lamps[i].z-eye.z;if(world_under_deck(lamps[i].x,lamps[i].z))continue;if(lamps[i].scale>0&&prop_clock-lamps[i].scale>60&&dx*dx+dz*dz>60*60)lamps[i].scale=0;if(dx*dx+dz*dz>75*75||!in_view(dx,dz,fw,6))continue;float M[16],Rr[16],T[16];int ty=(int)(lamps[i].z/TS),tx=(int)(lamps[i].x/TS);float ang=tile_road(tx+1,ty)?-1.5708f:tile_road(tx-1,ty)?1.5708f:tile_road(tx,ty+1)?3.14159f*0:0;mat_trans(T,lamps[i].x,ground_y(lamps[i].x,lamps[i].z),lamps[i].z);mat_roty(Rr,ang+1.5708f);mat_mul(M,T,Rr);if(lamps[i].scale>0){float A[16],B[16],C[16],D[16],t=prop_clock-lamps[i].scale,tip=fminf(1.52f,2.6f*t*t);mat_roty(A,lamps[i].yaw);mat_rotx(B,tip);mat_roty(C,ang+1.5708f-lamps[i].yaw);mat_mul(D,B,C);mat_mul(C,A,D);mat_mul(M,T,C);}mesh_draw(&lamp_m,M,amb,1,1,1);
+    if(daylight<0.5f&&lamps[i].scale==0){ float k=(0.5f-daylight)*2; gfx_blend(1); glow_quad(v3(lamps[i].x+sinf(ang+1.5708f)*0.95f,ground_y(lamps[i].x,lamps[i].z)+5.7f,lamps[i].z+cosf(ang+1.5708f)*0.95f),1.4f,RGBA(255,230,160,(int)(200*k))); Vtx*v=gfx_alloc(6); if(v){ uint32_t gc=RGBA(255,220,140,(int)(90*k)); float y=ground_y(lamps[i].x,lamps[i].z)+0.05f; V3 c=v3(lamps[i].x+sinf(ang+1.5708f)*2,y,lamps[i].z+cosf(ang+1.5708f)*2); float r=5; v[0]=(Vtx){0,0,gc,c.x-r,y,c.z-r};v[1]=(Vtx){1,0,gc,c.x+r,y,c.z-r};v[2]=(Vtx){1,1,gc,c.x+r,y,c.z+r};v[3]=v[0];v[4]=v[2];v[5]=(Vtx){0,1,gc,c.x-r,y,c.z+r}; gfx_tex(tex_glow); gfx_tris(v,6); } gfx_blend(0); } }
   }
   /* Speedway paddock, grandstand, race-control tower and perimeter lights. */
   for(int si=0;si<6;si++) if(spot_name[si]&&!strcmp(spot_name[si],"MIDDLE ROAD SPEEDWAY")){
