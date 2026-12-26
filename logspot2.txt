@@ -1,0 +1,5 @@
+loaded: heap in use 7842 KB, largest free block 3535 KB
+freemem 764 KB maxfree 512 KB
+builds 15 fail 0 path 0 bytes 0 cache 0
+AUTOTEST 5: 150 frames in 2.50 emulated s (59.9 fps), slow frames 0, worst 16.7 ms, heap used 9212 KB, tris 14689, calls 193
+Screenshot saved to: res/spot2.png

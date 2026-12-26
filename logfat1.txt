@@ -1,0 +1,5 @@
+loaded: heap in use 7842 KB, largest free block 3535 KB
+freemem 764 KB maxfree 512 KB
+builds 17 fail 0 path 0 bytes 0 cache 0
+AUTOTEST 1: 150 frames in 2.50 emulated s (59.9 fps), slow frames 0, worst 16.7 ms, heap used 10623 KB, tris 41114, calls 400
+Screenshot saved to: res/fat1.png

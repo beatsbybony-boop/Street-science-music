@@ -1,0 +1,18 @@
+loaded: heap in use 7842 KB, largest free block 3535 KB
+SPOT 23 at 2464,362: build fails 0, missing 0, slow frames 30 of 30, worst 33 ms, tris 21836
+SPOT 28 at 3737,410: build fails 0, missing 0, slow frames 20 of 30, worst 33 ms, tris 16990
+SPOT 38 at 2672,675: build fails 0, missing 0, slow frames 15 of 30, worst 33 ms, tris 23394
+SPOT 50 at 2974,888: build fails 0, missing 0, slow frames 14 of 30, worst 33 ms, tris 20353
+SPOT 51 at 3154,905: build fails 0, missing 0, slow frames 29 of 30, worst 33 ms, tris 18946
+SPOT 85 at 3234,1652: build fails 0, missing 0, slow frames 15 of 30, worst 33 ms, tris 27185
+SPOT 86 at 3434,1689: build fails 0, missing 0, slow frames 30 of 30, worst 33 ms, tris 22827
+SPOT 110 at 1144,2205: build fails 0, missing 0, slow frames 15 of 30, worst 33 ms, tris 13714
+SPOT 136 at 3728,2440: build fails 0, missing 0, slow frames 30 of 30, worst 33 ms, tris 18623
+SPOT 147 at 2679,2690: build fails 0, missing 0, slow frames 30 of 30, worst 33 ms, tris 28170
+SPOT 149 at 3191,2705: build fails 0, missing 0, slow frames 30 of 30, worst 33 ms, tris 21467
+SPOT 162 at 2268,2931: build fails 0, missing 0, slow frames 30 of 30, worst 50 ms, tris 23533
+SPOT 164 at 2699,2954: build fails 0, missing 0, slow frames 15 of 30, worst 33 ms, tris 26557
+SPOT 180 at 2685,3210: build fails 0, missing 0, slow frames 24 of 30, worst 33 ms, tris 23172
+SPOT 207 at 2457,3723: build fails 0, missing 0, slow frames 11 of 30, worst 33 ms, tris 14987
+SPOT 225 at 4217,3962: build fails 0, missing 0, slow frames 30 of 30, worst 33 ms, tris 16501
+SWEEP DONE: 278 spots, 16 with faults

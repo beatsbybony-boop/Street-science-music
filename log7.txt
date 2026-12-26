@@ -1,0 +1,5 @@
+loaded: heap in use 7842 KB, largest free block 3535 KB
+freemem 764 KB maxfree 512 KB
+builds 24 fail 0 path 0 bytes 0 cache 0
+AUTOTEST 7: 870 frames in 14.56 emulated s (59.7 fps), slow frames 3, worst 33.4 ms, heap used 9352 KB, tris 9303, calls 130
+Screenshot saved to: res/shot7.png

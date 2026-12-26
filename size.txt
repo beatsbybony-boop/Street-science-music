@@ -1,0 +1,2 @@
+   text	   data	    bss	    dec	    hex	filename
+3542264	   2976	4840620	8385860	 7ff544	StreetSciencePSP.elf
