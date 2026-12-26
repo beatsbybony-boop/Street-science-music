@@ -436,13 +436,15 @@ int world_under_deck(float x,float z){ float h; return deck_cell(x,z)&&deck_at(x
    easing back to the natural slope further out. Pieces are looked up through a coarse grid. */
 #define RB 32.0f
 #define NRB 160
-static uint32_t rb_at[NRB*NRB+1]; static uint16_t*rb_ix; static int rb_state;
+static uint32_t rb_at[NRB*NRB+1]; static uint16_t*rb_ix; static int16_t*rb_h; static int rb_state;   /* rb_h: each piece's two end heights in cm */
 #define ROAD_FLAT 4.5f   /* level this far past the kerb (covers the sidewalk and one ground cell) */
 #define ROAD_EASE 8.0f
 static void road_bins(void){
   rb_state=1; if(npc>65535) return;   /* 1 = building: heights asked for meanwhile are the natural ones */
   bridge_prep(); static uint8_t skip[65536/8]; memset(skip,0,sizeof skip);
   for(int k=0;k<npc;k++) if(vline[pc[k].line].kind>2||on_deck(pc[k].ax,pc[k].az,pc[k].bx,pc[k].bz,0)) skip[k>>3]|=1<<(k&7);
+  rb_h=malloc(npc*2*sizeof*rb_h); if(!rb_h) return;
+  for(int k=0;k<npc;k++){ rb_h[k*2]=(int16_t)lroundf(terrain_y(pc[k].ax,pc[k].az)*100.0f); rb_h[k*2+1]=(int16_t)lroundf(terrain_y(pc[k].bx,pc[k].bz)*100.0f); }
   for(int pass=0;pass<2;pass++){
     for(int k=0;k<npc;k++){ if(skip[k>>3]>>(k&7)&1) continue; const Piece*p=&pc[k]; float r=vline[p->line].w_dm*0.05f+ROAD_FLAT+ROAD_EASE;
       int x0=clampc((int)((fminf(p->ax,p->bx)-r)/RB),NRB),x1=clampc((int)((fmaxf(p->ax,p->bx)+r)/RB),NRB),z0=clampc((int)((fminf(p->az,p->bz)-r)/RB),NRB),z1=clampc((int)((fmaxf(p->az,p->bz)+r)/RB),NRB);
@@ -450,13 +452,13 @@ static void road_bins(void){
     if(pass==0){ uint32_t sum=0; for(int i=0;i<NRB*NRB;i++){ sum+=rb_at[i]; rb_at[i]=sum; } rb_at[NRB*NRB]=sum; rb_ix=malloc(sum*sizeof*rb_ix); if(!rb_ix) return; } }
   rb_state=2; }
 /* the same corners are asked for over and over (six triangles meet at each), so remember recent answers */
-#define HC_N 4096
+#define HC_N 8192
 static struct { float x,z,h; } hc[HC_N];
 static float road_level_at(float x,float z,float g);
 static float road_level(float x,float z,float g){
   if(!rb_state){ road_bins(); for(int i=0;i<HC_N;i++) hc[i].x=-1.0e9f; }
   if(rb_state!=2) return g;
-  uint32_t a,b; memcpy(&a,&x,4); memcpy(&b,&z,4); unsigned i=((a*2654435761u)^(b*2246822519u))>>20;
+  uint32_t a,b; memcpy(&a,&x,4); memcpy(&b,&z,4); unsigned i=((a*2654435761u)^(b*2246822519u))>>19;
   if(hc[i].x==x&&hc[i].z==z) return hc[i].h;
   float h=road_level_at(x,z,g); hc[i].x=x; hc[i].z=z; hc[i].h=h; return h; }
 static float road_level_at(float x,float z,float g){
@@ -465,7 +467,7 @@ static float road_level_at(float x,float z,float g){
   for(uint32_t q=rb_at[c];q<rb_at[c+1];q++){ const Piece*p=&pc[rb_ix[q]]; float w=vline[p->line].w_dm*0.05f,reach=w+ROAD_FLAT+ROAD_EASE;
     float dx=p->bx-p->ax,dz=p->bz-p->az,px=x-p->ax,pz=z-p->az,t=(px*dx+pz*dz)/(dx*dx+dz*dz+1e-6f); t=t<0?0:t>1?1:t; px-=dx*t; pz-=dz*t; float d2=px*px+pz*pz; if(d2>=reach*reach) continue;
     float d=sqrtf(d2),in=d<w+ROAD_FLAT?1.0f:(reach-d)/ROAD_EASE,off=d>w?d-w:0.0f,wt=in*in/(off*off+0.05f);
-    sw+=wt; sh+=wt*terrain_y(p->ax+dx*t,p->az+dz*t); if(in>most) most=in; }
+    sw+=wt; int k=rb_ix[q]*2; sh+=wt*(rb_h[k]+(rb_h[k+1]-rb_h[k])*t)*0.01f; if(in>most) most=in; }
   return sw>0?g+(sh/sw-g)*most:g; }
 /* the land: where a deck is barely off the ground it is banked up to meet it, and underpasses are dug out */
 static float base_y(float x,float z){
