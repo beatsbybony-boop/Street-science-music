@@ -24,6 +24,8 @@ CARS = [
     ("day-14", "14", "COREY DAY", "DAY MOTORSPORTS", (14, 20, 28), (26, 103, 165), (235, 238, 241), (23, 27, 35)),
     ("abreu-24", "24", "RICO ABREU", "KUBOTA GENUINE PARTS", (25, 27, 29), (238, 94, 20), (231, 232, 226), (192, 32, 28)),
     ("gravel-2", "2", "DAVID GRAVEL", "HUSET'S SPEEDWAY", (21, 23, 27), (238, 103, 22), (245, 239, 222), (31, 34, 39)),
+    # the villain of the story: invented driver, invented outfit
+    ("slade-13", "13", "TOMMY SLADE", "SLADE SALVAGE", (12, 12, 14), (158, 14, 20), (196, 160, 60), (196, 160, 60)),
 ]
 
 def font(size, bold=True, italic=False):
@@ -117,4 +119,4 @@ def build(car):
 
 if __name__ == "__main__":
     for car in CARS: build(car)
-    print("Generated 8 driver-specific 1024x1024 sprint-car UV liveries in", OUT)
+    print("Generated", len(CARS), "driver-specific 1024x1024 sprint-car UV liveries in", OUT)

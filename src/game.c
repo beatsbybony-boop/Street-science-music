@@ -31,11 +31,12 @@ static const uint8_t gbias[6][N_GOODS]={{100,100,100,100,100,100,100},{105,135,9
 #define N_MODELS 19
 #define MDL_POLICE 15
 #define MDL_LOW 16
+#define SLADE 8   /* driver / livery number of Tommy Slade */
 #define MDL_SPRINT 100   /* Car.mdl from here up is a sprint car, one per livery */
 #define PLAYER_MDL (MDL_SPRINT+0)
 static CarModel models[N_MODELS], models_far[N_MODELS], spr[SPRINT_N], spr_far[SPRINT_N];
 #define SPR_TEX(n) extern const uint8_t sprint_tex##n[]; extern const uint32_t sprint_tex##n##_pal[];
-SPR_TEX(0) SPR_TEX(1) SPR_TEX(2) SPR_TEX(3) SPR_TEX(4) SPR_TEX(5) SPR_TEX(6) SPR_TEX(7)
+SPR_TEX(0) SPR_TEX(1) SPR_TEX(2) SPR_TEX(3) SPR_TEX(4) SPR_TEX(5) SPR_TEX(6) SPR_TEX(7) SPR_TEX(8)
 static Humanoid bony, npc[NPC_N], npc_far[NPC_N];
 static Mesh tree_far_m, tree_m, lamp_m, hydrant_m, speedway_m;
 #define OVS 12
@@ -440,10 +441,15 @@ static void oval_track(V3 p,float*last,float*prog){ float th=oval_angle(p),d=*la
 /* an opponent: c->lane its line, c->wait its top speed, c->t its progress, c->shoot the angle it was last at */
 static void racer_step(Car*c,float dt){
   c->hp=100; if(!race_go){ c->v=0; return; }
-  { float fx=sinf(c->yaw),fz=cosf(c->yaw); for(int i=0;i<N_CARS;i++){ Car*o=&cars[i]; if(!o->used||o==c||(o->ai!=AI_RACER&&o->ai!=AI_PLAYER)) continue;
+  int dirty=c->mdl==MDL_SPRINT+SLADE;
+  { float fx=sinf(c->yaw),fz=cosf(c->yaw); for(int i=0;i<N_CARS;i++){ Car*o=&cars[i]; if(!o->used||o==c||(o->ai!=AI_RACER&&o->ai!=AI_PLAYER)||(dirty&&o->ai==AI_PLAYER)) continue;
       float rx=o->p.x-c->p.x,rz=o->p.z-c->p.z,ahead=rx*fx+rz*fz; if(ahead<0.5f||ahead>9.0f) continue;
       float th_=oval_angle(o->p),ux=cosf(th_)/OV_A,uz=sinf(th_)/OV_B,l=sqrtf(ux*ux+uz*uz),off=((o->p.x-oval_point(th_,0).x)*ux+(o->p.z-oval_point(th_,0).z)*uz)/l;
       if(fabsf(off-c->lane)>2.6f) continue; float want_=off>0?off-3.2f:off+3.2f; c->lane+=fmaxf(-3.0f*dt,fminf(3.0f*dt,want_-c->lane)); break; } }
+  /* alongside you, or just ahead, he comes down (or up) across your nose */
+  if(dirty&&pl.car>=0){ const Car*o=&cars[pl.car]; float fx=sinf(c->yaw),fz=cosf(c->yaw),rx=o->p.x-c->p.x,rz=o->p.z-c->p.z,ahead=rx*fx+rz*fz;
+    if(ahead>-6.0f&&ahead<2.0f&&rx*rx+rz*rz<64.0f){ float t_=oval_angle(o->p),ux=cosf(t_)/OV_A,uz=sinf(t_)/OV_B,l=sqrtf(ux*ux+uz*uz),off=((o->p.x-oval_point(t_,0).x)*ux+(o->p.z-oval_point(t_,0).z)*uz)/l;
+      off=fmaxf(-4.5f,fminf(4.5f,off)); c->lane+=fmaxf(-2.2f*dt,fminf(2.2f*dt,off-c->lane)); } }
   float th=oval_angle(c->p),ds=hypotf(OV_A*sinf(th),OV_B*cosf(th)); V3 look=oval_point(th-9.0f/ds,c->lane);
   float want=atan2f(look.x-c->p.x,look.z-c->p.z),d=want-c->yaw; while(d>3.14159f)d-=6.2831853f; while(d<-3.14159f)d+=6.2831853f;
   float turn=2.2f*dt; c->yaw+=d>turn?turn:d<-turn?-turn:d; c->steer=fmaxf(-1,fminf(1,d*2));
@@ -680,9 +686,9 @@ hst[i]
   build_human(&set[i],jk[i],jk[i]&0xFF7F7F7F,pn[i],sk[i],hr[i],0,0); } } hum_style=0; hum_acc=0; hum_shoe=0;
   for(int d=0;d<2;d++){ mdl_detail=d?0:1; CarModel*set=d?models_far:models;
   for(int i=0;i<N_MODELS;i++) build_car(&set[i],mspec[i].style,mspec[i].col,i==MDL_LOW?RGBA(226,200,90,255):0); }
-  { static const uint8_t*const tp[SPRINT_N]={sprint_tex0,sprint_tex1,sprint_tex2,sprint_tex3,sprint_tex4,sprint_tex5,sprint_tex6,sprint_tex7};
-    static const uint32_t*const pp[SPRINT_N]={sprint_tex0_pal,sprint_tex1_pal,sprint_tex2_pal,sprint_tex3_pal,sprint_tex4_pal,sprint_tex5_pal,sprint_tex6_pal,sprint_tex7_pal};
-    static const uint32_t trim[SPRINT_N]={RGBA(207,225,31,255),RGBA(23,100,170,255),RGBA(194,31,39,255),RGBA(231,91,23,255),RGBA(26,107,173,255),RGBA(36,74,170,255),RGBA(192,32,28,255),RGBA(238,103,22,255)};
+  { static const uint8_t*const tp[SPRINT_N]={sprint_tex0,sprint_tex1,sprint_tex2,sprint_tex3,sprint_tex4,sprint_tex5,sprint_tex6,sprint_tex7,sprint_tex8};
+    static const uint32_t*const pp[SPRINT_N]={sprint_tex0_pal,sprint_tex1_pal,sprint_tex2_pal,sprint_tex3_pal,sprint_tex4_pal,sprint_tex5_pal,sprint_tex6_pal,sprint_tex7_pal,sprint_tex8_pal};
+    static const uint32_t trim[SPRINT_N]={RGBA(207,225,31,255),RGBA(23,100,170,255),RGBA(194,31,39,255),RGBA(231,91,23,255),RGBA(26,107,173,255),RGBA(36,74,170,255),RGBA(192,32,28,255),RGBA(238,103,22,255),RGBA(158,14,20,255)};
     for(int i=0;i<SPRINT_N;i++){ int t=gfx_tex_static8(256,256,tp[i],pp[i])+1;
       for(int d=0;d<2;d++){ CarModel*c=d?&spr_far[i]:&spr[i]; mdl_detail=d?0:1; build_sprint(c,trim[i]); c->skin.tex=t;
         mesh_trim(&c->body); mesh_trim(&c->skin); mesh_trim(&c->wheel); mesh_trim(&c->wheel_rl); mesh_trim(&c->wheel_rr); } } }
@@ -833,29 +839,29 @@ static float ms_len(void){ float L=0; V3 a=pl.p; for(int i=0;i<ms.n;i++){ L+=v3l
 /* ---------------- speedway season: ten race nights, points, lap times; kept in season.dat ---------------- */
 #define SEASON_NIGHTS 10
 #define SEASON_BONUS 5000
-#define SEASON_MAGIC 0x314E5353   /* "SSN1" */
-typedef struct { int magic, season, night, titles, pts[8], wins[8]; float best, record; } Season;   /* driver 0 is Bony, 1..7 match the sprint liveries */
+#define SEASON_MAGIC 0x324E5353   /* "SSN2" */
+typedef struct { int magic, season, night, titles, pts[9], wins[9]; float best, record; } Season;   /* driver 0 is Bony, 1..8 match the sprint liveries; 8 is Tommy Slade */
 static Season sn; static int heat_bonus=-1, feature_scored; static float race_clock, lap_from, last_lap; static int lap_no;
 static float season_t; static int season_back, champ=-1;   /* champ: who took the title on the night just run */
-static const char*const DRIVER[8]={"BONY #42","LARSON #57","MACRI #39M","DIETRICH #48","DEITZ #23","DAY #14","ABREU #24","GRAVEL #2"};
+static const char*const DRIVER[9]={"BONY #42","LARSON #57","MACRI #39M","DIETRICH #48","DEITZ #23","DAY #14","ABREU #24","GRAVEL #2","SLADE #13"};
 static void season_reset(void){ float rec=sn.record; int titles=sn.titles, no=sn.season; memset(&sn,0,sizeof sn); sn.magic=SEASON_MAGIC; sn.record=rec; sn.titles=titles; sn.season=no+1; }
 static void season_load(void){ Season t; FILE*f=fopen("season.dat","rb"); int ok=0; if(f){ ok=fread(&t,sizeof t,1,f)==1&&t.magic==SEASON_MAGIC&&t.night>=0&&t.night<=SEASON_NIGHTS&&t.season>0; fclose(f); } if(ok) sn=t; else { memset(&sn,0,sizeof sn); season_reset(); } }
 static void season_save(void){ FILE*f=fopen("season.dat","wb"); if(f){ fwrite(&sn,sizeof sn,1,f); fclose(f); } }
 /* places by points, then wins */
-static void season_order(int*o){ for(int i=0;i<8;i++){ int j=i; while(j>0&&(sn.pts[i]>sn.pts[o[j-1]]||(sn.pts[i]==sn.pts[o[j-1]]&&sn.wins[i]>sn.wins[o[j-1]]))){ o[j]=o[j-1]; j--; } o[j]=i; } }
-static int driver_of(const Car*c){ int d=c->mdl-MDL_SPRINT; return d>=1&&d<=7?d:-1; }
+static void season_order(int*o){ for(int i=0;i<9;i++){ int j=i; while(j>0&&(sn.pts[i]>sn.pts[o[j-1]]||(sn.pts[i]==sn.pts[o[j-1]]&&sn.wins[i]>sn.wins[o[j-1]]))){ o[j]=o[j-1]; j--; } o[j]=i; } }
+static int driver_of(const Car*c){ int d=c->mdl-MDL_SPRINT; return d>=1&&d<=8?d:-1; }
 /* the feature is over (or thrown away): hand out the night's points */
 static void season_score(int quit){
-  static const int PTS[8]={50,44,40,36,32,30,28,26};
+  static const int PTS[9]={50,44,40,36,32,30,28,26,24};
   if(feature_scored) return; feature_scored=1;
   if(sn.night>=SEASON_NIGHTS) season_reset();
-  int order[8],n=0; float at[8];
-  for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_RACER&&driver_of(&cars[i])>0&&n<7){ int d=driver_of(&cars[i]); float pr=cars[i].t; int j=n++; while(j>0&&pr>at[j-1]){ at[j]=at[j-1]; order[j]=order[j-1]; j--; } at[j]=pr; order[j]=d; }
+  int order[9],n=0; float at[9];
+  for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_RACER&&driver_of(&cars[i])>0&&n<8){ int d=driver_of(&cars[i]); float pr=cars[i].t; int j=n++; while(j>0&&pr>at[j-1]){ at[j]=at[j-1]; order[j]=order[j-1]; j--; } at[j]=pr; order[j]=d; }
   { int j=n++; while(j>0&&!quit&&ms.prog>at[j-1]){ at[j]=at[j-1]; order[j]=order[j-1]; j--; } order[j]=0; }
   for(int k=0;k<n;k++) sn.pts[order[k]]+=PTS[k];
   sn.wins[order[0]]++; if(heat_bonus>=0) sn.pts[heat_bonus]+=2; heat_bonus=-1;
   sn.night++; champ=-1;
-  if(sn.night>=SEASON_NIGHTS){ int o[8]; season_order(o); champ=o[0]; if(champ==0){ sn.titles++; G.cash+=SEASON_BONUS; } }
+  if(sn.night>=SEASON_NIGHTS){ int o[9]; season_order(o); champ=o[0]; if(champ==0){ sn.titles++; G.cash+=SEASON_BONUS; } }
   season_save(); }
 /* lap timing for the player; the first lap starts from a standstill on the grid, so it does not count */
 static void season_lap(float dt){
@@ -881,17 +887,18 @@ static void fare_next(void){
 /* race night: a heat (five cars) sets where you start the feature (eight) */
 #define HEAT_LAPS 3
 #define FEAT_LAPS 6
-static int race_cars(void){ return ms.stage==2?8:5; }
+static int race_cars(void){ return ms.stage==2?9:5; }
 static int race_laps(void){ return ms.stage==2?FEAT_LAPS:HEAT_LAPS; }
 /* line the field up two abreast with the player in the given spot (0 = pole) */
 static void race_line(int mine){
-  static const float heat_top[4]={26.2f,25.0f,23.8f,22.6f}, feat_top[7]={26.8f,26.0f,25.2f,24.5f,23.8f,23.1f,22.4f};
+  static const float heat_top[4]={26.6f,25.4f,24.2f,23.0f}, feat_top[8]={27.2f,26.5f,25.8f,25.1f,24.4f,23.7f,23.0f,22.3f};
+  static const int field[8]={SLADE,1,2,3,4,5,6,7};   /* Slade is in every heat, at the sharp end */
   for(int i=0;i<N_CARS;i++){ if(!cars[i].used||cars[i].ai==AI_PLAYER) continue; float r=hypotf((cars[i].p.x-OV_X)/OV_A,(cars[i].p.z-OV_Z)/OV_B); if(cars[i].ai==AI_RACER||r<1.5f) cars[i].used=0; }
   int n=race_cars(),ai=0;
   for(int k=0;k<n;k++){ float th=0.04f+(k/2)*0.11f+(k&1)*0.03f,off=(k&1)?-2.8f:2.8f; V3 p=oval_point(th,off),q=oval_point(th-0.05f,off); float yaw=atan2f(q.x-p.x,q.z-p.z);
     if(k==mine){ Car*c=&cars[ms.car]; c->p=p; c->yaw=yaw; c->v=0; c->steer=0; c->hp=100; pl.car=ms.car; pl.p=p; pl.yaw=cam_yaw=yaw; ms.ang=th; ms.prog=-th; continue; }
     Car*c=car_new(CK_SEDAN,AI_RACER,p,yaw,RGBA(200,200,200,255)); if(!c){ ms_fail("NO ROOM ON THE TRACK."); return; }
-    c->mdl=MDL_SPRINT+1+ai; c->lane=off; c->wait=(ms.stage==2?feat_top[ai]:heat_top[ai])+((int)(R()%25)-12)*0.1f;   /* good nights and bad nights */ c->shoot=th; c->t=-th; c->p.y=ground_y(p.x,p.z); ai++; }
+    c->mdl=MDL_SPRINT+field[ai]; c->lane=off; c->wait=(ms.stage==2?feat_top[ai]:heat_top[ai])+((int)(R()%25)-12)*0.1f;   /* good nights and bad nights */ c->shoot=th; c->t=-th; c->p.y=ground_y(p.x,p.z); ai++; }
   race_go=0; ms.cd=3.5f; ms.t0=ms.t=ms.stage==2?240.0f:150.0f; race_clock=lap_from=last_lap=0; lap_no=0; feature_scored=0; }
 static void race_grid(void){
   if(G.cash<OV_FEE){ ms.act=0; say("IT COSTS $200 TO ENTER."); return; }
@@ -939,10 +946,10 @@ static void mission_update(float dt){
       oval_track(me->p,&ms.ang,&ms.prog);
       season_lap(dt);
       if(v3len(v3sub(me->p,v3(OV_X,me->p.y,OV_Z)))>140.0f){ ms_fail("YOU LEFT THE SPEEDWAY."); break; }
-      if(ms.prog>=race_laps()*6.2831853f){ sfx_play(SFX_FLAG,1); sfx_play(SFX_CHEER,1); int p=race_place(); static const char*const nth[8]={"1ST","2ND","3RD","4TH","5TH","6TH","7TH","8TH"}; char b[96];
+      if(ms.prog>=race_laps()*6.2831853f){ sfx_play(SFX_FLAG,1); sfx_play(SFX_CHEER,1); int p=race_place(); static const char*const nth[9]={"1ST","2ND","3RD","4TH","5TH","6TH","7TH","8TH","9TH"}; char b[96];
         if(ms.stage==0){ static const int slot[5]={0,2,4,6,7}; heat_bonus=0; { float top=ms.prog; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_RACER&&cars[i].t>top){ top=cars[i].t; heat_bonus=driver_of(&cars[i]); } } ms.n=slot[p-1]; ms.stage=1; ms.cd=5.0f; ms.ang=0; if(p==1){ G.cash+=250; sfx_play(SFX_CASH,1); }
           snprintf(b,96,p==1?"YOU WON THE HEAT +$250 - POLE FOR THE FEATURE":"HEAT: %s - YOU START %s IN THE FEATURE",nth[p-1],nth[slot[p-1]]); say(b); }
-        else { static const int prize[8]={2000,1200,800,500,300,200,100,0}; ms.pay=prize[p-1]; snprintf(b,96,"YOU CAME IN %s.",nth[p-1]); season_score(0);
+        else { static const int prize[9]={2000,1200,800,500,300,200,100,0,0}; ms.pay=prize[p-1]; snprintf(b,96,"YOU CAME IN %s.",nth[p-1]); season_score(0);
           if(ms.pay) ms_end(1); else ms_fail(b);
           if(p>1&&ms.pay) say(b); paused=1; season_open(0); } }
       break; }
@@ -1074,12 +1081,12 @@ static void draw_map(float t){ MapMark m[20]; int n=map_marks(m); if(map_sel>=n)
 static void open_map(void){ state=7; map_sel=0; map_zoom=0; map_cx=MAP_W*TS*0.5f; map_cz=MAP_H*TS*0.5f; }
 static void do_season_input(const Pad*p,float dt){ season_t+=dt; if(season_t<0.8f) return;   /* a thumb still on the gas must not skip it */
   if(p->pressed&(B_CROSS|B_CIRCLE|B_START)){ state=0; if(!season_back) paused=0; champ=-1; sfx_play(SFX_CLICK,0.8f); } }
-static void draw_season(void){ char b[96]; int o[8]; season_order(o);
+static void draw_season(void){ char b[96]; int o[9]; season_order(o);
   draw_rect(0,0,SCR_W,SCR_H,RGBA(8,6,22,242)); snprintf(b,96,"SEASON %d",sn.season); draw_text(SCR_W/2-text_w(b,3)/2,6,b,RGBA(255,225,60,255),3);
   if(champ==0) snprintf(b,96,"BONY IS THE CHAMPION!  +$%d",SEASON_BONUS); else if(champ>0) snprintf(b,96,"CHAMPION: %s",DRIVER[champ]); else snprintf(b,96,"%d OF %d RACE NIGHTS RUN",sn.night,SEASON_NIGHTS);
   draw_text(SCR_W/2-text_w(b,1)/2,44,b,champ>=0?RGBA(120,255,140,255):RGBA(200,200,230,255),1);
   draw_text(96,64,"POS  DRIVER",RGBA(150,160,200,255),1); draw_text(304,64,"POINTS  WINS",RGBA(150,160,200,255),1);
-  for(int k=0;k<8;k++){ int d=o[k],y=80+k*18; if(d==0) draw_rect(88,y-3,306,17,RGBA(70,40,130,240)); uint32_t c=d==0?RGBA(255,230,90,255):RGBA(225,225,240,255);
+  for(int k=0;k<9;k++){ int d=o[k],y=79+k*16; if(d==0) draw_rect(88,y-3,306,17,RGBA(70,40,130,240)); uint32_t c=d==0?RGBA(255,230,90,255):RGBA(225,225,240,255);
     snprintf(b,96,"%d    %s",k+1,DRIVER[d]); draw_text(96,y,b,c,1); snprintf(b,96,"%4d    %2d",sn.pts[d],sn.wins[d]); draw_text(304,y,b,c,1); }
   if(sn.record>0){ char r[24]; snprintf(r,24,"%.2f",sn.record); char l[24]; if(sn.best>0) snprintf(l,24,"%.2f",sn.best); else snprintf(l,24,"--"); snprintf(b,96,"BEST LAP THIS SEASON %s    TRACK RECORD %s",l,r); } else snprintf(b,96,"NO LAP TIMES YET");
   draw_text(SCR_W/2-text_w(b,1)/2,230,b,RGBA(120,190,255,255),1);

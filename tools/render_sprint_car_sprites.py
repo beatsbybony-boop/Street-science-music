@@ -16,7 +16,7 @@ OUT = ROOT / "assets/vehicles/sprint-cars/sprites"
 SIZE = 640
 CARS = [
     ("mello-42", "42"), ("larson-57", "57"), ("macri-39m", "39M"),
-    ("dietrich-48", "48"), ("deitz-23", "23"), ("day-14", "14"),
+    ("dietrich-48", "48"), ("deitz-23", "23"), ("day-14", "14"), ("slade-13", "13"),
     ("abreu-24", "24"), ("gravel-2", "2"),
 ]
 
