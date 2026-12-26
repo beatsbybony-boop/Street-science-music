@@ -12,7 +12,7 @@ jobs:
         run: |
           mkdir -p out/game
           make -j2 MUSIC=1 >/dev/null && cp EBOOT.PBP out/game/
-          for n in 1 2 3 7 8; do
+          for n in 1 2 3 7 8 9; do
             rm -f src/*.o *.elf EBOOT.PBP
             make -j2 XCF="-DAUTOTEST=$n" >/dev/null
             mkdir -p out/t$n && cp EBOOT.PBP out/t$n/
@@ -56,6 +56,7 @@ jobs:
           done
           mkdir -p fat/.config/ppsspp/PSP/SYSTEM && printf '[SystemParam]\nPSPModel = 0\n' > fat/.config/ppsspp/PSP/SYSTEM/ppsspp.ini
           HOME=$PWD/fat XDG_CONFIG_HOME=$PWD/fat/.config ./ppsspp-build/PPSSPPHeadless --graphics=software --timeout=300 --screenshot-save=res/fat1.png out/t1/EBOOT.PBP > res/logfat1.txt 2>&1 || echo "exit $?" >> res/logfat1.txt
+          ./ppsspp-build/PPSSPPHeadless --graphics=software --timeout=1500 out/t9/EBOOT.PBP > res/log9.txt 2>&1 || echo "exit $?" >> res/log9.txt
           (cd out/t6 && $OLDPWD/ppsspp-build/PPSSPPHeadless --graphics=software --timeout=120 $PWD/EBOOT.PBP > ../../res/log6.txt 2>&1 || echo "exit $?" >> ../../res/log6.txt)
           for k in 0 1 2 3 4 5 6 7 8 9 10 11; do
             ./ppsspp-build/PPSSPPHeadless --graphics=software --timeout=120 --screenshot-save=res/spot$k.png out/s$k/EBOOT.PBP > res/logspot$k.txt 2>&1 || true

@@ -46,13 +46,25 @@ int main(int argc, char **argv) {
       if (AUTOTEST == 5) { static const float L[12][2] = {{700,700},{1300,700},{1600,900},{500,1100},{1500,1300},{800,1400},{1200,1500},{1000,600},{1400,1100},{650,1250},{1100,800},{950,1300}}; game_debug_set_time(13.0f); game_debug_teleport(L[SPOT][0], L[SPOT][1], 1.0f); }
 #endif
     }
+    if (AUTOTEST == 9) {   /* whole-map sweep: look one way, then the other, at every square of town */
+      static int spot, n, sslow, holes, fails, bad, spots, worst_tris; static float sworst; static u64 st;
+      if (n == 0) { if (!game_debug_sweep(spot)) { printf("SWEEP DONE: %d spots, %d with faults\n", spots, bad); running = 0; } fails = world_fail; sslow = 0; sworst = 0; holes = 0; worst_tris = 0; game_debug_set_time(13.0f); }
+      else { float d = (sceKernelGetSystemTimeWide() - st) / 1000000.0f; if ((n > 45 && n <= 60) || n > 75) { if (d > 0.025f) sslow++; if (d > sworst) sworst = d; } if (gfx_frame_tris > worst_tris) worst_tris = gfx_frame_tris; }
+      st = sceKernelGetSystemTimeWide();
+      if (n == 60) { holes += world_missing; game_debug_turn(3.14159f); }
+      if (n == 90) { holes += world_missing; int f = world_fail - fails; spots++;
+        if (f || holes || sslow > 3) { bad++; int tx = 0, tz = 0; float px, pz; game_debug_get_position(&px, &pz); tx = (int)px; tz = (int)pz;
+          printf("SPOT %d at %d,%d: build fails %d, missing %d, slow frames %d of 30, worst %.0f ms, tris %d\n", spot, tx, tz, f, holes, sslow, sworst * 1000.0f, worst_tris); }
+        spot++; n = -1; }
+      n++;
+    }
     if (AUTOTEST == 2) { if (frame == 3) game_debug_enter_car(); if (frame > 6) { b = B_CROSS; ly = -1; if (frame > 160) lx = 0.25f; } }
     if (AUTOTEST == 4) { if (frame == 5) b = B_TRI; if (frame == 150) { game_debug_open_trade_at(1); game_debug_trade_message("NEW DAY","TOWN IS FLOODED WITH WEED. DIRT CHEAP.",NULL); } }
     if (AUTOTEST == 6 && frame == 120) game_debug_enter_car(); if (AUTOTEST == 6 && frame > 126) { b = B_CROSS; ly = -1; if (frame > 300) lx = 0.25f; }
     if (AUTOTEST == 7 && frame == 3) game_debug_race();
     if (AUTOTEST == 8) { if (frame == 10) b = B_START; if (frame == 14) b = B_DOWN; if (frame == 18) b = B_CROSS; if (frame == 80 || frame == 120) b = B_R; }   /* pause, open the map, zoom in twice */
     if (frame == 30) t0 = sceKernelGetSystemTimeWide();
-    if (frame >= (AUTOTEST == 6 || AUTOTEST == 7 ? 900 : 180)) { float secs = (sceKernelGetSystemTimeWide() - t0) / 1000000.0f; printf("freemem %d KB maxfree %d KB\n", (int)(sceKernelTotalFreeMemSize()/1024), (int)(sceKernelMaxFreeMemSize()/1024)); printf("builds %d fail %d path %d bytes %d cache %d\n", world_builds, world_fail, world_fi[0], world_fi[1], world_fi[2]); printf("AUTOTEST %d: %d frames in %.2f emulated s (%.1f fps), slow frames %d, worst %.1f ms, heap used %d KB, tris %d, calls %d\n", AUTOTEST, frame - 30, secs, (frame - 30) / secs, slow, worst * 1000.0f, mallinfo().uordblks/1024, gfx_frame_tris, gfx_frame_calls); running = 0; }
+    if (AUTOTEST != 9 && frame >= (AUTOTEST == 6 || AUTOTEST == 7 ? 900 : 180)) { float secs = (sceKernelGetSystemTimeWide() - t0) / 1000000.0f; printf("freemem %d KB maxfree %d KB\n", (int)(sceKernelTotalFreeMemSize()/1024), (int)(sceKernelMaxFreeMemSize()/1024)); printf("builds %d fail %d path %d bytes %d cache %d\n", world_builds, world_fail, world_fi[0], world_fi[1], world_fi[2]); printf("AUTOTEST %d: %d frames in %.2f emulated s (%.1f fps), slow frames %d, worst %.1f ms, heap used %d KB, tris %d, calls %d\n", AUTOTEST, frame - 30, secs, (frame - 30) / secs, slow, worst * 1000.0f, mallinfo().uordblks/1024, gfx_frame_tris, gfx_frame_calls); running = 0; }
     frame++;
 #endif
     float rx = 0, ry = 0; int rs = (pad.Rsrv[0] | pad.Rsrv[1]) != 0; if (rs) { rx = ((int)pad.Rsrv[0] - 128) / 128.0f; ry = ((int)pad.Rsrv[1] - 128) / 128.0f; if (rx > -0.25f && rx < 0.25f) rx = 0; if (ry > -0.25f && ry < 0.25f) ry = 0; }

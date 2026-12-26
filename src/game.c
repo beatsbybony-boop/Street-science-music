@@ -760,6 +760,13 @@ static void draw_radar(float cx,float cy,float rad,float yaw){
   /* player arrow (always pointing up, rotated by relative heading) */ float rel=(pl.car>=0?cars[pl.car].yaw:pl.yaw)-yaw; Vtx a[3]; float s2=sinf(rel),c2=cosf(rel); uint32_t w=RGBA(255,255,255,255);
   a[0]=(Vtx){0,0,w,cx+s2*6,cy-c2*6,0}; a[1]=(Vtx){0,0,w,cx+(-c2*4.5f)-s2*4,cy+(-s2*4.5f)+c2*4,0}; a[2]=(Vtx){0,0,w,cx+(c2*4.5f)-s2*4,cy+(s2*4.5f)+c2*4,0}; gfx_tex(-1); gfx_tris(a,3); }
 /* ---------- main frame ---------- */
+/* sweep: one road junction in every 256 m square of the town that has one */
+int game_debug_sweep(int i){
+  int seen=0; for(int cz=0;cz<20;cz++) for(int cx=0;cx<20;cx++){ float mx=(cx+0.5f)*256.0f,mz=(cz+0.5f)*256.0f,best=128.0f*128.0f; int at=-1;
+      for(int n=0;n<N_NODES;n++){ float dx=node_pos[n][0]/(float)NODE_SUB*TS-mx,dz=node_pos[n][1]/(float)NODE_SUB*TS-mz; if(fabsf(dx)<128&&fabsf(dz)<128&&dx*dx+dz*dz<best){ best=dx*dx+dz*dz; at=n; } }
+      if(at<0) continue; if(seen++==i){ game_debug_teleport(node_pos[at][0]/(float)NODE_SUB,node_pos[at][1]/(float)NODE_SUB,0.0f); return 1; } }
+  return 0; }
+void game_debug_turn(float yaw){ pl.yaw=cam_yaw=yaw; }
 void game_debug_teleport(float tx,float ty,float yaw){
   /* Host scene teleports must also detach from a player-controlled vehicle;
    * otherwise screenshots keep following the old car instead of the landmark. */

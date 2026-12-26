@@ -17,6 +17,8 @@ int game_debug_traffic_spawn(int target);
 int game_debug_traffic_check(void);
 int game_debug_car_collision_test(void);
 void game_debug_jobs(void);
+int game_debug_sweep(int i);
+void game_debug_turn(float yaw);
 void game_debug_job_step(void);
 #endif
 void game_debug_race(void);
