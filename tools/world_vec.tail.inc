@@ -46,8 +46,4 @@ void world_debug_bridge_test(void){
     if(!under) continue; crossings++;
     if(worst<3.0f||hit||lift){ badx++; printf("UNDER piece at %.0f,%.0f %s kind %d: headroom %.1f%s%s\n",wx,wz,street_name[l->name],l->kind,worst,hit?" BLOCKED":"",lift?" LIFTED":""); } }
   printf("bridges %d, with faults %d; road pieces under decks %d, with faults %d\n",chains,bad,crossings,badx); }
-void world_debug_tilt(void){ bridge_prep(); int n[6]={0},tot=0; float worst=0;
-  for(int k=0;k<npc;k++){ const Piece*p=&pc[k]; const VLine*l=&vline[p->line]; if(l->kind>2||on_deck(p->ax,p->az,p->bx,p->bz,0)) continue; float dx=p->bx-p->ax,dz=p->bz-p->az,len=hypotf(dx,dz); if(len<1) continue; float w=l->w_dm*0.05f-0.3f,x=(p->ax+p->bx)/2,z=(p->az+p->bz)/2;
-    float d=fabsf(gnd0(x-dz/len*w,z+dx/len*w)-gnd0(x+dz/len*w,z-dx/len*w)); n[d<0.1f?0:d<0.25f?1:d<0.5f?2:d<1?3:d<2?4:5]++; tot++; if(d>worst)worst=d; }
-  printf("TILT pieces %d: <.1:%d <.25:%d <.5:%d <1:%d <2:%d more:%d worst %.1f npc %d\n",tot,n[0],n[1],n[2],n[3],n[4],n[5],worst,npc); }
 #endif
