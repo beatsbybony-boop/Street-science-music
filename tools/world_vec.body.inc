@@ -190,10 +190,10 @@ int oval_gap(float x,float z){ float ax=1097.0f,az=4075.0f,dx=981.2f-ax,dz=4228.
 static int oval_wall_at(float x,float z){ float d; if(!oval_offset(x,z,&d,0,0)) return 0; if(fabsf(d-OV_WALL_OUT)>0.45f&&fabsf(d+OV_WALL_IN)>0.45f) return 0; return !oval_gap(x,z); }
 static float base_y(float x,float z);
 /* solid things standing outside the building outlines (porches, steps, street furniture), gathered as each near square is built */
-typedef struct { float x,z,ux,uz,hl,hw; } Ob;
-#define N_OB 900
+typedef struct { float x,z; int8_t ux,uz; uint8_t hl,hw; } Ob;   /* direction in 127ths, half sizes in 5 cm */
+#define N_OB 700
 static Ob ob_new[N_OB]; static int n_ob;
-static void ob_box(float x,float z,float ux,float uz,float hl,float hw){ if(n_ob<N_OB) ob_new[n_ob++]=(Ob){x,z,ux,uz,hl,hw}; }
+static void ob_box(float x,float z,float ux,float uz,float hl,float hw){ if(n_ob<N_OB) ob_new[n_ob++]=(Ob){x,z,(int8_t)(ux*127.0f),(int8_t)(uz*127.0f),(uint8_t)fminf(255.0f,hl*20.0f+0.5f),(uint8_t)fminf(255.0f,hw*20.0f+0.5f)}; }
 static float road_level(float x,float z,float g);
 static float gnd0(float x,float z){ return base_y(x,z)+oval_bank(x,z); }   /* the land itself */
 /* what something at height y stands on: a deck if it is up there already, else the land below */
@@ -217,9 +217,18 @@ static void road_bins(void){
       for(int j=z0;j<=z1;j++)for(int i=x0;i<=x1;i++){ if(pass==0) rb_at[j*NRB+i]++; else rb_ix[--rb_at[j*NRB+i]]=(uint16_t)k; } }
     if(pass==0){ uint32_t sum=0; for(int i=0;i<NRB*NRB;i++){ sum+=rb_at[i]; rb_at[i]=sum; } rb_at[NRB*NRB]=sum; rb_ix=malloc(sum*sizeof*rb_ix); if(!rb_ix) return; } }
   rb_state=2; }
+/* the same corners are asked for over and over (six triangles meet at each), so remember recent answers */
+#define HC_N 4096
+static struct { float x,z,h; } hc[HC_N];
+static float road_level_at(float x,float z,float g);
 static float road_level(float x,float z,float g){
-  if(!rb_state) road_bins();
-  if(rb_state!=2||x<0||z<0||x>=RB*NRB||z>=RB*NRB) return g;
+  if(!rb_state){ road_bins(); for(int i=0;i<HC_N;i++) hc[i].x=-1.0e9f; }
+  if(rb_state!=2) return g;
+  uint32_t a,b; memcpy(&a,&x,4); memcpy(&b,&z,4); unsigned i=((a*2654435761u)^(b*2246822519u))>>20;
+  if(hc[i].x==x&&hc[i].z==z) return hc[i].h;
+  float h=road_level_at(x,z,g); hc[i].x=x; hc[i].z=z; hc[i].h=h; return h; }
+static float road_level_at(float x,float z,float g){
+  if(x<0||z<0||x>=RB*NRB||z>=RB*NRB) return g;
   int c=(int)(z/RB)*NRB+(int)(x/RB); float sw=0,sh=0,most=0;
   for(uint32_t q=rb_at[c];q<rb_at[c+1];q++){ const Piece*p=&pc[rb_ix[q]]; float w=vline[p->line].w_dm*0.05f,reach=w+ROAD_FLAT+ROAD_EASE;
     float dx=p->bx-p->ax,dz=p->bz-p->az,px=x-p->ax,pz=z-p->az,t=(px*dx+pz*dz)/(dx*dx+dz*dz+1e-6f); t=t<0?0:t>1?1:t; px-=dx*t; pz-=dz*t; float d2=px*px+pz*pz; if(d2>=reach*reach) continue;
@@ -1126,13 +1135,13 @@ static Chunk* get_chunk(int cx,int cz,int lod,int tk,int*budget){
 int world_prop_hit(float x,float z,float fx,float fz,float hl,float hw){
   int cx=(int)(x/CH),cz=(int)(z/CH);
   for(int i=0;i<NCACHE;i++){ const Chunk*k=&cache[i]; if(!k->used||!k->nob) continue; int cell=k->key/32; if(abs(cell%NCH-cx)>1||abs(cell/NCH-cz)>1) continue;
-    for(int j=0;j<k->nob;j++){ const Ob*o=&k->ob[j]; float dx=o->x-x,dz=o->z-z,r=o->hl+o->hw+hl+hw; if(dx*dx+dz*dz>r*r) continue;
+    for(int j=0;j<k->nob;j++){ const Ob*o=&k->ob[j]; float ohl=o->hl*0.05f,ohw=o->hw*0.05f,oux=o->ux/127.0f,ouz=o->uz/127.0f,dx=o->x-x,dz=o->z-z,r=ohl+ohw+hl+hw; if(dx*dx+dz*dz>r*r) continue;
       /* separating axes of the two boxes */
-      float c=fabsf(o->ux*fx+o->uz*fz),s=fabsf(o->ux*fz-o->uz*fx);
-      if(fabsf(dx*fx+dz*fz)>hl+o->hl*c+o->hw*s) continue;
-      if(fabsf(dx*fz-dz*fx)>hw+o->hl*s+o->hw*c) continue;
-      if(fabsf(dx*o->ux+dz*o->uz)>o->hl+hl*c+hw*s) continue;
-      if(fabsf(dx*o->uz-dz*o->ux)>o->hw+hl*s+hw*c) continue;
+      float c=fabsf(oux*fx+ouz*fz),s=fabsf(oux*fz-ouz*fx);
+      if(fabsf(dx*fx+dz*fz)>hl+ohl*c+ohw*s) continue;
+      if(fabsf(dx*fz-dz*fx)>hw+ohl*s+ohw*c) continue;
+      if(fabsf(dx*oux+dz*ouz)>ohl+hl*c+hw*s) continue;
+      if(fabsf(dx*ouz-dz*oux)>ohw+hl*s+hw*c) continue;
       return 1; } }
   return 0; }
 
