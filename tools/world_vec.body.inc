@@ -942,13 +942,18 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empt
 
 /* for anyone who needs memory for a moment: let go of the least recently drawn piece of town */
 int world_drop_chunk(void){ frame_no++; return drop_oldest(NULL); }
+/* A piece of town is never blanked while its replacement waits its turn: if the right detail level or time-of-day
+   tint is not built yet, whatever we already have for that square is drawn instead. */
 static Chunk* get_chunk(int cx,int cz,int lod,int tk,int*budget){
-  int key=((cz*NCH+cx)*2+lod)*16+tk; Chunk*c=NULL,*old=NULL;
-  for(int i=0;i<NCACHE;i++){ Chunk*k=&cache[i]; if(k->used&&k->key==key){c=k;break;} if(!old||(old->used&&(!k->used||k->used<old->used))) old=k; }
+  int cell=cz*NCH+cx,key=(cell*2+lod)*16+tk; Chunk*c=NULL,*old=NULL,*stale=NULL;
+  for(int i=0;i<NCACHE;i++){ Chunk*k=&cache[i]; if(k->used&&k->key==key){c=k;break;} if(k->used&&k->key/32==cell&&(!stale||k->used>stale->used)) stale=k;
+    if(!old||(old->used&&(!k->used||k->used<old->used))) old=k; }
   if(c){ c->used=frame_no; return c; }
-  if(!old||old->used==frame_no||*budget<=0) return NULL;
+  if(stale) stale->used=frame_no;
+  if(!old||old==stale||old->used==frame_no||*budget<=0) return stale;
   (*budget)--; old->key=key; old->lod=lod; old->tintk=tk; old->used=frame_no; build_chunk(old,cx,cz,lod);
-  if(!old->buf){ if(g_empty) return old; old->used=0; return NULL; }
+  if(!old->buf&&!g_empty){ old->used=0; return stale; }
+  if(stale) drop(stale);
   return old; }
 
 float world_view_range(void){ float view=world_R*5.5f; if(view<150) view=150; if(view>220) view=220; return view; }
@@ -956,7 +961,7 @@ void world_draw(V3 eye,V3 fwd,float tm){
   (void)tm; frame_no++;
   float dl=daylight; int tk=(int)(dl*12+0.5f); if(tk<0)tk=0; if(tk>12)tk=12; int night=tk<=5; float q=tk/12.0f;
   tint[0]=0.50f+0.55f*q; tint[1]=0.48f+0.52f*q; tint[2]=0.66f+0.34f*q; if(q>0.45f&&q<0.85f){ tint[0]+=0.10f; tint[2]-=0.08f; }
-  static Chunk *vis[NCACHE]; int nv=0; int budget=2;
+  static Chunk *vis[NCACHE]; int nv=0; int budget=1;   /* one new piece a frame keeps the frame rate even */
   float view=world_view_range();
   int ex=(int)(eye.x/CH),ez=(int)(eye.z/CH), R=(int)(view/CH)+1;
   int ci[NCACHE],cj[NCACHE]; float cd[NCACHE]; int nc=0;
@@ -966,6 +971,9 @@ void world_draw(V3 eye,V3 fwd,float tm){
     ci[nc]=i; cj[nc]=j; cd[nc]=dist; nc++; }
   for(int a=1;a<nc;a++){ int ii=ci[a],jj=cj[a],b=a-1; float dd=cd[a]; while(b>=0&&cd[b]>dd){ ci[b+1]=ci[b]; cj[b+1]=cj[b]; cd[b+1]=cd[b]; b--; } ci[b+1]=ii; cj[b+1]=jj; cd[b+1]=dd; }
   for(int a=0;a<nc;a++){ Chunk*c=get_chunk(ci[a],cj[a],cd[a]<80.0f?0:1,tk,&budget); if(c) vis[nv++]=c; }
+  /* spare time: get the ground beside and behind ready, so turning round does not catch it unbuilt */
+  if(budget>0&&cache_bytes<CHUNK_BYTES/2){ for(int j=ez-1;j<=ez+1&&budget>0;j++)for(int i=ex-1;i<=ex+1&&budget>0;i++){ if(i<0||j<0||i>=NCH||j>=NCH) continue;
+      float dx=(i+0.5f)*CH-eye.x,dz=(j+0.5f)*CH-eye.z; get_chunk(i,j,dx*dx+dz*dz<80.0f*80.0f?0:1,tk,&budget); } }
   gfx_blend(0);
   /* flat ground is painted back-to-front by layer, without writing depth, so nothing flickers */
   static const int gtex[G_N]={2,0,4,3,1,0,4,8,-1};
