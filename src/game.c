@@ -54,7 +54,7 @@ static float shot_t, flash_t, bat_t, flame_acc; static V3 tr_o[6], tr_e[6]; stat
 typedef struct { int on; V3 p, v; float life; } Rocket; static Rocket rk[2]; typedef struct { V3 p; float t; } Expl; static Expl ex[3];
 typedef struct { V3 p, v; float t; } Fl; static Fl fl[28]; static V3 ctr_o[4], ctr_e[4]; static float ctr_t[4];
 #define WHAS(w) (G.wh[w]||cheat_guns)
-static float heat, heat_quiet, gtime=17.6f*60, cam_yaw=3.14159f, cam_dist=5.2f, cam_tilt=0; static float look_off, jump_h, jump_v; static int cam_mode, aim_on, aim_kind, aim_id; static const float CAM_K[3]={1.0f,1.45f,0.7f}; static int freeroam, menu_story; static int state; static int menu_sel, menu_pw, save_found, opt_sel, opt_ret, opt_mus=8, opt_sfx=8;
+static float heat, heat_quiet, gtime=17.6f*60, cam_yaw=3.14159f, cam_dist=5.2f, cam_tilt=0; static float look_off, jump_h, jump_v; static int cam_mode, aim_on, aim_kind, aim_id; static float cam_vel, cam_hold, cam_back, cam_y; static const float CAM_K[3]={1.0f,1.45f,0.7f}; static int freeroam, menu_story; static int state; static int menu_sel, menu_pw, save_found, opt_sel, opt_ret, opt_mus=8, opt_sfx=8;
 static void opts_save(void){ FILE*f=fopen("settings.dat","wb"); if(f){ fwrite(&opt_mus,4,1,f); fwrite(&opt_sfx,4,1,f); fclose(f); } }
 static void opts_load(void){ FILE*f=fopen("settings.dat","rb"); int a,b; if(f){ if(fread(&a,4,1,f)==1&&fread(&b,4,1,f)==1&&a>=0&&a<=10&&b>=0&&b<=10){ opt_mus=a; opt_sfx=b; } fclose(f); } audio_volume(opt_mus); audio_sfx_volume(opt_sfx); }
 static int opt_rs; static float opt_rx,opt_ry; static int rs_seen; /* set once the right stick really moves: emulators report a centred stick even when none is mapped */
@@ -1166,23 +1166,29 @@ void game_frame(const Pad*p,float dt){
     /* Liberty City Stories layout: tap L to swing behind, hold L and use the stick to look; a right stick still works */
     int look=(p->held&B_L)!=0; look_off=0;
     if(p->rx||p->ry) rs_seen=1;
-    if(pl.car<0){ if(p->pressed&B_L) cam_yaw=pl.yaw; if(look){ if(p->held&B_R) look_off=3.14159f; else cam_yaw-=p->lx*2.4f*dt; } }
-    else if(look){ if(p->ly>0.5f) look_off=3.14159f; else if(p->lx<-0.5f) look_off=1.5708f; else if(p->lx>0.5f) look_off=-1.5708f; }
-    cam_yaw+=p->rx*2.8f*dt;
+    /* camera: swings rather than snaps. L brings it round behind you, L + stick (or right stick) looks around */
+    { float turn=p->rx*2.8f;
+      if(pl.car<0){ if(p->pressed&B_L) cam_back=0.45f; if(look){ if(p->held&B_R) look_off=3.14159f; else if(fabsf(p->lx)>0.2f) turn-=p->lx*2.6f; } }
+      else if(look){ if(p->ly>0.5f) look_off=3.14159f; else if(p->lx<-0.5f) look_off=1.5708f; else if(p->lx>0.5f) look_off=-1.5708f; }
+      cam_vel+=(turn-cam_vel)*fminf(1.0f,dt*9.0f); cam_yaw+=cam_vel*dt;
+      if(fabsf(turn)>0.3f){ cam_hold=1.2f; cam_back=0; } else if(cam_hold>0) cam_hold-=dt;
+      if(cam_back>0){ cam_back-=dt; float d=pl.yaw-cam_yaw; while(d>3.14159f)d-=6.2831853f; while(d<-3.14159f)d+=6.2831853f; cam_yaw+=d*fminf(1.0f,dt*10.0f); } }
     { float ry=(look&&pl.car<0)?p->ly:p->rs?p->ry:0, want=ry<-0.25f?-ry*7.0f:ry>0.25f?-ry*2.0f:0; cam_tilt+=(want-cam_tilt)*fminf(1.0f,dt*5.0f); }   /* up/down: look at the rooftops */
     int took=0; if(!ms.act&&pl.car<0&&(p->pressed&B_TRI)){ int j=job_here(); if(v3len(v3sub(pl.p,ms_shop()))<5.0f){ ms_start(); took=1; } else if(j>=0){ job_start(j); took=1; } }
     spot_near=-1; for(int s=0;s<6;s++){ float dx=(spotm[s][0]+0.5f)*TS-ppos.x,dz=(spotm[s][1]+0.5f)*TS-ppos.z; if(dx*dx+dz*dz<5.0f*5.0f) spot_near=s; }
-    if(!pc){ /* on foot */ float mx=p->lx,my=-p->ly; float mag=sqrtf(mx*mx+my*my); if(mag>1)mag=1; if(look){ mx=my=0; mag=0; } aim_update(p); V3 f=v3(sinf(cam_yaw),0,cosf(cam_yaw)),rt=v3(-cosf(cam_yaw),0,sinf(cam_yaw));
+    if(!pc){ /* on foot */ float mx=p->lx,my=-p->ly; float mag=sqrtf(mx*mx+my*my); if(mag>1)mag=1; if(look){ mx=0; mag=fabsf(my); if(mag>1)mag=1; } aim_update(p);   /* with L held the stick steers the camera, and you can keep running */ V3 f=v3(sinf(cam_yaw),0,cosf(cam_yaw)),rt=v3(-cosf(cam_yaw),0,sinf(cam_yaw));
       int run=(p->held&B_CROSS)&&!aim_on; float sp=(run?8.6f:3.6f)*mag; V3 mv=v3add(v3mul(f,my),v3mul(rt,mx)); float ml=v3len(mv);
       world_probe(pl.p.y); if(ml>0.1f){ V3 d=v3mul(mv,1/ml); float ty=atan2f(d.x,d.z); float dy=ty-pl.yaw; while(dy>3.14159f)dy-=6.2831853f; while(dy<-3.14159f)dy+=6.2831853f; if(!aim_on) pl.yaw+=dy*fminf(1,dt*12); V3 np=pl.p; np.x+=d.x*sp*dt; if(!solid_at(np.x+d.x*0.35f,np.z=pl.p.z)&&!solid_at(np.x,pl.p.z+0.3f)&&!solid_at(np.x,pl.p.z-0.3f)) pl.p.x=np.x; np.z=pl.p.z+d.z*sp*dt; if(!solid_at(pl.p.x,np.z+d.z*0.35f)&&!solid_at(pl.p.x+0.3f,np.z)&&!solid_at(pl.p.x-0.3f,np.z)) pl.p.z=np.z; pl.walk+=sp*dt*(run?1.25f:2.3f);   /* a stride you can follow at 30 fps */ } else pl.walk=asinf(sinf(pl.walk))*0.85f; /* same leg swing, then ease straight to standing */
       world_probe(1.0e9f); pl.p.y=surf_y(pl.p.x,pl.p.z,pl.p.y);
+      /* drift in behind as you run, as in Liberty City Stories; running at the camera leaves it where it is */
+      if(mag>0.2f&&!aim_on&&cam_hold<=0) cam_yaw+=sinf(pl.yaw-cam_yaw)*1.5f*mag*dt;
 
       if((p->pressed&B_SQUARE)&&jump_h<=0){ jump_v=4.4f; jump_h=0.001f; }
       if(jump_h>0){ jump_h+=jump_v*dt; jump_v-=13.0f*dt; if(jump_h<0) jump_h=0; }
       if(pl.punch>0)pl.punch-=dt; if((p->pressed&B_CIRCLE)&&pl.punch<=0&&cur_w==W_FIST){ pl.punch=0.4f; sfx_play(SFX_SWISH,0.8f); for(int i=0;i<N_PEDS;i++) if(peds[i].used&&!peds[i].down){ V3 d=v3sub(peds[i].p,pl.p); if(v3len(d)<1.6f&&d.x*sinf(pl.yaw)+d.z*cosf(pl.yaw)>0){ peds[i].down=6; peds[i].hp=0; heat+=0.9f; say("ASSAULT!"); } } peds_flee_from(pl.p,10.0f,5.0f); }
       if((p->pressed&B_TRI)&&!took){ if(spot_near>=0){ open_trade(spot_near); } else { int c=near_car(pl.p,3.4f); if(c>=0){ Car*ct=&cars[c]; if(ct->ai==AI_TRAFFIC||ct->ai==AI_COP){ heat+=1.5f; say("CARJACKED!"); } pl.car=c; ct->ai=AI_PLAYER; ct->v=0; } } } }
     else { /* driving */ if(p->pressed&B_DOWN){ sfx_play(SFX_HORN,1); peds_flee_from(pc->p,10.0f,3.0f); } if(p->pressed&(B_LEFT|B_RIGHT)) audio_skip(); float thr=(p->held&B_CROSS)?1:0, brk=(p->held&B_SQUARE)?1:0, hb=(p->held&B_R)?1:0; float st=look?0:-p->lx;
-      step_car(pc,dt,thr,brk,st,hb); pl.p=v3add(pc->p,v3(0,0,0)); pl.yaw=pc->yaw; /* camera follows */ float dy=pc->yaw-cam_yaw; while(dy>3.14159f)dy-=6.2831853f; while(dy<-3.14159f)dy+=6.2831853f; if(fabsf(p->rx)<0.2f) cam_yaw+=dy*fminf(1,dt*(fabsf(pc->v)>3?2.4f:0.6f));
+      step_car(pc,dt,thr,brk,st,hb); pl.p=v3add(pc->p,v3(0,0,0)); pl.yaw=pc->yaw; /* camera follows */ float dy=pc->yaw-cam_yaw; while(dy>3.14159f)dy-=6.2831853f; while(dy<-3.14159f)dy+=6.2831853f; if(cam_hold<=0&&!look) cam_yaw+=dy*fminf(1,dt*(fabsf(pc->v)>3?2.4f:0.6f));
       if(pc->hp<=0){ pc->ai=AI_WRECK; pc->v=0; pc->wreck_t=0; pl.car=-1; pl.p=car_exit_pos(pc,1); say("CAR WRECKED!"); }
       if(p->pressed&B_TRI){ if(spot_near>=0&&fabsf(pc->v)<3) { open_trade(spot_near); } else if(fabsf(pc->v)<8){ pl.car=-1; pc->ai=AI_PARKED; pl.p=car_exit_pos(pc,1); pc->v=0; } } }
     if(pl.car>=0){ jump_h=0; aim_on=0; }
@@ -1216,16 +1222,17 @@ void game_frame(const Pad*p,float dt){
   float P[16],V[16],I[16]; mat_persp(P,0.95f,(float)SCR_W/SCR_H,0.4f,300); float yawv=cam_yaw+look_off;
   /* Smooth the speed-based chase-camera pullback so acceleration and
    * braking do not make the camera pop between discrete distances. */
-  float desired_cd=pl.car>=0?7.6f+fabsf(cars[pl.car].v)*0.08f:5.2f;
+  float desired_cd=pl.car>=0?7.4f+fabsf(cars[pl.car].v)*0.07f:4.7f;
   cam_dist+=(desired_cd-cam_dist)*fminf(1.0f,dt*2.4f);
-  float cd=cam_dist*CAM_K[cam_mode], ch=(pl.car>=0?3.2f:2.6f)*(0.4f+0.6f*CAM_K[cam_mode]);
-  V3 tgt=v3(ppos.x,ppos.y+(pl.car>=0?1.1f:1.35f),ppos.z); V3 fw=v3(sinf(yawv),0,cosf(yawv)); V3 eye=v3sub(tgt,v3add(v3mul(fw,cd),v3(0,-ch,0))); if(shake>0){ eye.x+=(RF()-0.5f)*shake*0.6f; eye.y+=(RF()-0.5f)*shake*0.4f; }
+  float cd=cam_dist*CAM_K[cam_mode], ch=(pl.car>=0?2.7f:2.05f)*(0.4f+0.6f*CAM_K[cam_mode]);
+  if(fabsf(ppos.y-cam_y)>4.0f) cam_y=ppos.y; cam_y+=(ppos.y-cam_y)*fminf(1.0f,dt*10.0f);   /* curbs and slopes do not jolt the view */
+  V3 tgt=v3(ppos.x,cam_y+(pl.car>=0?1.1f:1.35f),ppos.z); V3 fw=v3(sinf(yawv),0,cosf(yawv)); V3 eye=v3sub(tgt,v3add(v3mul(fw,cd),v3(0,-ch,0))); if(shake>0){ eye.x+=(RF()-0.5f)*shake*0.6f; eye.y+=(RF()-0.5f)*shake*0.4f; }
   /* keep camera out of buildings and above the ground; fall back close to the target if fully blocked */
   { world_probe(ppos.y); V3 want=eye; int found=0;
     for(int i=0;i<=10;i++){ float t=1.0f-0.09f*i; V3 q=v3add(tgt,v3mul(v3sub(want,tgt),t)); float gy=surf_y(q.x,q.z,ppos.y)+0.8f; if(q.y<gy) q.y=gy; if(!solid_at(q.x,q.z)){ eye=q; found=1; break; } }
     if(!found){ eye=v3sub(v3add(tgt,v3(0,1.8f,0)),v3mul(fw,1.2f)); float gy=surf_y(eye.x,eye.z,ppos.y)+0.8f; if(eye.y<gy) eye.y=gy; }
     float floor_y=surf_y(eye.x,eye.z,ppos.y)+0.8f; if(eye.y<floor_y) eye.y=floor_y; } world_probe(1.0e9f);
-  mat_lookat(V,eye,v3add(v3add(tgt,v3mul(fw,6)),v3(0,cam_tilt,0)),v3(0,1,0)); cam_r[0]=V[0];cam_r[1]=V[4];cam_r[2]=V[8]; cam_u[0]=V[1];cam_u[1]=V[5];cam_u[2]=V[9];
+  mat_lookat(V,eye,v3add(v3add(tgt,v3mul(fw,4.5f)),v3(0,cam_tilt,0)),v3(0,1,0)); cam_r[0]=V[0];cam_r[1]=V[4];cam_r[2]=V[8]; cam_u[0]=V[1];cam_u[1]=V[5];cam_u[2]=V[9];
   gfx_mode2d(1); { Vtx q[6]; float h=SCR_H*0.62f; q[0]=(Vtx){0,0,top,0,0,0};q[1]=(Vtx){0,0,top,SCR_W,0,0};q[2]=(Vtx){0,0,hor,SCR_W,h,0};q[3]=q[0];q[4]=q[2];q[5]=(Vtx){0,0,hor,0,h,0}; gfx_tex(-1); gfx_tris(q,6);
     /* sun glow near horizon at golden hour */
     { static int cloud_t=-1,sun_t=-1; static float drift;

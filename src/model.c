@@ -1,3 +1,4 @@
+#include <string.h>
 #include "model.h"
 #include <stdlib.h>
 V3 SUN={-0.45f,0.75f,-0.5f};
@@ -186,7 +187,8 @@ void humanoid_skin(Humanoid*h,int tex){
 static void joint(float*out,const float*parent,float y,float z,float ang){ float A[16],R[16],B[16],T1[16]; mat_trans(A,0,y,z); mat_rotx(R,ang); mat_trans(B,0,-y,-z); mat_mul(T1,parent,A); mat_mul(T1,T1,R); mat_mul(out,T1,B); }
 /* pose: hip/shoulder swing sw (positive = left leg back), knee and elbow bends */
 static void human_pose(const Humanoid*h,const float*M0,float sw,const float*knee,const float*elbow,float lean_a,float amb,float tr,float tg,float tb){
-  float hipm[16],T[16],lean[16],torso[16],P[16],R[16],U[16],V[16];
+  float hipm[16],T[16],lean[16],torso[16],P[16],R[16],U[16],V[16],big[16];
+  mat_id(big); big[0]=big[5]=big[10]=1.1f; mat_mul(T,M0,big); memcpy(big,T,sizeof big); M0=big;   /* chunkier people, as on the PSP games */
   mat_trans(T,0,0.92f,0); mat_mul(hipm,M0,T); mat_rotx(lean,lean_a); mat_mul(torso,hipm,lean);
   mesh_draw(&h->part[BONY_TORSO],torso,amb,tr,tg,tb);
   for(int s=0;s<2;s++){ float side=s?1.0f:-1.0f;
