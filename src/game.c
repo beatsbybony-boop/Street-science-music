@@ -692,7 +692,11 @@ hst[i]
     static const uint32_t trim[SPRINT_N]={RGBA(207,225,31,255),RGBA(23,100,170,255),RGBA(194,31,39,255),RGBA(231,91,23,255),RGBA(26,107,173,255),RGBA(36,74,170,255),RGBA(192,32,28,255),RGBA(238,103,22,255),RGBA(158,14,20,255)};
     for(int i=0;i<SPRINT_N;i++){ int t=gfx_tex_static8(256,256,tp[i],pp[i])+1;
       for(int d=0;d<2;d++){ CarModel*c=d?&spr_far[i]:&spr[i]; mdl_detail=d?0:1; build_sprint(c,trim[i]); c->skin.tex=t;
-        mesh_trim(&c->body); mesh_trim(&c->skin); mesh_trim(&c->wheel); mesh_trim(&c->wheel_rl); mesh_trim(&c->wheel_rr); } } }
+        mesh_trim(&c->body); mesh_trim(&c->skin); mesh_trim(&c->wheel); mesh_trim(&c->wheel_rl); mesh_trim(&c->wheel_rr);
+        /* memory is tight: the field shares one set of panels and wheels (and one whole far model); only the livery and frame colour differ */
+        if(i){ const CarModel*one=d?&spr_far[0]:&spr[0];
+          mesh_free(&c->skin); c->skin=one->skin; c->skin.tex=t; mesh_free(&c->wheel); c->wheel=one->wheel; mesh_free(&c->wheel_rl); c->wheel_rl=one->wheel_rl; mesh_free(&c->wheel_rr); c->wheel_rr=one->wheel_rr;
+          if(d){ mesh_free(&c->body); c->body=one->body; } } } } }
   mdl_detail=2;
   memset(wmesh,0,sizeof wmesh);
   { uint32_t dk=RGBA(40,42,48,255),gr=RGBA(120,124,132,255),wd=RGBA(120,78,40,255);
