@@ -39,6 +39,8 @@ float oval_bank(float x,float z);
 int   oval_gap(float x,float z);   /* where the access road goes through the walls */
 extern int oval_walls_off;         /* set while testing cars, which scrape along the walls instead of stopping dead */
 float ground_y(float x,float z);
+float surf_y(float x,float z,float y);   /* like ground_y, but something under a bridge stays under it */
+void world_probe(float y);
 float building_h(int tx,int ty);
 void sky_color(uint32_t*top,uint32_t*horizon);
 void draw_blob_shadow(V3 p,float r,float a);

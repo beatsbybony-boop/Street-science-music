@@ -210,7 +210,7 @@ static int traffic_spawn_blocked(V3 p,float yaw){
   for(int k=0;k<3;k++) for(int side=-1;side<=1;side+=2){
     float x=p.x+sn*L[k]+cs*side*0.85f;
     float z=p.z+cs*L[k]-sn*side*0.85f;
-    if(solid_at(x,z)) return 1;
+    world_probe(p.y); int hit=solid_at(x,z); world_probe(1.0e9f); if(hit) return 1;
   }
   return 0;
 }
@@ -237,7 +237,7 @@ static void spawn_cop(V3 around){ /* pick among nodes 50-95 m away; sampling the
   for(int bz=bz0;bz<=bz1;bz++)for(int bx=bx0;bx<=bx1;bx++)for(int n=node_bin_head[bz*NODE_BIN_N+bx];n>=0;n=node_bin_next[n]){ float dx=node_pos[n][0]/NODE_SUB*TS-around.x,dz=node_pos[n][1]/NODE_SUB*TS-around.z; float d2=dx*dx+dz*dz; if(d2<50*50||d2>95*95) continue; seen++; if(R()%seen==0) pick=n; }
   if(pick<0) return; V3 np=tilev(node_pos[pick][0]/NODE_SUB,node_pos[pick][1]/NODE_SUB); Car*c=car_new(CK_POLICE,AI_COP,np,0,RGBA(24,26,34,255)); if(c){ c->mdl=MDL_POLICE; c->v=10; } }
 static int near_car(V3 p,float r){ int b=-1; float bd=r; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai!=AI_PLAYER&&cars[i].ai!=AI_WRECK&&cars[i].ai!=AI_RACER){ float d=v3len(v3sub(cars[i].p,p)); if(d<bd){bd=d;b=i;} } return b; }
-static int car_hits_solid(const Car*c){ float s=sinf(c->yaw),co=cosf(c->yaw); float L[3]={-1.7f,0,1.7f}; for(int k=0;k<3;k++){ for(int sx=-1;sx<=1;sx+=2){ float x=c->p.x+s*L[k]+co*sx*0.85f, z=c->p.z+co*L[k]-s*sx*0.85f; if(solid_at(x,z)) return 1; } } return 0; }
+static int car_hits_solid(const Car*c){ world_probe(c->p.y); float s=sinf(c->yaw),co=cosf(c->yaw); float L[3]={-1.7f,0,1.7f}; for(int k=0;k<3;k++){ for(int sx=-1;sx<=1;sx+=2){ float x=c->p.x+s*L[k]+co*sx*0.85f, z=c->p.z+co*L[k]-s*sx*0.85f; if(solid_at(x,z)){ world_probe(1.0e9f); return 1; } } } world_probe(1.0e9f); return 0; }
 /* Read the four tyre contact heights so cars follow the LiDAR road surface
  * instead of remaining visually level while their centre moves over hills.
  * Keep the response bounded: isolated DEM spikes should not flip a vehicle. */
@@ -259,10 +259,10 @@ static void car_surface_attitude(const Car*c,float*pitch,float*roll){
   float front_x=c->p.x+sn*2.05f,front_z=c->p.z+cs*2.05f;
   float rear_x=c->p.x-sn*2.05f,rear_z=c->p.z-cs*2.05f;
   float side_x=cs*0.82f,side_z=-sn*0.82f;
-  float fl=ground_y(front_x+side_x,front_z+side_z);
-  float fr=ground_y(front_x-side_x,front_z-side_z);
-  float rl=ground_y(rear_x+side_x,rear_z+side_z);
-  float rr=ground_y(rear_x-side_x,rear_z-side_z);
+  float fl=surf_y(front_x+side_x,front_z+side_z,c->p.y);
+  float fr=surf_y(front_x-side_x,front_z-side_z,c->p.y);
+  float rl=surf_y(rear_x+side_x,rear_z+side_z,c->p.y);
+  float rr=surf_y(rear_x-side_x,rear_z-side_z,c->p.y);
   float front=(fl+fr)*0.5f,rear=(rl+rr)*0.5f;
   float left=(fl+rl)*0.5f,right=(fr+rr)*0.5f;
   *pitch=-atan2f(front-rear,4.1f);
@@ -293,7 +293,7 @@ static void step_car(Car*c,float dt,float thr,float brk,float steer_in,float hb)
   V3 old=c->p; c->p.x+=sinf(c->yaw)*c->v*dt; c->p.z+=cosf(c->yaw)*c->v*dt;
   oval_scrape(c,old,dt); oval_walls_off=1; int hit=car_hits_solid(c); oval_walls_off=0;
   if(hit){ c->p=old; if(fabsf(c->v)>6){ c->hp-=fabsf(c->v)*0.6f; shake=0.3f; if(c->ai==AI_PLAYER) sfx_play(SFX_CRASH,fminf(1.0f,fabsf(c->v)/25.0f)); if(c->ai==AI_PLAYER){ pl.hp-=fabsf(c->v)*0.35f; peds_flee_from(c->p,9.0f,4.0f); } } c->v*=-0.25f; }
-  c->p.y=ground_y(c->p.x,c->p.z);
+  c->p.y=surf_y(c->p.x,c->p.z,c->p.y);
   float terrain_pitch=0.0f,terrain_roll=0.0f;
   car_surface_attitude(c,&terrain_pitch,&terrain_roll);
   c->spin+=c->v*dt/0.42f;
@@ -497,6 +497,7 @@ static V3 car_exit_pos(const Car*c,int prefer_right){
 }
 static int car_pair_penetration(const Car*a,const Car*b,float*nx,float*nz,float*pen){
   const float hl=2.25f,hw=1.0f;
+  if(fabsf(a->p.y-b->p.y)>2.5f) return 0;   /* one is on a bridge, the other under it */
   float afx=sinf(a->yaw),afz=cosf(a->yaw),arx=cosf(a->yaw),arz=-sinf(a->yaw);
   float bfx=sinf(b->yaw),bfz=cosf(b->yaw),brx=cosf(b->yaw),brz=-sinf(b->yaw);
   float dx=b->p.x-a->p.x,dz=b->p.z-a->p.z;
@@ -521,7 +522,7 @@ static void car_collisions(float dt){ (void)dt;
       if(car_pair_penetration(a,b,&nx,&nz,&pen)){
         a->p.x-=nx*pen*0.5f; a->p.z-=nz*pen*0.5f;
         b->p.x+=nx*pen*0.5f; b->p.z+=nz*pen*0.5f;
-        a->p.y=ground_y(a->p.x,a->p.z); b->p.y=ground_y(b->p.x,b->p.z);
+        a->p.y=surf_y(a->p.x,a->p.z,a->p.y); b->p.y=surf_y(b->p.x,b->p.z,b->p.y);
         float afx=sinf(a->yaw),afz=cosf(a->yaw),bfx=sinf(b->yaw),bfz=cosf(b->yaw);
         float avx=afx*a->v,avz=afz*a->v,bvx=bfx*b->v,bvz=bfz*b->v;
         float approach=(avx-bvx)*nx+(avz-bvz)*nz;
@@ -612,7 +613,7 @@ static void ped_update(Ped*p,float dt){
   if(p->down>0){ p->down-=dt; if(p->down<=0) p->used=0; return; }
   p->turn-=dt; if(p->turn<=0){ p->turn=1+RF()*4; if(p->flee<=0) p->yaw+=(RF()-0.5f)*2.4f; }
   float sp=p->flee>0?4.2f:p->speed; if(p->flee>0)p->flee-=dt; float nx=p->p.x+sinf(p->yaw)*sp*dt,nz=p->p.z+cosf(p->yaw)*sp*dt; int tx=(int)(nx/TS),ty=(int)(nz/TS);
-  int okt=0; if(tx>=0&&ty>=0&&tx<MAP_W&&ty<MAP_H){ int tg=MAP_GROUND(tx,ty); okt=tile_walk(tx,ty)||(tile_road(tx,ty)&&(tg==T_XWALK_H||tg==T_XWALK_V))||(tg==T_GRASS&&!MAP_HT(tx,ty)); } if(!okt||solid_at(nx,nz)){ p->yaw+=2.0f+RF(); } else { p->p.x=nx;p->p.z=nz; p->p.y=ground_y(nx,nz);} p->walk+=sp*dt*3.2f;
+  int okt=0; if(tx>=0&&ty>=0&&tx<MAP_W&&ty<MAP_H){ int tg=MAP_GROUND(tx,ty); okt=tile_walk(tx,ty)||(tile_road(tx,ty)&&(tg==T_XWALK_H||tg==T_XWALK_V))||(tg==T_GRASS&&!MAP_HT(tx,ty)); } world_probe(p->p.y); int no=!okt||solid_at(nx,nz); world_probe(1.0e9f); if(no){ p->yaw+=2.0f+RF(); } else { p->p.x=nx;p->p.z=nz; p->p.y=surf_y(nx,nz,p->p.y);} p->walk+=sp*dt*3.2f;
   if(!p->keep&&v3len(v3sub(p->p,pl.p))>90) p->used=0; }
 /* ---------- player ---------- */
 static uint16_t spotm[6][2], svcm[5][2]; /* marker/interaction points moved off the roadway onto the nearest sidewalk */
@@ -1173,8 +1174,8 @@ void game_frame(const Pad*p,float dt){
     spot_near=-1; for(int s=0;s<6;s++){ float dx=(spotm[s][0]+0.5f)*TS-ppos.x,dz=(spotm[s][1]+0.5f)*TS-ppos.z; if(dx*dx+dz*dz<5.0f*5.0f) spot_near=s; }
     if(!pc){ /* on foot */ float mx=p->lx,my=-p->ly; float mag=sqrtf(mx*mx+my*my); if(mag>1)mag=1; if(look){ mx=my=0; mag=0; } aim_update(p); V3 f=v3(sinf(cam_yaw),0,cosf(cam_yaw)),rt=v3(-cosf(cam_yaw),0,sinf(cam_yaw));
       int run=(p->held&B_CROSS)&&!aim_on; float sp=(run?8.6f:3.6f)*mag; V3 mv=v3add(v3mul(f,my),v3mul(rt,mx)); float ml=v3len(mv);
-      if(ml>0.1f){ V3 d=v3mul(mv,1/ml); float ty=atan2f(d.x,d.z); float dy=ty-pl.yaw; while(dy>3.14159f)dy-=6.2831853f; while(dy<-3.14159f)dy+=6.2831853f; if(!aim_on) pl.yaw+=dy*fminf(1,dt*12); V3 np=pl.p; np.x+=d.x*sp*dt; if(!solid_at(np.x+d.x*0.35f,np.z=pl.p.z)&&!solid_at(np.x,pl.p.z+0.3f)&&!solid_at(np.x,pl.p.z-0.3f)) pl.p.x=np.x; np.z=pl.p.z+d.z*sp*dt; if(!solid_at(pl.p.x,np.z+d.z*0.35f)&&!solid_at(pl.p.x+0.3f,np.z)&&!solid_at(pl.p.x-0.3f,np.z)) pl.p.z=np.z; pl.walk+=sp*dt*(run?1.9f:2.6f); } else pl.walk=asinf(sinf(pl.walk))*0.85f; /* same leg swing, then ease straight to standing */
-      pl.p.y=ground_y(pl.p.x,pl.p.z);
+      world_probe(pl.p.y); if(ml>0.1f){ V3 d=v3mul(mv,1/ml); float ty=atan2f(d.x,d.z); float dy=ty-pl.yaw; while(dy>3.14159f)dy-=6.2831853f; while(dy<-3.14159f)dy+=6.2831853f; if(!aim_on) pl.yaw+=dy*fminf(1,dt*12); V3 np=pl.p; np.x+=d.x*sp*dt; if(!solid_at(np.x+d.x*0.35f,np.z=pl.p.z)&&!solid_at(np.x,pl.p.z+0.3f)&&!solid_at(np.x,pl.p.z-0.3f)) pl.p.x=np.x; np.z=pl.p.z+d.z*sp*dt; if(!solid_at(pl.p.x,np.z+d.z*0.35f)&&!solid_at(pl.p.x+0.3f,np.z)&&!solid_at(pl.p.x-0.3f,np.z)) pl.p.z=np.z; pl.walk+=sp*dt*(run?1.9f:2.6f); } else pl.walk=asinf(sinf(pl.walk))*0.85f; /* same leg swing, then ease straight to standing */
+      world_probe(1.0e9f); pl.p.y=surf_y(pl.p.x,pl.p.z,pl.p.y);
 
       if((p->pressed&B_SQUARE)&&jump_h<=0){ jump_v=4.4f; jump_h=0.001f; }
       if(jump_h>0){ jump_h+=jump_v*dt; jump_v-=13.0f*dt; if(jump_h<0) jump_h=0; }
@@ -1220,10 +1221,10 @@ void game_frame(const Pad*p,float dt){
   float cd=cam_dist*CAM_K[cam_mode], ch=(pl.car>=0?3.2f:2.6f)*(0.4f+0.6f*CAM_K[cam_mode]);
   V3 tgt=v3(ppos.x,ppos.y+(pl.car>=0?1.1f:1.35f),ppos.z); V3 fw=v3(sinf(yawv),0,cosf(yawv)); V3 eye=v3sub(tgt,v3add(v3mul(fw,cd),v3(0,-ch,0))); if(shake>0){ eye.x+=(RF()-0.5f)*shake*0.6f; eye.y+=(RF()-0.5f)*shake*0.4f; }
   /* keep camera out of buildings and above the ground; fall back close to the target if fully blocked */
-  { V3 want=eye; int found=0;
-    for(int i=0;i<=10;i++){ float t=1.0f-0.09f*i; V3 q=v3add(tgt,v3mul(v3sub(want,tgt),t)); float gy=ground_y(q.x,q.z)+0.8f; if(q.y<gy) q.y=gy; if(!solid_at(q.x,q.z)){ eye=q; found=1; break; } }
-    if(!found){ eye=v3sub(v3add(tgt,v3(0,1.8f,0)),v3mul(fw,1.2f)); float gy=ground_y(eye.x,eye.z)+0.8f; if(eye.y<gy) eye.y=gy; }
-    float floor_y=ground_y(eye.x,eye.z)+0.8f; if(eye.y<floor_y) eye.y=floor_y; }
+  { world_probe(ppos.y); V3 want=eye; int found=0;
+    for(int i=0;i<=10;i++){ float t=1.0f-0.09f*i; V3 q=v3add(tgt,v3mul(v3sub(want,tgt),t)); float gy=surf_y(q.x,q.z,ppos.y)+0.8f; if(q.y<gy) q.y=gy; if(!solid_at(q.x,q.z)){ eye=q; found=1; break; } }
+    if(!found){ eye=v3sub(v3add(tgt,v3(0,1.8f,0)),v3mul(fw,1.2f)); float gy=surf_y(eye.x,eye.z,ppos.y)+0.8f; if(eye.y<gy) eye.y=gy; }
+    float floor_y=surf_y(eye.x,eye.z,ppos.y)+0.8f; if(eye.y<floor_y) eye.y=floor_y; } world_probe(1.0e9f);
   mat_lookat(V,eye,v3add(v3add(tgt,v3mul(fw,6)),v3(0,cam_tilt,0)),v3(0,1,0)); cam_r[0]=V[0];cam_r[1]=V[4];cam_r[2]=V[8]; cam_u[0]=V[1];cam_u[1]=V[5];cam_u[2]=V[9];
   gfx_mode2d(1); { Vtx q[6]; float h=SCR_H*0.62f; q[0]=(Vtx){0,0,top,0,0,0};q[1]=(Vtx){0,0,top,SCR_W,0,0};q[2]=(Vtx){0,0,hor,SCR_W,h,0};q[3]=q[0];q[4]=q[2];q[5]=(Vtx){0,0,hor,0,h,0}; gfx_tex(-1); gfx_tris(q,6);
     /* sun glow near horizon at golden hour */
@@ -1276,8 +1277,8 @@ void game_frame(const Pad*p,float dt){
   /* markers */ for(int s=0;s<6;s++){ float mx=(spotm[s][0]+0.5f)*TS,mz=(spotm[s][1]+0.5f)*TS; V3 mp=v3(mx,ground_y(mx,mz)+0.1f,mz); if(v3len(v3sub(mp,eye))<200) draw_marker(mp,tm,RGBA(255,210,40,255)); }
   float hx=(svcm[3][0]+0.5f)*TS,hz=(svcm[3][1]+0.5f)*TS; V3 hp_=v3(hx,ground_y(hx,hz)+0.1f,hz); draw_marker(hp_,tm,RGBA(60,230,120,255)); mission_markers(tm);
   /* cars */ for(int i=0;i<N_CARS;i++){ Car*c=&cars[i]; if(!c->used) continue; float dx=c->p.x-eye.x,dz=c->p.z-eye.z; float d2=dx*dx+dz*dz; if(d2>130*130) continue; if(!in_view(dx,dz,fw,6)) continue;
-    float car_ground=ground_y(c->p.x,c->p.z); draw_blob_shadow(v3(c->p.x,car_ground,c->p.z),3.1f,0.45f); V3 pp=c->p; pp.y=car_ground; draw_car(c->mdl>=MDL_SPRINT?((c->ai==AI_PLAYER||d2<13*13)?&spr[c->mdl-MDL_SPRINT]:&spr_far[c->mdl-MDL_SPRINT]):d2<36*36?&models[c->mdl]:&models_far[c->mdl],pp,c->yaw,c->roll,c->pitch,c->spin,c->steer,amb,0,0);
-    if(daylight<0.5f||c->ai==AI_COP){ float k=c->ai==AI_COP?1:(0.5f-daylight)*2; float s=sinf(c->yaw),co=cosf(c->yaw),cg=ground_y(c->p.x,c->p.z); gfx_blend(1); for(int sx=-1;sx<=1;sx+=2){ float hx=c->p.x+s*2.3f+co*sx*0.62f,hz=c->p.z+co*2.3f-s*sx*0.62f; V3 hl=v3(hx,ground_y(hx,hz)+0.65f,hz); if(daylight<0.5f) glow_quad(hl,0.7f,RGBA(255,246,200,(int)(200*k))); float tx=c->p.x-s*2.34f+co*sx*0.68f,tz=c->p.z-co*2.34f-s*sx*0.68f; V3 tl=v3(tx,ground_y(tx,tz)+0.65f,tz); glow_quad(tl,0.5f,RGBA(255,40,40,(int)(170*(c->ai==AI_PLAYER&&p->held&B_SQUARE?1:0.5f)))); }
+    float car_ground=surf_y(c->p.x,c->p.z,c->p.y); draw_blob_shadow(v3(c->p.x,car_ground,c->p.z),3.1f,0.45f); V3 pp=c->p; pp.y=car_ground; draw_car(c->mdl>=MDL_SPRINT?((c->ai==AI_PLAYER||d2<13*13)?&spr[c->mdl-MDL_SPRINT]:&spr_far[c->mdl-MDL_SPRINT]):d2<36*36?&models[c->mdl]:&models_far[c->mdl],pp,c->yaw,c->roll,c->pitch,c->spin,c->steer,amb,0,0);
+    if(daylight<0.5f||c->ai==AI_COP){ float k=c->ai==AI_COP?1:(0.5f-daylight)*2; float s=sinf(c->yaw),co=cosf(c->yaw),cg=surf_y(c->p.x,c->p.z,c->p.y); gfx_blend(1); for(int sx=-1;sx<=1;sx+=2){ float hx=c->p.x+s*2.3f+co*sx*0.62f,hz=c->p.z+co*2.3f-s*sx*0.62f; V3 hl=v3(hx,surf_y(hx,hz,c->p.y)+0.65f,hz); if(daylight<0.5f) glow_quad(hl,0.7f,RGBA(255,246,200,(int)(200*k))); float tx=c->p.x-s*2.34f+co*sx*0.68f,tz=c->p.z-co*2.34f-s*sx*0.68f; V3 tl=v3(tx,ground_y(tx,tz)+0.65f,tz); glow_quad(tl,0.5f,RGBA(255,40,40,(int)(170*(c->ai==AI_PLAYER&&p->held&B_SQUARE?1:0.5f)))); }
       if(c->ai==AI_COP){ int ph=((int)(tm*8))&1; V3 lb=v3(c->p.x,cg+1.9f,c->p.z); glow_quad(v3(lb.x+co*0.4f*(ph?1:-1),lb.y,lb.z-s*0.4f*(ph?1:-1)),1.6f,ph?RGBA(255,40,40,230):RGBA(70,110,255,230)); }
       gfx_blend(0); } }
   /* peds */ for(int i=0;i<N_PEDS;i++){ Ped*pd=&peds[i]; if(!pd->used) continue; float dx=pd->p.x-eye.x,dz=pd->p.z-eye.z; float d2=dx*dx+dz*dz; if(d2>50*50) continue; if(!in_view(dx,dz,fw,2)) continue; const Humanoid*hm=d2<15*15?&npc[pd->cloth]:&npc_far[pd->cloth]; draw_blob_shadow(pd->p,0.55f,0.4f);
