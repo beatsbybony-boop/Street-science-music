@@ -245,7 +245,7 @@ static float tint[3]={1,1,1};
 static uint32_t lit(int r,int g,int b,float k){ int R=r*k*tint[0],G=g*k*tint[1],B=b*k*tint[2]; return RGBA(R>255?255:R,G>255?255:G,B>255?255:B,255); }
 
 enum { G_GRASS, G_PAVE, G_ROCK, G_WATER, G_WALK, G_ROAD, G_DIRT, G_PAINT, G_RAIL, G_N };
-enum { S_FLAT=36, S_WMETAL, S_RSHINGLE, S_RMETAL, S_RCLAY, S_WALLPHOTO, S_SIGNPHOTO, S_MWALL, S_MSIGN, S_OWALL, S_OSIGN, S_OAWN, S_CWALL, S_CSIGN, S_GLYPH, S_N };   /* 0..35 facade (style*2+groundfloor), then untextured, metal wall, and three roof materials */
+enum { S_FLAT=36, S_WMETAL, S_RSHINGLE, S_RMETAL, S_RCLAY, S_WALLPHOTO, S_SIGNPHOTO, S_MWALL, S_MSIGN, S_OWALL, S_OSIGN, S_OAWN, S_CWALL, S_CSIGN, S_GLYPH, S_FOUND, S_STEP, S_N };   /* 0..35 facade (style*2+groundfloor), then untextured, metal wall, and three roof materials */
 #define NBK (G_N+S_N+1)
 typedef struct { Bk g[G_N], s[S_N+1]; } Scratch;
 typedef struct { int key, lod, tintk, used, total; Vtx *buf; int off[NBK], cnt[NBK]; } Chunk;
@@ -642,6 +642,9 @@ static float porch_depth(V3 a,V3 b,float nx,float nz,float want){
   for(float d=want;d>0.85f;d-=0.3f){ int ok=1; for(int i=0;i<3&&ok;i++){ float t=i*0.5f; ok=walk_clear(a.x+(b.x-a.x)*t+nx*d,a.z+(b.z-a.z)*t+nz*d)>=0; } if(ok) return d; }
   return 0; }
 
+/* where the building being built wants front steps: outer edge of the porch (or the door itself), facing (nx,nz), floor height above the building's own floor */
+static struct { float x,z,nx,nz,top,porch; int on; } stoop;
+static float stoop_score;
 typedef struct { uint8_t wall[3],roof[3],trim[3]; int style; } HouseLook;   /* style 0: front porch under its own gable, 1: low roof band, 2: stone wrap porch */
 static void build_grand(Scratch*c,const VBld*b,int near,const HouseLook*h){
   Bk*B=&c->s[S_FLAT]; int night=tint[0]<0.62f; V3 P[24]; int n=wall_loop(b,P);
@@ -662,7 +665,9 @@ static void build_grand(Scratch*c,const VBld*b,int near,const HouseLook*h){
   fwin(&F,W*0.5f,H+0.5f,0.65f,0.65f,0.07f,h->style==0?trim:white,glass,0);
   for(int k=0;k<2;k++){ float u=W*(k?0.72f:0.28f); fwin(&F,u,3.4f,0.85f,1.35f,0.07f,white,glass,0);
     if(h->style!=2||k==0){ frect(&F,u-0.85f,u-0.55f,3.35f,4.8f,0.08f,h->style==2?lit(44,82,62,1):trim); frect(&F,u+0.55f,u+0.85f,3.35f,4.8f,0.08f,h->style==2?lit(44,82,62,1):trim); } }
-  if(h->style==1){ fslab(&F,-0.2f,W+0.2f,2.85f,3.05f,0.8f,roof,trim); frect(&F,W*0.3f,W*0.75f,0.95f,2.55f,0.07f,white); for(int k=0;k<3;k++) frect(&F,W*0.3f+0.1f+k*W*0.15f,W*0.3f+W*0.15f+k*W*0.15f-0.02f,1.05f,2.45f,0.1f,glass); return; }
+  if(h->style==1){ fslab(&F,-0.2f,W+0.2f,2.85f,3.05f,0.8f,roof,trim); frect(&F,W*0.3f,W*0.75f,0.95f,2.55f,0.07f,white); for(int k=0;k<3;k++) frect(&F,W*0.3f+0.1f+k*W*0.15f,W*0.3f+W*0.15f+k*W*0.15f-0.02f,1.05f,2.45f,0.1f,glass);
+    frect(&F,W*0.79f,W*0.94f,0.35f,2.55f,0.07f,white); frect(&F,W*0.83f,W*0.90f,1.8f,2.25f,0.1f,glass);
+    { V3 d=fpt(&F,W*0.865f,0,0); stoop.on=1; stoop.x=d.x; stoop.z=d.z; stoop.nx=F.f.x; stoop.nz=F.f.z; stoop.top=0.35f; stoop.porch=0; } return; }
   if(h->style==2){ frect(&F,0.1f,W-0.1f,0.55f,2.6f,0.06f,lit(156,116,86,1)); if(near) for(int i=0;i<40;i++){ unsigned q=hash2(i,7); float u=0.2f+(q%1000)/1000.0f*(W-0.8f),y=0.6f+((q>>10)%1000)/1000.0f*1.75f; frect(&F,u,u+0.34f,y,y+0.2f,0.075f,q&1?lit(128,92,70,1):lit(188,152,120,1)); } }
   /* door and front window */
   frect(&F,W*0.62f,W*0.82f,0.7f,2.75f,0.09f,white); frect(&F,W*0.68f,W*0.76f,2.1f,2.5f,0.11f,glass);
@@ -674,7 +679,8 @@ static void build_grand(Scratch*c,const VBld*b,int near,const HouseLook*h){
   else fslab(&F,-0.2f,W+0.2f,eave,eave+0.2f,pd+0.15f,roof,white);
   if(near){ uint32_t rail=h->style==0?lit(38,34,32,1):white;
     frect(&F,0.1f,W*0.58f,1.45f,1.55f,pd-0.1f,rail); for(float u=0.3f;u<W*0.58f;u+=0.3f) frect(&F,u,u+0.06f,0.7f,1.45f,pd-0.1f,rail);
-    for(int k=0;k<3;k++) fslab(&F,W*0.64f,W*0.86f,0.02f,0.56f-k*0.18f,pd+0.3f+k*0.3f,lit(150,142,132,1),lit(118,110,102,1)); } }
+  }
+  { V3 d=fpt(&F,W*0.75f,0,pd); stoop.on=1; stoop.x=d.x; stoop.z=d.z; stoop.nx=F.f.x; stoop.nz=F.f.z; stoop.top=0.7f; stoop.porch=pd; } }
 
 static int build_special(Scratch*c,const VBld*b,int near,float cx,float cz){
   static const float at[5][2]={{2640.3f,2473.9f},{2575.3f,2520.3f},{2933.3f,3237.0f},{2943.8f,3242.4f},{2927.5f,3229.3f}};
@@ -740,10 +746,13 @@ static void build_building(Scratch*c,const VBld*b,int near){
         quad_uv(&c->s[S_FLAT],v3(pa.x,yr,pa.z),v3(pe.x,yr,pe.z),v3(qe.x,yr,qe.z),v3(qa.x,yr,qa.z),0,0,0,0,lit(96,92,88,sh));
         quad_uv(&c->s[S_FLAT],v3(qa.x,yr-0.3f,qa.z),v3(qe.x,yr-0.3f,qe.z),v3(qe.x,yr,qe.z),v3(qa.x,yr,qa.z),0,0,0,0,wh);
         quad_uv(&c->s[S_FLAT],v3(qe.x,yr-0.3f,qe.z),v3(qa.x,yr-0.3f,qa.z),v3(qa.x,yr,qa.z),v3(qe.x,yr,qe.z),0,0,0,0,wh);
-        quad_uv(&c->s[S_FLAT],v3(qa.x,0,qa.z),v3(qe.x,0,qe.z),v3(qe.x,0.3f,qe.z),v3(qa.x,0.3f,qa.z),0,0,0,0,dk);
-        quad_uv(&c->s[S_FLAT],v3(pa.x,0,pa.z),v3(qa.x,0,qa.z),v3(qa.x,0.3f,qa.z),v3(pa.x,0.3f,pa.z),0,0,0,0,dk);
-        quad_uv(&c->s[S_FLAT],v3(qe.x,0,qe.z),v3(pe.x,0,pe.z),v3(pe.x,0.3f,pe.z),v3(qe.x,0.3f,qe.z),0,0,0,0,dk);
+        quad_uv(&c->s[S_FOUND],v3(qa.x,0,qa.z),v3(qe.x,0,qe.z),v3(qe.x,0.3f,qe.z),v3(qa.x,0.3f,qa.z),0,0,0,0,lit(214,208,200,sh));
+        quad_uv(&c->s[S_FOUND],v3(pa.x,0,pa.z),v3(qa.x,0,qa.z),v3(qa.x,0.3f,qa.z),v3(pa.x,0.3f,pa.z),0,0,0,0,lit(214,208,200,sh));
+        quad_uv(&c->s[S_FOUND],v3(qe.x,0,qe.z),v3(pe.x,0,pe.z),v3(pe.x,0.3f,pe.z),v3(qe.x,0.3f,qe.z),0,0,0,0,lit(214,208,200,sh));
+        if(stoop_score<1000.0f){ stoop_score=1000.0f+len; stoop.on=1; stoop.x=(qa.x+qe.x)*0.5f; stoop.z=(qa.z+qe.z)*0.5f; stoop.nx=nx; stoop.nz=nz; stoop.top=0.3f; stoop.porch=pdp; }
         box(&c->s[S_FLAT],qa.x,1.4f,qa.z,0.1f,1.1f,0.1f,wh,dk); box(&c->s[S_FLAT],qe.x,1.4f,qe.z,0.1f,1.1f,0.1f,wh,dk); } }
+      if(near&&b->kind==0&&front&&s==0&&len>stoop_score){ int bays_=bays,k=bays_/2; float t=1.0f-(k+0.73f)/bays_;   /* no porch: steps up to the door painted on this wall */
+        stoop_score=len; stoop.on=1; stoop.x=p.x+dx*t; stoop.z=p.z+dz*t; stoop.nx=nx; stoop.nz=nz; stoop.top=0.35f; stoop.porch=0; }
       if(b->kind==1){ /* parapet and cornice */
         quad_uv(&c->s[S_FLAT],v3(a.x,H,a.z),v3(e.x,H,e.z),v3(e.x,H+0.55f,e.z),v3(a.x,H+0.55f,a.z),0,0,0,0,lit(150,132,116,sh));
         if(near) quad_uv(&c->s[S_FLAT],v3(a.x+nx*0.12f,H-0.25f,a.z+nz*0.12f),v3(e.x+nx*0.12f,H-0.25f,e.z+nz*0.12f),v3(e.x+nx*0.12f,H+0.05f,e.z+nz*0.12f),v3(a.x+nx*0.12f,H+0.05f,a.z+nz*0.12f),0,0,0,0,lit(216,206,188,sh)); }
@@ -919,18 +928,55 @@ static float floor_level(const VBld*vb,float*low){ float lo=1e9f,hi=-1e9f;
   for(int i=0;i<vb->nv;i++){ V3 p=bpt(vb,i),q=bpt(vb,(i+1)%vb->nv);
     for(int k=0;k<2;k++){ float g=gnd0(p.x+(q.x-p.x)*0.5f*k,p.z+(q.z-p.z)*0.5f*k); if(g<lo)lo=g; if(g>hi)hi=g; } }
   if(low) *low=lo; return hi<lo+3.5f?hi:lo+3.5f; }
+static void flat_quad(Bk*b,V3 p0,V3 p1,V3 p2,V3 p3,uint32_t col){ quad_uv(b,p0,p1,p2,p3,0,0,0,0,col); }
+/* a flight of steps from (x,z) at height top, running toward (dx,dz) down to height foot */
+static void flight(Scratch*c,float x,float z,float dx,float dz,float hw,float top,float foot,int n){
+  Bk*B=&c->s[S_STEP]; float tread=0.28f,rh=(top-foot)/n,lx=-dz*hw,lz=dx*hw;
+  uint32_t face=lit(160,156,150,1),flat=lit(232,228,220,1),side=lit(138,134,128,1);
+  for(int i=0;i<n;i++){ float d0=i*tread,d1=d0+tread,y0=top-i*rh,y1=y0-rh,ax=x+dx*d0,az=z+dz*d0,ex=x+dx*d1,ez=z+dz*d1;
+    flat_quad(B,v3(ax-lx,y1,az-lz),v3(ax+lx,y1,az+lz),v3(ax+lx,y0,az+lz),v3(ax-lx,y0,az-lz),face);
+    if(i==n-1) break;
+    flat_quad(B,v3(ax-lx,y1,az-lz),v3(ax+lx,y1,az+lz),v3(ex+lx,y1,ez+lz),v3(ex-lx,y1,ez-lz),flat);
+    for(int s=-1;s<=1;s+=2){ float ox=lx*s,oz=lz*s,g0=gnd0(ax+ox,az+oz),g1=gnd0(ex+ox,ez+oz);
+      flat_quad(B,v3(ax+ox,fminf(g0,y1)-0.1f,az+oz),v3(ex+ox,fminf(g1,y1)-0.1f,ez+oz),v3(ex+ox,y1,ez+oz),v3(ax+ox,y1,az+oz),side); } } }
+/* steps needed to get from top down to the ground at the far end of a flight starting at (x,z) */
+static int step_count(float x,float z,float dx,float dz,float top,float*foot){ int n=1; float g=gnd0(x,z);
+  for(int it=0;it<3;it++){ n=(int)ceilf((top-g)/0.22f); if(n<1)n=1; if(n>18)n=18; g=gnd0(x+dx*0.28f*n,z+dz*0.28f*n); }
+  *foot=fminf(g,top-0.12f); return n; }
+static void build_steps(Scratch*c,float base){
+  float top=base+stoop.top,x=stoop.x,z=stoop.z,nx=stoop.nx,nz=stoop.nz,tx=-nz,tz=nx,land=stoop.porch>0?0.0f:0.9f,foot;
+  if(top-gnd0(x+nx*(land+0.3f),z+nz*(land+0.3f))<0.2f) return;
+  float sx=x+nx*land,sz=z+nz*land; int n=step_count(sx,sz,nx,nz,top,&foot); float run=n*0.28f;
+  int straight=walk_clear(sx+nx*run,sz+nz*run)>=0&&walk_clear(sx+nx*run+tx*0.7f,sz+nz*run+tz*0.7f)>=0&&walk_clear(sx+nx*run-tx*0.7f,sz+nz*run-tz*0.7f)>=0;
+  float side=gnd0(x+tx*3,z+tz*3)<gnd0(x-tx*3,z-tz*3)?1.0f:-1.0f, off=stoop.porch>0?-0.55f:0.45f;   /* no room in front: run down along the wall, toward the low side */
+  if(!straight){ float half=stoop.porch>0?1.9f:0.65f; sx=x+nx*off+tx*side*half; sz=z+nz*off+tz*side*half; n=step_count(sx,sz,tx*side,tz*side,top,&foot); }
+  if(land>0){ Bk*B=&c->s[S_STEP]; float w=0.65f,d=straight?land:0.9f; uint32_t flat=lit(232,228,220,1),face=lit(150,146,140,1);   /* the stoop outside the door */
+    V3 a=v3(x-tx*w,top,z-tz*w),e=v3(x+tx*w,top,z+tz*w),f=v3(e.x+nx*d,top,e.z+nz*d),g=v3(a.x+nx*d,top,a.z+nz*d);
+    flat_quad(B,a,e,f,g,flat);
+    V3 ring[4]={a,g,f,e}; for(int k=0;k<3;k++){ V3 p=ring[k],q=ring[k+1];
+      flat_quad(B,v3(p.x,fminf(gnd0(p.x,p.z),top)-0.1f,p.z),v3(q.x,fminf(gnd0(q.x,q.z),top)-0.1f,q.z),q,p,face); } }
+  if(straight) flight(c,sx,sz,nx,nz,0.65f,top,foot,n); else flight(c,sx,sz,tx*side,tz*side,0.45f,top,foot,n); }
+/* lay the stone and concrete tiles over triangles by where they are: flat ones from above, walls from the side */
+static void map_stone(Bk*b,int from){
+  if(b->n<=from) return;
+  float ox=floorf(b->v[from].x/1.6f)-24,oz=floorf(b->v[from].z/1.6f)-24,oy=floorf(b->v[from].y/1.6f)+24;   /* keep the coordinates positive */
+  for(int k=from;k+2<b->n;k+=3){ Vtx*v=&b->v[k];
+    float ux=v[1].x-v[0].x,uy=v[1].y-v[0].y,uz=v[1].z-v[0].z,wx=v[2].x-v[0].x,wy=v[2].y-v[0].y,wz=v[2].z-v[0].z;
+    float nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx; int top=fabsf(ny)>fabsf(nx)+fabsf(nz),alongx=fabsf(nz)>=fabsf(nx);
+    for(int i=0;i<3;i++){ float px=v[i].x/1.6f-ox,pz=v[i].z/1.6f-oz; v[i].u=top?px:alongx?px:pz; v[i].v=top?pz:oy-v[i].y/1.6f; } } }
 static void seat_building(Scratch*c,const VBld*vb,const int*n0,int near){
   float lo,base=floor_level(vb,&lo);
   for(int i=0;i<=S_N;i++) for(int k=n0[i];k<c->s[i].n;k++){ Vtx*v=&c->s[i].v[k];
     if(v->y<0.02f){ if(wall_dist2(vb,v->x,v->z)<0.12f) v->y=base; else { float g=gnd0(v->x,v->z); v->y=(g<base?g:base)-0.1f; } } else v->y+=base; }
-  if(base-lo<0.05f) return;
-  uint32_t stone=lit(122,112,100,1),shade=lit(100,92,83,1),sill=lit(188,180,166,1);
+  uint32_t stone=lit(226,220,210,1),shade=lit(190,184,176,1),sill=lit(188,180,166,1);
   for(int i=0;i<vb->nv;i++){ V3 p=bpt(vb,i),q=bpt(vb,(i+1)%vb->nv); float len=hypotf(q.x-p.x,q.z-p.z); int m=near?(int)(len/5.0f)+1:1;
     for(int s=0;s<m;s++){ float t0=(float)s/m,t1=(float)(s+1)/m,ax=p.x+(q.x-p.x)*t0,az=p.z+(q.z-p.z)*t0,ex=p.x+(q.x-p.x)*t1,ez=p.z+(q.z-p.z)*t1;
       float ga=gnd0(ax,az),ge=gnd0(ex,ez); if(ga>base-0.03f&&ge>base-0.03f) continue;
       float ya=(ga<base?ga:base)-0.15f,ye=(ge<base?ge:base)-0.15f;
-      quad_uv(&c->s[S_FLAT],v3(ax,ya,az),v3(ex,ye,ez),v3(ex,base-0.14f,ez),v3(ax,base-0.14f,az),0,0,0,0,(i&1)?stone:shade);
-      quad_uv(&c->s[S_FLAT],v3(ax,base-0.14f,az),v3(ex,base-0.14f,ez),v3(ex,base,ez),v3(ax,base,az),0,0,0,0,sill); } } }
+      quad_uv(&c->s[S_FOUND],v3(ax,ya,az),v3(ex,ye,ez),v3(ex,base-0.14f,ez),v3(ax,base-0.14f,az),0,0,0,0,(i&1)?stone:shade);
+      quad_uv(&c->s[S_FLAT],v3(ax,base-0.14f,az),v3(ex,base-0.14f,ez),v3(ex,base,ez),v3(ax,base,az),0,0,0,0,sill); } }
+  if(near&&stoop.on) build_steps(c,base);
+  map_stone(&c->s[S_FOUND],n0[S_FOUND]); map_stone(&c->s[S_STEP],n0[S_STEP]); }
 static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empty=0;
   Scratch*c=&sc;
   for(int i=0;i<G_N;i++){ c->g[i].n=0; c->g[i].gnd=1; c->g[i].dev=i!=G_WATER; c->g[i].lift=i<=G_ROCK?0.0f:(i==G_WALK?0.07f:i==G_PAINT?0.15f:i==G_RAIL?0.11f:i==G_WATER?0.08f:0.11f); } for(int i=0;i<=S_N;i++)c->s[i].n=0;
@@ -977,7 +1023,7 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empt
     if((int)((a.ax+a.bx)*0.5f/CH)==cx&&(int)((a.az+a.bz)*0.5f/CH)==cz) strip(&c->g[G_WALK],&a,-2.6f,2.9f,lit(232,228,218,1),0.3f,step,0,55.0f); }
   if(near) build_props(c,cx,cz);
   for(int b=ch_bld[cz][cx];b>=0;b=bld_next[b]){ const VBld*vb=&vbld[b]; int n0[S_N+1]; for(int i=0;i<=S_N;i++) n0[i]=c->s[i].n;
-    build_building(c,vb,near);
+    stoop.on=0; stoop_score=0; build_building(c,vb,near);
     seat_building(c,vb,n0,near); }
   for(int k=0;k<n_deck;k++){ const VBridge*br=&deck[k]; float mx=(br->ax+br->bx)*0.5f,mz=(br->az+br->bz)*0.5f; if((int)(mx/CH)!=cx||(int)(mz/CH)!=cz) continue;
     float dx=br->bx-br->ax,dz=br->bz-br->az,len=sqrtf(dx*dx+dz*dz); if(len<0.5f) continue; dx/=len; dz/=len;
@@ -1070,7 +1116,7 @@ void world_draw(V3 eye,V3 fwd,float tm){
   for(int s=0;s<=S_N;s++){ int any=0; for(int i=0;i<nv;i++) any|=vis[i]->cnt[G_N+s]; if(!any) continue;
     { static int*const roofs[]={0}; (void)roofs; }
     gfx_cull(s<S_FLAT);
-    gfx_tex(s<S_FLAT?tex_fac[s/2][night][s&1]: s==S_WMETAL?tex_wall_metal: s==S_RSHINGLE?tex_roof: s==S_RMETAL?tex_roof_metal: s==S_RCLAY?tex_roof_clay: s==S_GLYPH?tex_font: s==S_WALLPHOTO?tex_photo[0]: s==S_SIGNPHOTO?tex_photo[1]: s==S_MWALL?tex_photo[2]: s==S_MSIGN?tex_photo[3]: s==S_OWALL?tex_photo[4]: s==S_OSIGN?tex_photo[5]: s==S_OAWN?tex_photo[6]: s==S_CWALL?tex_photo[7]: s==S_CSIGN?tex_photo[8]: -1);
+    gfx_tex(s<S_FLAT?tex_fac[s/2][night][s&1]: s==S_WMETAL?tex_wall_metal: s==S_RSHINGLE?tex_roof: s==S_RMETAL?tex_roof_metal: s==S_RCLAY?tex_roof_clay: s==S_GLYPH?tex_font: s==S_FOUND?tex_found: s==S_STEP?tex_step: s==S_WALLPHOTO?tex_photo[0]: s==S_SIGNPHOTO?tex_photo[1]: s==S_MWALL?tex_photo[2]: s==S_MSIGN?tex_photo[3]: s==S_OWALL?tex_photo[4]: s==S_OSIGN?tex_photo[5]: s==S_OAWN?tex_photo[6]: s==S_CWALL?tex_photo[7]: s==S_CSIGN?tex_photo[8]: -1);
     for(int i=0;i<nv;i++) if(vis[i]->cnt[G_N+s]) gfx_static_tris(vis[i]->buf+vis[i]->off[G_N+s],vis[i]->cnt[G_N+s]); }
   gfx_cull(0);
 }

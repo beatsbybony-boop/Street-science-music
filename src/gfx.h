@@ -30,3 +30,4 @@ extern int gfx_frame_tris;
 extern int gfx_frame_calls;
 extern int gfx_heap_kb;
 #endif
+void gfx_tex_repeat(int id);   /* tile it instead of clamping at the edges */
