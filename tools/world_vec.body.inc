@@ -582,11 +582,27 @@ static void build_jvb(Scratch*c,const VBld*b,int near){
   for(int i=0;i<n;i++){ V3 p=P[i],q=P[(i+1)%n]; float len; Face w=wall_face(B,p,q,&len); p.x+=w.f.x*0.55f; p.z+=w.f.z*0.55f; q.x+=w.f.x*0.55f; q.z+=w.f.z*0.55f; p.y=q.y=H;
     roof_tri(B,p,q,v3(cx,H+3.4f,cz),lit(70,72,80,0.8f+0.4f*wall_shade(&w)-0.3f),0); } }
 
+/* how far (x,z) is outside every street and its sidewalk; negative means on it */
+static float walk_clear(float x,float z){
+  float best=50.0f; int cx=(int)(x/CH),cz=(int)(z/CH);
+  for(int j=cz-1;j<=cz+1;j++)for(int i=cx-1;i<=cx+1;i++){ if(i<0||j<0||i>=NCH||j>=NCH) continue;
+    for(int k=ch_piece[j][i];k>=0;k=pc[k].next){ const Piece*p=&pc[k]; const VLine*l=&vline[p->line]; if(l->kind==3||l->kind==4) continue;
+      float ux=p->bx-p->ax,uz=p->bz-p->az,t=((x-p->ax)*ux+(z-p->az)*uz)/(ux*ux+uz*uz+1e-6f); t=t<0?0:t>1?1:t;
+      float d=hypotf(x-p->ax-ux*t,z-p->az-uz*t)-l->w_dm*0.05f-(l->kind==0?2.5f:0.5f); if(d<best) best=d; } }
+  return best; }
+/* the deepest porch, up to `want`, that stays off the sidewalk across the front edge a-b; 0 if even a shallow one will not */
+static float porch_depth(V3 a,V3 b,float nx,float nz,float want){
+  for(float d=want;d>0.85f;d-=0.3f){ int ok=1; for(int i=0;i<3&&ok;i++){ float t=i*0.5f; ok=walk_clear(a.x+(b.x-a.x)*t+nx*d,a.z+(b.z-a.z)*t+nz*d)>=0; } if(ok) return d; }
+  return 0; }
+
 typedef struct { uint8_t wall[3],roof[3],trim[3]; int style; } HouseLook;   /* style 0: front porch under its own gable, 1: low roof band, 2: stone wrap porch */
 static void build_grand(Scratch*c,const VBld*b,int near,const HouseLook*h){
   Bk*B=&c->s[S_FLAT]; int night=tint[0]<0.62f; V3 P[24]; int n=wall_loop(b,P);
   float fx=-0.70f,fz=0.714f,rx=fz,rz=-fx,lo=1e9f,hi=-1e9f,back=1e9f,front=-1e9f;   /* toward South Grand Street */
   for(int i=0;i<n;i++){ float u=P[i].x*rx+P[i].z*rz,d=P[i].x*fx+P[i].z*fz; lo=fminf(lo,u); hi=fmaxf(hi,u); back=fminf(back,d); front=fmaxf(front,d); }
+  { V3 a=v3(rx*lo+fx*front,0,rz*lo+fz*front),e=v3(rx*hi+fx*front,0,rz*hi+fz*front); float cut=0;
+    while(cut<2.4f&&(walk_clear(a.x+fx*(2.8f-cut),a.z+fz*(2.8f-cut))<0||walk_clear(e.x+fx*(2.8f-cut),e.z+fz*(2.8f-cut))<0)) cut+=0.2f;
+    front-=cut; }
   Face F={B,v3(rx*lo+fx*front,0,rz*lo+fz*front),v3(rx,0,rz),v3(fx,0,fz),0}; float W=hi-lo,D=front-back,H=5.3f,rise=2.3f;
   uint32_t glass=night?RGBA(236,196,108,255):lit(70,88,108,1), white=lit(232,230,222,1), trim=lit(h->trim[0],h->trim[1],h->trim[2],1), roof=lit(h->roof[0],h->roof[1],h->roof[2],1.05f), roof2=lit(h->roof[0],h->roof[1],h->roof[2],0.8f);
   Face side[4]={F,{B,fpt(&F,W,0,0),v3(-fx,0,-fz),v3(rx,0,rz),0},{B,fpt(&F,W,0,-D),v3(-rx,0,-rz),v3(-fx,0,-fz),0},{B,fpt(&F,0,0,-D),v3(fx,0,fz),v3(-rx,0,-rz),0}};
@@ -663,19 +679,21 @@ static void build_building(Scratch*c,const VBld*b,int near){
           quad_uv(&c->s[S_FLAT],a2,e2,v3(e2.x,fh+0.3f,e2.z),v3(a2.x,fh+0.3f,a2.z),0,0,0,0,lit(206,196,176,sh));
           quad_uv(&c->s[S_FLAT],v3(a.x,fh+0.3f,a.z),v3(e.x,fh+0.3f,e.z),v3(e2.x,fh+0.3f,e2.z),v3(a2.x,fh+0.3f,a2.z),0,0,0,0,lit(226,216,196,sh)); }
         /* sloped shopfront awning over street-facing walls, in a colour fixed per building */
-        if(front&&!named&&floors>0&&len>6.0f&&(hash2((int)b->v,i)%5u)<3u){ static const uint8_t ac[6][3]={{150,40,40},{34,90,60},{36,60,110},{200,160,50},{120,50,90},{60,60,66}};
+        if(front&&!named&&floors>0&&len>6.0f&&(hash2((int)b->v,i)%5u)<3u&&walk_clear((a.x+e.x)*0.5f+nx*1.5f,(a.z+e.z)*0.5f+nz*1.5f)>-2.2f){ static const uint8_t ac[6][3]={{150,40,40},{34,90,60},{36,60,110},{200,160,50},{120,50,90},{60,60,66}};
           const uint8_t*q=ac[hash2((int)b->v,i+9)%6u]; float d=1.5f, y0=2.85f, y1=2.35f; V3 a2=v3(a.x+nx*d,y1,a.z+nz*d),e2=v3(e.x+nx*d,y1,e.z+nz*d);
           quad_uv(&c->s[S_FLAT],a2,e2,v3(e.x,y0,e.z),v3(a.x,y0,a.z),0,0,0,0,lit(q[0],q[1],q[2],sh*1.1f));
           quad_uv(&c->s[S_FLAT],v3(a2.x,y1-0.35f,a2.z),v3(e2.x,y1-0.35f,e2.z),e2,a2,0,0,0,0,lit(q[0]*8/10,q[1]*8/10,q[2]*8/10,sh)); } }
       if(near&&b->kind==0&&front&&!named&&len>7.0f&&(hash2((int)b->v,i+3)%3u)<2u&&s==0){   /* front porch: deck, posts and a flat roof */
         float hwp=1.9f/len, t0p=0.5f-hwp, t1p=0.5f+hwp; V3 pa=v3(p.x+dx*t0p,0,p.z+dz*t0p),pe=v3(p.x+dx*t1p,0,p.z+dz*t1p);
-        V3 qa=v3(pa.x+nx*1.8f,0,pa.z+nz*1.8f),qe=v3(pe.x+nx*1.8f,0,pe.z+nz*1.8f); float yr=2.55f;
+        float pdp=porch_depth(pa,pe,nx,nz,1.8f);
+        if(pdp>0){
+        V3 qa=v3(pa.x+nx*pdp,0,pa.z+nz*pdp),qe=v3(pe.x+nx*pdp,0,pe.z+nz*pdp); float yr=2.55f;
         uint32_t wh=lit(214,208,196,sh),dk=lit(140,134,126,sh);
         quad_uv(&c->s[S_FLAT],v3(pa.x,0.3f,pa.z),v3(pe.x,0.3f,pe.z),v3(qe.x,0.3f,qe.z),v3(qa.x,0.3f,qa.z),0,0,0,0,lit(150,146,140,sh));
         quad_uv(&c->s[S_FLAT],v3(pa.x,yr,pa.z),v3(pe.x,yr,pe.z),v3(qe.x,yr,qe.z),v3(qa.x,yr,qa.z),0,0,0,0,lit(96,92,88,sh));
         quad_uv(&c->s[S_FLAT],v3(qa.x,yr-0.3f,qa.z),v3(qe.x,yr-0.3f,qe.z),v3(qe.x,yr,qe.z),v3(qa.x,yr,qa.z),0,0,0,0,wh);
         quad_uv(&c->s[S_FLAT],v3(qe.x,yr-0.3f,qe.z),v3(qa.x,yr-0.3f,qa.z),v3(qa.x,yr,qa.z),v3(qe.x,yr,qe.z),0,0,0,0,wh);
-        box(&c->s[S_FLAT],qa.x,1.4f,qa.z,0.1f,1.1f,0.1f,wh,dk); box(&c->s[S_FLAT],qe.x,1.4f,qe.z,0.1f,1.1f,0.1f,wh,dk); }
+        box(&c->s[S_FLAT],qa.x,1.4f,qa.z,0.1f,1.1f,0.1f,wh,dk); box(&c->s[S_FLAT],qe.x,1.4f,qe.z,0.1f,1.1f,0.1f,wh,dk); } }
       if(b->kind==1){ /* parapet and cornice */
         quad_uv(&c->s[S_FLAT],v3(a.x,H,a.z),v3(e.x,H,e.z),v3(e.x,H+0.55f,e.z),v3(a.x,H+0.55f,a.z),0,0,0,0,lit(150,132,116,sh));
         if(near) quad_uv(&c->s[S_FLAT],v3(a.x+nx*0.12f,H-0.25f,a.z+nz*0.12f),v3(e.x+nx*0.12f,H-0.25f,e.z+nz*0.12f),v3(e.x+nx*0.12f,H+0.05f,e.z+nz*0.12f),v3(a.x+nx*0.12f,H+0.05f,a.z+nz*0.12f),0,0,0,0,lit(216,206,188,sh)); }
