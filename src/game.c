@@ -691,7 +691,7 @@ hst[i]
     static const uint32_t*const pp[SPRINT_N]={sprint_tex0_pal,sprint_tex1_pal,sprint_tex2_pal,sprint_tex3_pal,sprint_tex4_pal,sprint_tex5_pal,sprint_tex6_pal,sprint_tex7_pal,sprint_tex8_pal};
     static const uint32_t trim[SPRINT_N]={RGBA(207,225,31,255),RGBA(23,100,170,255),RGBA(194,31,39,255),RGBA(231,91,23,255),RGBA(26,107,173,255),RGBA(36,74,170,255),RGBA(192,32,28,255),RGBA(238,103,22,255),RGBA(158,14,20,255)};
     for(int i=0;i<SPRINT_N;i++){ int t=gfx_tex_static8(256,256,tp[i],pp[i])+1;
-      for(int d=0;d<2;d++){ CarModel*c=d?&spr_far[i]:&spr[i]; mdl_detail=d?0:1; build_sprint(c,trim[i]); c->skin.tex=t;
+      for(int d=0;d<2;d++){ CarModel*c=d?&spr_far[i]:&spr[i]; mdl_detail=d?0:1; build_sprint(c,d?RGBA(120,124,132,255):trim[i]); c->skin.tex=t;   /* far cars share one model: plain steel frame */
         mesh_trim(&c->body); mesh_trim(&c->skin); mesh_trim(&c->wheel); mesh_trim(&c->wheel_rl); mesh_trim(&c->wheel_rr);
         /* memory is tight: the field shares one set of panels and wheels (and one whole far model); only the livery and frame colour differ */
         if(i){ const CarModel*one=d?&spr_far[0]:&spr[0];
