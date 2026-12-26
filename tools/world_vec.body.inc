@@ -1126,7 +1126,7 @@ static Chunk* get_chunk(int cx,int cz,int lod,int tk,int*budget){
   if(c){ c->used=frame_no; return c; }
   if(stale) stale->used=frame_no;
   if(!old||old==stale||old->used==frame_no||*budget<=0) return stale;
-  (*budget)--; old->key=key; old->lod=lod; old->tintk=tk; old->used=frame_no; int f0=world_fail; build_chunk(old,cx,cz,lod); scratch_trim();
+  (*budget)--; old->key=key; old->lod=lod; old->tintk=tk; old->used=frame_no; int f0=world_fail; PROF(PR_WORLD); build_chunk(old,cx,cz,lod); scratch_trim(); PROF(PR_BUILD);
   if(world_fail>f0){ near_r=fmaxf(40.0f,near_r-8.0f); view_k=fmaxf(0.72f,view_k-0.04f);
     if(!old->buf&&lod==0){ if(stale) drop(stale); stale=NULL; old->lod=1; old->key=(cell*2+1)*16+tk; old->used=frame_no; g_empty=0; build_chunk(old,cx,cz,1); scratch_trim(); } }   /* the plainer version needs far less room */
   if(!old->buf&&!g_empty){ old->used=0; if(stale) drop(stale); return NULL; }   /* out of room: the stand-in gives up its memory and we try again next frame */

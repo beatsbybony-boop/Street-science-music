@@ -1,4 +1,5 @@
 /* PSP backend (sceGu). Same API as gfx_host.c */
+#include "prof.h"
 #include <pspkernel.h>
 #include <pspdisplay.h>
 #include <pspgu.h>
@@ -34,6 +35,13 @@ void gfx_init(void){
   sceGuTexFunc(GU_TFX_MODULATE,GU_TCC_RGBA);
   sceGuFinish(); sceGuSync(0,0); sceDisplayWaitVblankStart(); sceGuDisplay(GU_TRUE);
 }
+#ifdef AUTOTEST
+#include <stdio.h>
+unsigned prof_us[PR_N]; static unsigned prof_last;
+void prof_mark(int b){ unsigned t=sceKernelGetSystemTimeLow(); prof_us[b]+=t-prof_last; prof_last=t; }
+void prof_reset(void){ for(int i=0;i<PR_N;i++) prof_us[i]=0; }
+void prof_print(const char*tag,int n){ if(n<1)n=1; printf("PROF %s ms: update %.1f sky %.1f world %.1f build %.1f ent %.1f hud %.1f gpu %.1f vblank %.1f\n",tag,prof_us[0]/1000.0f/n,prof_us[1]/1000.0f/n,prof_us[2]/1000.0f/n,prof_us[3]/1000.0f/n,prof_us[4]/1000.0f/n,prof_us[5]/1000.0f/n,prof_us[6]/1000.0f/n,prof_us[7]/1000.0f/n); }
+#endif
 void gfx_begin(uint32_t c){
   pn=0; gfx_frame_tris=0; gfx_frame_calls=0; gfx_heap_kb=mallinfo().uordblks/1024; mode2d=0; cur=-1;
   sceGuStart(GU_DIRECT,list);
@@ -41,7 +49,7 @@ void gfx_begin(uint32_t c){
   sceGuClear(GU_COLOR_BUFFER_BIT|GU_DEPTH_BUFFER_BIT);
   sceGuDisable(GU_FOG); sceGuDisable(GU_BLEND); sceGuEnable(GU_DEPTH_TEST);
 }
-void gfx_end(void){ /* sceGuSync below must stay: pool[] is single-buffered */ sceGuFinish(); sceGuSync(0,0); sceDisplayWaitVblankStart(); sceGuSwapBuffers(); }
+void gfx_end(void){ /* sceGuSync below must stay: pool[] is single-buffered */ sceGuFinish(); PROF(PR_HUD); sceGuSync(0,0); PROF(PR_GPU); sceDisplayWaitVblankStart(); sceGuSwapBuffers(); PROF(PR_VBL); }
 static float curP[16];
 static void set_proj(float bias){ float b[16]; memcpy(b,curP,64); if(bias!=0) for(int k=2;k<16;k+=4) b[k]-=bias*b[k+1]; sceGuSetMatrix(GU_PROJECTION,(const ScePspFMatrix4*)b); }
 void gfx_set_cam(const float*p,const float*v){

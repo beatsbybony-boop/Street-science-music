@@ -1,5 +1,6 @@
 #include <malloc.h>
 #include <stdlib.h>
+#include "prof.h"
 #include "world.h"
 #include "model.h"
 #include "sprint.h"
@@ -1246,7 +1247,7 @@ void game_frame(const Pad*p,float dt){
   { static int fr; if(++fr%10==0) fprintf(stderr,"f%d car=%d p=(%.1f,%.1f) hp=%.0f carhp=%.0f v=%.1f heat=%.1f\n",fr,pl.car,ppos.x/TS,ppos.z/TS,pl.hp,pl.car>=0?cars[pl.car].hp:0,pl.car>=0?cars[pl.car].v:0,heat); }
 #endif
   /* ---------- render ---------- */
-  ppos=pl.car>=0?cars[pl.car].p:pl.p; uint32_t top,hor; sky_color(&top,&hor); { uint32_t gr=((hor&255)*40/100)|((((hor>>8)&255)*52/100)<<8)|((((hor>>16)&255)*30/100)<<16)|0xFF000000u; gfx_begin(gr); }  /* clear to dark grass so any hairline gap between ground triangles shows green, not bright haze */
+  ppos=pl.car>=0?cars[pl.car].p:pl.p; uint32_t top,hor; sky_color(&top,&hor); { uint32_t gr=((hor&255)*40/100)|((((hor>>8)&255)*52/100)<<8)|((((hor>>16)&255)*30/100)<<16)|0xFF000000u; PROF(PR_UPDATE); gfx_begin(gr); }  /* clear to dark grass so any hairline gap between ground triangles shows green, not bright haze */
   float P[16],V[16],I[16]; mat_persp(P,0.95f,(float)SCR_W/SCR_H,0.4f,300); float yawv=cam_yaw+look_off;
   /* Smooth the speed-based chase-camera pullback so acceleration and
    * braking do not make the camera pop between discrete distances. */
@@ -1283,7 +1284,7 @@ void game_frame(const Pad*p,float dt){
         float fade=1-yy/(hy*1.0f); if(fade<0.25f)fade=0.25f; uint32_t col=(cc&0xffffff)|((unsigned)(ca*fade*(0.55f+0.45f*((hh>>4)%10)/10.0f))<<24);
         Vtx q[6]; q[0]=(Vtx){0,0,col,x-w*0.5f,yy,0};q[1]=(Vtx){1,0,col,x+w*0.5f,yy,0};q[2]=(Vtx){1,1,col,x+w*0.5f,yy+hgt,0};q[3]=q[0];q[4]=q[2];q[5]=(Vtx){0,1,col,x-w*0.5f,yy+hgt,0}; gfx_tris(q,6); }
       gfx_blend(0); } } gfx_mode2d(0);
-  gfx_set_cam(P,V); mat_id(I); gfx_model(I); float view=world_view_range(); gfx_fog(view*0.42f,view*0.98f,hor); static float tm; tm+=dt; prop_clock+=dt; world_draw(eye,fw,tm);
+  gfx_set_cam(P,V); mat_id(I); gfx_model(I); float view=world_view_range(); gfx_fog(view*0.42f,view*0.98f,hor); static float tm; tm+=dt; prop_clock+=dt; PROF(PR_SKY); world_draw(eye,fw,tm); PROF(PR_WORLD);
   float tr=0.62f+0.5f*daylight,tg=0.58f+0.46f*daylight,tb=0.72f+0.28f*daylight; if(tr>1.05f)tr=1.05f; if(tg>1.02f)tg=1.02f; if(tb>1.0f)tb=1.0f; float amb=0.5f+0.4f*daylight;
   /* Visit only nearby prop buckets; exact radius and forward tests remain
    * unchanged, so this is a CPU culling optimization with no visual pop. */
@@ -1333,7 +1334,7 @@ void game_frame(const Pad*p,float dt){
     gfx_blend(0); } }
   gfx_fog(0,0,0);
   /* ---------- HUD ---------- */
-  gfx_mode2d(1);
+  PROF(PR_ENT); gfx_mode2d(1);
   { int h=((int)(gtime/60))%24,m=((int)gtime)%60; char b[64];
     draw_rect(352,2,124,104,RGBA(8,10,18,150));
     snprintf(b,64,"%d:%02d %s",(h%12)?(h%12):12,m,h>=12?"PM":"AM"); draw_text(SCR_W-text_w(b,1)-8,6,b,RGBA(255,255,255,255),1);

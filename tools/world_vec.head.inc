@@ -1,4 +1,5 @@
 /* Vector world: real footprints and streets. Textures, sky and 2D helpers come from world.c. */
+#include "prof.h"
 #include "world.h"
 #include "font_data.h"
 #include "surface_tiles.h"
