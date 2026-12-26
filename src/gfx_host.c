@@ -23,7 +23,8 @@ void gfx_begin(uint32_t c){ if(!fb||!zb) return; for(int i=0;i<SCR_W*SCR_H*SS*SS
   gfx_heap_kb=0;
 #endif
   mat_id(M); mat_id(Vw); mat_id(P); fogon=0; mode2d=0; blend=0; cur=-1; }
-void gfx_end(void){}
+void (*gfx_idle)(unsigned);
+void gfx_end(void){ if(gfx_idle) gfx_idle(1000000); }
 void gfx_set_cam(const float*p,const float*v){ memcpy(P,p,64); memcpy(Vw,v,64); }
 void gfx_model(const float*m){ memcpy(M,m,64); }
 void gfx_fog(float n,float f,uint32_t c){ fogon=f>0; fnear=n; ffar=f; fcol=c; }

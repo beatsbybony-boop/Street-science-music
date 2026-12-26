@@ -1024,17 +1024,20 @@ static void seat_building(Scratch*c,const VBld*vb,const int*n0,int near){
       quad_uv(&c->s[S_FLAT],v3(ax,base-0.14f,az),v3(ex,base-0.14f,ez),v3(ex,base,ez),v3(ax,base,az),0,0,0,0,sill); } }
   if(near&&stoop.on) build_steps(c,base);
   map_stone(&c->s[S_FOUND],n0[S_FOUND]); map_stone(&c->s[S_STEP],n0[S_STEP]); }
+/* A new square of town takes many milliseconds to build, so it is built a little at a time in the spare
+   part of each frame. On the PSP the builder has its own thread, which runs only while the main thread waits for it. */
+static int job_slicing; static void build_yield(void);
 static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empty=0; n_ob=0;
   Scratch*c=&sc;
   for(int i=0;i<G_N;i++){ c->g[i].n=0; c->g[i].gnd=1; c->g[i].dev=i!=G_WATER; c->g[i].lift=i<=G_ROCK?0.0f:(i==G_WALK?0.07f:i==G_PAINT?0.15f:i==G_RAIL?0.11f:i==G_WATER?0.08f:0.11f); } for(int i=0;i<=S_N;i++)c->s[i].n=0;
   float x0=cx*CH,z0=cz*CH; int near=lod==0;
   int gn=near?16:8; float gs=CH/gn;   /* aligned to the 10 m height grid; near chunks use 5 m cells so paved/grass edges follow the aerial photo */
-  for(int j=0;j<gn;j++)for(int i=0;i<gn;i++){ V3 a=v3(x0+i*gs,0,z0+j*gs),b=v3(x0+(i+1)*gs,0,z0+j*gs),d=v3(x0+i*gs,0,z0+(j+1)*gs),e=v3(x0+(i+1)*gs,0,z0+(j+1)*gs);
+  for(int j=0;j<gn;j++)for(int i=0;i<gn;i++){ if(!i) build_yield(); V3 a=v3(x0+i*gs,0,z0+j*gs),b=v3(x0+(i+1)*gs,0,z0+j*gs),d=v3(x0+i*gs,0,z0+(j+1)*gs),e=v3(x0+(i+1)*gs,0,z0+(j+1)*gs);
     int u=(int)((x0+(i+0.5f)*gs)/5.0f),v=(int)((z0+(j+0.5f)*gs)/5.0f), paved=cover_paved[(v*COVER_N+u)/8]>>(u&7)&1; { float mx=x0+(i+0.5f)*gs-MONU_X,mz=z0+(j+0.5f)*gs-MONU_Z; if(mx*mx+mz*mz<MONU_GRASS_R*MONU_GRASS_R) paved=0; }
     float k=0.95f+(hash2(cx*16+i,cz*16+j)%10)*0.01f; int layer=paved?G_PAVE:G_GRASS; int rock=0; if(paved){ float cxm=x0+(i+0.5f)*gs,czm=z0+(j+0.5f)*gs; float sx=gnd0(cxm+gs*0.5f,czm)-gnd0(cxm-gs*0.5f,czm),sz=gnd0(cxm,czm+gs*0.5f)-gnd0(cxm,czm-gs*0.5f); if(sx*sx+sz*sz>0.09f*gs*gs){ rock=1; layer=G_ROCK; } }
     uint32_t col=rock?lit(170,166,128,k):paved?lit(245,245,250,1):lit(226,232,208,k); { float us=paved?0.22f:0.2f; tri(&c->g[layer],a,b,e,col,us); tri(&c->g[layer],a,e,d,col,us); } }
   float step=near?5.0f:25.0f;
-  for(int k=ch_piece[cz][cx];k>=0;k=pc[k].next){ const Piece*p=&pc[k]; const VLine*l=&vline[p->line]; float w=l->w_dm*0.05f;
+  for(int k=ch_piece[cz][cx];k>=0;k=pc[k].next){ build_yield(); const Piece*p=&pc[k]; const VLine*l=&vline[p->line]; float w=l->w_dm*0.05f;
     float len=sqrtf((p->bx-p->ax)*(p->bx-p->ax)+(p->bz-p->az)*(p->bz-p->az));
     tri_deck=l->kind!=3&&l->kind!=4&&on_deck(p->ax,p->az,p->bx,p->bz,&tri_ref);
     if(l->kind==3){ strip(&c->g[G_WATER],p,0,w,lit(255,255,255,1),0.08f,step,0,len); disc(&c->g[G_WATER],p->ax,p->az,w,lit(255,255,255,1),0.08f); disc(&c->g[G_WATER],p->bx,p->bz,w,lit(255,255,255,1),0.08f); }
@@ -1058,21 +1061,21 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empt
     } }
   tri_deck=0;
   if(near){ uint32_t curb=lit(255,252,244,1);   /* after all sidewalks, before any road paints over it */
-    for(int k=ch_piece[cz][cx];k>=0;k=pc[k].next){ const Piece*p=&pc[k]; const VLine*l=&vline[p->line]; if(l->kind!=0) continue; float w=l->w_dm*0.05f;
+    for(int k=ch_piece[cz][cx];k>=0;k=pc[k].next){ build_yield(); const Piece*p=&pc[k]; const VLine*l=&vline[p->line]; if(l->kind!=0) continue; float w=l->w_dm*0.05f;
       float len=sqrtf((p->bx-p->ax)*(p->bx-p->ax)+(p->bz-p->az)*(p->bz-p->az));
       tri_deck=on_deck(p->ax,p->az,p->bx,p->bz,&tri_ref);
       strip(&c->g[G_WALK],p,-w-0.14f,0.14f,curb,0.3f,step,0,len); strip(&c->g[G_WALK],p,w+0.14f,0.14f,curb,0.3f,step,0,len); }
     tri_deck=0;
     build_fillets(c,cx,cz);
-    for(int i=0;i<N_XING;i++) if((int)(vxing[i].x*MAP_U/CH)==cx&&(int)(vxing[i].z*MAP_U/CH)==cz) build_xing(c,&vxing[i]); }
+    for(int i=0;i<N_XING;i++) if((int)(vxing[i].x*MAP_U/CH)==cx&&(int)(vxing[i].z*MAP_U/CH)==cz) { build_yield(); build_xing(c,&vxing[i]); } }
   /* West Market Street frontage of the Coleman House and its neighbours: the sidewalk runs right up to the wall */
   { const float H=MAP_W*TS*0.5f; Piece a={0}; a.ax=H-42.2f; a.az=H+85.5f; a.bx=H+0.1f; a.bz=H+50.7f;
     if((int)((a.ax+a.bx)*0.5f/CH)==cx&&(int)((a.az+a.bz)*0.5f/CH)==cz) strip(&c->g[G_WALK],&a,-2.6f,2.9f,lit(232,228,218,1),0.3f,step,0,55.0f); }
   if(near) build_props(c,cx,cz);
-  for(int b=ch_bld[cz][cx];b>=0;b=bld_next[b]){ const VBld*vb=&vbld[b]; int n0[S_N+1]; for(int i=0;i<=S_N;i++) n0[i]=c->s[i].n;
+  for(int b=ch_bld[cz][cx];b>=0;b=bld_next[b]){ build_yield(); const VBld*vb=&vbld[b]; int n0[S_N+1]; for(int i=0;i<=S_N;i++) n0[i]=c->s[i].n;
     stoop.on=0; stoop_score=0; build_building(c,vb,near);
     seat_building(c,vb,n0,near); }
-  for(int k=0;k<n_deck;k++){ const VBridge*br=&deck[k]; float mx=(br->ax+br->bx)*0.5f,mz=(br->az+br->bz)*0.5f; if((int)(mx/CH)!=cx||(int)(mz/CH)!=cz) continue;
+  for(int k=0;k<n_deck;k++){ build_yield(); const VBridge*br=&deck[k]; float mx=(br->ax+br->bx)*0.5f,mz=(br->az+br->bz)*0.5f; if((int)(mx/CH)!=cx||(int)(mz/CH)!=cz) continue;
     float dx=br->bx-br->ax,dz=br->bz-br->az,len=sqrtf(dx*dx+dz*dz); if(len<0.5f) continue; dx/=len; dz/=len;
     int m=(int)(len/5.0f)+1; uint32_t cc=lit(176,174,168,0.95f),cd=lit(140,138,132,1),ct=lit(196,194,188,1),under=lit(96,94,90,1),top=lit(120,118,116,1);
     Bk*bk=&c->s[S_FLAT];
@@ -1115,23 +1118,52 @@ static void scratch_trim(void){ for(int i=0;i<NBK;i++){ Bk*k=i<G_N?&sc.g[i]:&sc.
 /* when memory runs short, draw full detail a shorter way out and see a little less far; ease back afterwards */
 static float near_r=80.0f, view_k=1.0f;
 
-/* for anyone who needs memory for a moment: let go of the least recently drawn piece of town */
-int world_drop_chunk(void){ frame_no++; return drop_oldest(NULL); }
 /* A piece of town is never blanked while its replacement waits its turn: if the right detail level or time-of-day
    tint is not built yet, whatever we already have for that square is drawn instead. */
-static Chunk* get_chunk(int cx,int cz,int lod,int tk,int*budget){
-  int cell=cz*NCH+cx,key=(cell*2+lod)*16+tk; Chunk*c=NULL,*old=NULL,*stale=NULL;
-  for(int i=0;i<NCACHE;i++){ Chunk*k=&cache[i]; if(k->used&&k->key==key){c=k;break;} if(k->used&&k->key/32==cell&&(!stale||k->used>stale->used)) stale=k;
+static struct { Chunk*dst; int cx,cz,lod,tk,done,failed; } job;
+static int thin_cell=-1;   /* a square that did not fit in full detail */
+static int job_urgent;     /* a square in view has nothing to show */
+static void job_run(void){ int f0=world_fail; build_chunk(job.dst,job.cx,job.cz,job.lod); scratch_trim(); job.failed=world_fail>f0; job.done=1; }
+#ifdef __PSP__
+#include <pspthreadman.h>
+static SceUID sem_go=-1,sem_back=-1,job_thread=-1; static unsigned slice_t0,slice_len;
+static int job_main(SceSize n,void*p){ (void)n; (void)p; for(;;){ sceKernelWaitSema(sem_go,1,0); job_run(); sceKernelSignalSema(sem_back,1); } return 0; }
+static void build_yield(void){ if(!job_slicing||sceKernelGetSystemTimeLow()-slice_t0<slice_len) return; sceKernelSignalSema(sem_back,1); sceKernelWaitSema(sem_go,1,0); }
+static void job_step(unsigned us){
+  if(job_thread==-1){ sem_go=sceKernelCreateSema("bgo",0,0,1,0); sem_back=sceKernelCreateSema("bback",0,0,1,0);
+    job_thread=sceKernelCreateThread("townbuild",job_main,0x20,96*1024,THREAD_ATTR_USER|THREAD_ATTR_VFPU,0);
+    if(job_thread>=0&&sceKernelStartThread(job_thread,0,0)<0){ sceKernelDeleteThread(job_thread); job_thread=-2; } else if(job_thread<0) job_thread=-2; }
+  if(job_thread<0){ job_run(); return; }
+  slice_t0=sceKernelGetSystemTimeLow(); slice_len=us; job_slicing=1; sceKernelSignalSema(sem_go,1); sceKernelWaitSema(sem_back,1,0); job_slicing=0; }
+#else
+static void build_yield(void){}
+static void job_step(unsigned us){ (void)us; job_run(); }
+#endif
+/* called once a frame with the time left over before the screen refreshes */
+static void world_build_slice(unsigned spare_us){
+  if(!job.dst) return;
+  if(job_urgent&&spare_us<12000) spare_us=12000;
+  job_step(spare_us);
+  if(!job.done) return;
+  Chunk*c=job.dst; int cell=job.cz*NCH+job.cx; job.dst=NULL;
+  if(job.failed){ near_r=fmaxf(40.0f,near_r-8.0f); view_k=fmaxf(0.72f,view_k-0.04f); if(!c->buf&&job.lod==0) thin_cell=cell; }
+  if(!c->buf&&!g_empty){ c->used=0; return; }
+  c->key=(cell*2+job.lod)*16+job.tk; c->lod=job.lod; c->tintk=job.tk; c->used=frame_no+1;
+  for(int i=0;i<NCACHE;i++){ Chunk*k=&cache[i]; if(k!=c&&k->used&&k->used<frame_no&&k->key/32==cell) drop(k); } }
+/* A piece of town is never blanked while its replacement is being built: if the right detail level or time-of-day
+   tint is not ready, whatever we already have for that square is drawn instead. */
+static Chunk* get_chunk(int cx,int cz,int lod,int tk){
+  int cell=cz*NCH+cx; if(cell==thin_cell) lod=1;
+  int key=(cell*2+lod)*16+tk; Chunk*c=NULL,*old=NULL,*stale=NULL;
+  for(int i=0;i<NCACHE;i++){ Chunk*k=&cache[i]; if(k==job.dst) continue; if(k->used&&k->key==key){c=k;break;} if(k->used&&k->key/32==cell&&(!stale||k->used>stale->used)) stale=k;
     if(!old||(old->used&&(!k->used||k->used<old->used))) old=k; }
   if(c){ c->used=frame_no; return c; }
   if(stale) stale->used=frame_no;
-  if(!old||old==stale||old->used==frame_no||*budget<=0) return stale;
-  (*budget)--; old->key=key; old->lod=lod; old->tintk=tk; old->used=frame_no; int f0=world_fail; PROF(PR_WORLD); build_chunk(old,cx,cz,lod); scratch_trim(); PROF(PR_BUILD);
-  if(world_fail>f0){ near_r=fmaxf(40.0f,near_r-8.0f); view_k=fmaxf(0.72f,view_k-0.04f);
-    if(!old->buf&&lod==0){ if(stale) drop(stale); stale=NULL; old->lod=1; old->key=(cell*2+1)*16+tk; old->used=frame_no; g_empty=0; build_chunk(old,cx,cz,1); scratch_trim(); } }   /* the plainer version needs far less room */
-  if(!old->buf&&!g_empty){ old->used=0; if(stale) drop(stale); return NULL; }   /* out of room: the stand-in gives up its memory and we try again next frame */
-  if(stale) drop(stale);
-  return old; }
+  if(!job.dst&&old&&old!=stale&&old->used<frame_no){ if(old->used) drop(old); job.dst=old; job.cx=cx; job.cz=cz; job.lod=lod; job.tk=tk; job.done=0; }   /* squares are asked for nearest first */
+  return stale; }
+
+/* for anyone who needs memory for a moment: let go of the least recently drawn piece of town */
+int world_drop_chunk(void){ frame_no++; return drop_oldest(NULL); }
 
 /* does a box at (x,z), lying along (fx,fz) with half length hl and half width hw, touch any of those things? */
 int world_prop_hit(float x,float z,float fx,float fz,float hl,float hw){
@@ -1153,7 +1185,8 @@ void world_draw(V3 eye,V3 fwd,float tm){
   (void)tm; frame_no++;
   float dl=daylight; int tk=(int)(dl*12+0.5f); if(tk<0)tk=0; if(tk>12)tk=12; int night=tk<=5; float q=tk/12.0f;
   tint[0]=0.50f+0.55f*q; tint[1]=0.48f+0.52f*q; tint[2]=0.66f+0.34f*q; if(q>0.45f&&q<0.85f){ tint[0]+=0.10f; tint[2]-=0.08f; }
-  static Chunk *vis[NCACHE]; int nv=0; int budget=1;   /* one new piece a frame keeps the frame rate even */
+  static Chunk *vis[NCACHE]; int nv=0;
+  gfx_idle=world_build_slice;
   if(frame_no%30==0&&cache_bytes<1500*1024){ near_r=fminf(80.0f,near_r+2.0f); view_k=fminf(1.0f,view_k+0.01f); }
   float view=world_view_range()*view_k;
   int ex=(int)(eye.x/CH),ez=(int)(eye.z/CH), R=(int)(view/CH)+1;
@@ -1164,7 +1197,7 @@ void world_draw(V3 eye,V3 fwd,float tm){
     ci[nc]=i; cj[nc]=j; cd[nc]=dist; nc++; }
   for(int a=1;a<nc;a++){ int ii=ci[a],jj=cj[a],b=a-1; float dd=cd[a]; while(b>=0&&cd[b]>dd){ ci[b+1]=ci[b]; cj[b+1]=cj[b]; cd[b+1]=cd[b]; b--; } ci[b+1]=ii; cj[b+1]=jj; cd[b+1]=dd; }
   world_missing=0;
-  for(int a=0;a<nc;a++){ Chunk*c=get_chunk(ci[a],cj[a],cd[a]<near_r?0:1,tk,&budget); if(c) vis[nv++]=c; else world_missing++; }
+  job_urgent=0; for(int a=0;a<nc;a++){ Chunk*c=get_chunk(ci[a],cj[a],cd[a]<near_r?0:1,tk); if(c) vis[nv++]=c; else { world_missing++; if(cd[a]<CH) job_urgent=1; } }
   gfx_blend(0);
   /* flat ground is painted back-to-front by layer, without writing depth, so nothing flickers */
   static const int gtex[G_N]={2,0,4,3,1,0,4,8,-1};
