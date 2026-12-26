@@ -193,6 +193,7 @@ static float gnd0(float x,float z){ return base_y(x,z)+oval_bank(x,z); }   /* th
 /* what something at height y stands on: a deck if it is up there already, else the land below */
 float surf_y(float x,float z,float y){ float g=gnd0(x,z),h; if(deck_at(x,z,y,&h)&&h>g) return h; return g; }
 float ground_y(float x,float z){ return surf_y(x,z,1.0e9f); }
+int world_under_deck(float x,float z){ float h; return deck_cell(x,z)&&deck_at(x,z,1.0e9f,&h)&&h-gnd0(x,z)>1.5f; }   /* a bridge passes overhead */
 /* the land: where a deck is barely off the ground it is banked up to meet it, and underpasses are dug out */
 static float base_y(float x,float z){
   float g=terrain_y(x,z),h;
@@ -739,6 +740,9 @@ static void build_building(Scratch*c,const VBld*b,int near){
         quad_uv(&c->s[S_FLAT],v3(pa.x,yr,pa.z),v3(pe.x,yr,pe.z),v3(qe.x,yr,qe.z),v3(qa.x,yr,qa.z),0,0,0,0,lit(96,92,88,sh));
         quad_uv(&c->s[S_FLAT],v3(qa.x,yr-0.3f,qa.z),v3(qe.x,yr-0.3f,qe.z),v3(qe.x,yr,qe.z),v3(qa.x,yr,qa.z),0,0,0,0,wh);
         quad_uv(&c->s[S_FLAT],v3(qe.x,yr-0.3f,qe.z),v3(qa.x,yr-0.3f,qa.z),v3(qa.x,yr,qa.z),v3(qe.x,yr,qe.z),0,0,0,0,wh);
+        quad_uv(&c->s[S_FLAT],v3(qa.x,0,qa.z),v3(qe.x,0,qe.z),v3(qe.x,0.3f,qe.z),v3(qa.x,0.3f,qa.z),0,0,0,0,dk);
+        quad_uv(&c->s[S_FLAT],v3(pa.x,0,pa.z),v3(qa.x,0,qa.z),v3(qa.x,0.3f,qa.z),v3(pa.x,0.3f,pa.z),0,0,0,0,dk);
+        quad_uv(&c->s[S_FLAT],v3(qe.x,0,qe.z),v3(pe.x,0,pe.z),v3(pe.x,0.3f,pe.z),v3(qe.x,0.3f,qe.z),0,0,0,0,dk);
         box(&c->s[S_FLAT],qa.x,1.4f,qa.z,0.1f,1.1f,0.1f,wh,dk); box(&c->s[S_FLAT],qe.x,1.4f,qe.z,0.1f,1.1f,0.1f,wh,dk); } }
       if(b->kind==1){ /* parapet and cornice */
         quad_uv(&c->s[S_FLAT],v3(a.x,H,a.z),v3(e.x,H,e.z),v3(e.x,H+0.55f,e.z),v3(a.x,H+0.55f,a.z),0,0,0,0,lit(150,132,116,sh));
@@ -817,7 +821,7 @@ static void build_xing(Scratch*c,const VXing*x){
         V3 l=v3(cx+dx*t-dz*o,0,cz+dz*t+dx*o), r=v3(cx+dx*t-dz*(o+0.6f),0,cz+dz*t+dx*(o+0.6f)), tip=v3(cx+dx*(t+0.8f)-dz*(o+0.3f),0,cz+dz*(t+0.8f)+dx*(o+0.3f));
         tri(&c->g[G_PAINT],l,r,tip,white,1); } }
   else if(light){ p.ax=cx+dx*2.0f; p.az=cz+dz*2.0f; p.bx=p.ax-dz*side1; p.bz=p.az+dx*side1; strip(&c->g[G_PAINT],&p,0,0.2f,white,1,6.0f,0,side1); }
-  Bk*b=&c->s[S_FLAT]; float px=cx-dz*(hw+1.0f),pz=cz+dx*(hw+1.0f);
+  Bk*b=&c->s[S_FLAT]; float px=cx-dz*(hw+1.0f),pz=cz+dx*(hw+1.0f); int n0=b->n;
   uint32_t pole=lit(52,70,60,1),dark=lit(36,40,38,1);
   if(yield){ float sx=-dz,sz=dx; box(b,px,0.9f,pz,0.05f,0.9f,0.05f,lit(150,154,158,1),dark);
     /* inverted triangle, red with a white centre, facing the arriving driver */
@@ -829,7 +833,8 @@ static void build_xing(Scratch*c,const VXing*x){
     box(b,hx,4.75f,hz,0.2f,0.5f,0.2f,head,head);
     box(b,hx,5.05f,hz,0.23f,0.11f,0.23f,RGBA(120,28,24,255),RGBA(120,28,24,255));
     box(b,hx,4.75f,hz,0.23f,0.11f,0.23f,RGBA(130,100,20,255),RGBA(130,100,20,255));
-    box(b,hx,4.45f,hz,0.23f,0.11f,0.23f,RGBA(60,235,110,255),RGBA(60,235,110,255)); } }
+    box(b,hx,4.45f,hz,0.23f,0.11f,0.23f,RGBA(60,235,110,255),RGBA(60,235,110,255)); }
+  if(b->n>n0){ float g=surf_y(px,pz,gnd0(cx,cz)+0.5f); for(int k=n0;k<b->n;k++) b->v[k].y+=g; } }
 
 /* street furniture along sidewalks: hydrants, mailboxes, trash cans, benches */
 static void build_props(Scratch*c,int cx,int cz){
@@ -903,6 +908,29 @@ static void build_fillets(Scratch*c,int cx,int cz){
 #endif
 int world_builds, world_fail, world_fi[3];
 static int g_empty;
+/* Seat a building on a slope: its floor sits at the highest ground around the footprint so no side is buried
+   (limited to 3.5 m above the lowest on very steep lots), and a stone foundation fills the gap on the low side.
+   Things standing away from the walls (porch posts and the like) reach down to the ground. */
+static float wall_dist2(const VBld*b,float x,float z){ float best=1e18f;
+  for(int i=0;i<b->nv;i++){ V3 p=bpt(b,i),q=bpt(b,(i+1)%b->nv); float ux=q.x-p.x,uz=q.z-p.z,t=((x-p.x)*ux+(z-p.z)*uz)/(ux*ux+uz*uz+1e-6f); t=t<0?0:t>1?1:t;
+    float dx=x-p.x-ux*t,dz=z-p.z-uz*t,d=dx*dx+dz*dz; if(d<best) best=d; }
+  return best; }
+static float floor_level(const VBld*vb,float*low){ float lo=1e9f,hi=-1e9f;
+  for(int i=0;i<vb->nv;i++){ V3 p=bpt(vb,i),q=bpt(vb,(i+1)%vb->nv);
+    for(int k=0;k<2;k++){ float g=gnd0(p.x+(q.x-p.x)*0.5f*k,p.z+(q.z-p.z)*0.5f*k); if(g<lo)lo=g; if(g>hi)hi=g; } }
+  if(low) *low=lo; return hi<lo+3.5f?hi:lo+3.5f; }
+static void seat_building(Scratch*c,const VBld*vb,const int*n0,int near){
+  float lo,base=floor_level(vb,&lo);
+  for(int i=0;i<=S_N;i++) for(int k=n0[i];k<c->s[i].n;k++){ Vtx*v=&c->s[i].v[k];
+    if(v->y<0.02f){ if(wall_dist2(vb,v->x,v->z)<0.12f) v->y=base; else { float g=gnd0(v->x,v->z); v->y=(g<base?g:base)-0.1f; } } else v->y+=base; }
+  if(base-lo<0.05f) return;
+  uint32_t stone=lit(122,112,100,1),shade=lit(100,92,83,1),sill=lit(188,180,166,1);
+  for(int i=0;i<vb->nv;i++){ V3 p=bpt(vb,i),q=bpt(vb,(i+1)%vb->nv); float len=hypotf(q.x-p.x,q.z-p.z); int m=near?(int)(len/5.0f)+1:1;
+    for(int s=0;s<m;s++){ float t0=(float)s/m,t1=(float)(s+1)/m,ax=p.x+(q.x-p.x)*t0,az=p.z+(q.z-p.z)*t0,ex=p.x+(q.x-p.x)*t1,ez=p.z+(q.z-p.z)*t1;
+      float ga=gnd0(ax,az),ge=gnd0(ex,ez); if(ga>base-0.03f&&ge>base-0.03f) continue;
+      float ya=(ga<base?ga:base)-0.15f,ye=(ge<base?ge:base)-0.15f;
+      quad_uv(&c->s[S_FLAT],v3(ax,ya,az),v3(ex,ye,ez),v3(ex,base-0.14f,ez),v3(ax,base-0.14f,az),0,0,0,0,(i&1)?stone:shade);
+      quad_uv(&c->s[S_FLAT],v3(ax,base-0.14f,az),v3(ex,base-0.14f,ez),v3(ex,base,ez),v3(ax,base,az),0,0,0,0,sill); } } }
 static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empty=0;
   Scratch*c=&sc;
   for(int i=0;i<G_N;i++){ c->g[i].n=0; c->g[i].gnd=1; c->g[i].dev=i!=G_WATER; c->g[i].lift=i<=G_ROCK?0.0f:(i==G_WALK?0.07f:i==G_PAINT?0.15f:i==G_RAIL?0.11f:i==G_WATER?0.08f:0.11f); } for(int i=0;i<=S_N;i++)c->s[i].n=0;
@@ -950,9 +978,7 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empt
   if(near) build_props(c,cx,cz);
   for(int b=ch_bld[cz][cx];b>=0;b=bld_next[b]){ const VBld*vb=&vbld[b]; int n0[S_N+1]; for(int i=0;i<=S_N;i++) n0[i]=c->s[i].n;
     build_building(c,vb,near);
-    /* seat it on the slope: floor at the average ground of the footprint, walls run down to the ground at every corner */
-    float sum=0; for(int i=0;i<vb->nv;i++){ V3 p=bpt(vb,i); sum+=gnd0(p.x,p.z); } float base=sum/vb->nv;
-    for(int i=0;i<=S_N;i++) for(int k=n0[i];k<c->s[i].n;k++){ Vtx*v=&c->s[i].v[k]; if(v->y<0.02f){ float g=gnd0(v->x,v->z); v->y=(g<base?g:base)-0.1f; } else v->y+=base; } }
+    seat_building(c,vb,n0,near); }
   for(int k=0;k<n_deck;k++){ const VBridge*br=&deck[k]; float mx=(br->ax+br->bx)*0.5f,mz=(br->az+br->bz)*0.5f; if((int)(mx/CH)!=cx||(int)(mz/CH)!=cz) continue;
     float dx=br->bx-br->ax,dz=br->bz-br->az,len=sqrtf(dx*dx+dz*dz); if(len<0.5f) continue; dx/=len; dz/=len;
     int m=(int)(len/5.0f)+1; uint32_t cc=lit(176,174,168,0.95f),cd=lit(140,138,132,1),ct=lit(196,194,188,1),under=lit(96,94,90,1),top=lit(120,118,116,1);
