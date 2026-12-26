@@ -349,6 +349,7 @@ static void bridge_chain(int k,int flip,uint8_t*used){
   float h0=terrain_y(px[lo],pz[lo]),h1=terrain_y(px[hi],pz[hi]);
   for(int i=lo;i<hi;i++){ float len=hypotf(px[i+1]-px[i],pz[i+1]-pz[i]); int at=n_deck; deck_add(px[i],pz[i],px[i+1],pz[i+1],hw);
     if(n_deck>at){ deck[at].ha=h0+(h1-h0)*d/total; deck[at].hb=h0+(h1-h0)*(d+len)/total; deck_join[at]=(i>lo?1:0)|(i+1<hi?2:0); } d+=len; } }
+static void cut_prep(void);
 static void bridge_prep(void){ if(bridge_ready) return; bridge_ready=1;
   static uint8_t used[N_BRIDGE+1];
   for(int k=0;k<N_BRIDGE;k++) if(!used[k]){ if(br_degree(vbridge[k].ax,vbridge[k].az)==1) bridge_chain(k,0,used); else if(br_degree(vbridge[k].bx,vbridge[k].bz)==1) bridge_chain(k,1,used); }
@@ -357,21 +358,52 @@ static void bridge_prep(void){ if(bridge_ready) return; bridge_ready=1;
     float pad=br->hw+DEM_STEP;
     int i0=(int)((fminf(br->ax,br->bx)-pad)/DEM_STEP),i1=(int)((fmaxf(br->ax,br->bx)+pad)/DEM_STEP),j0=(int)((fminf(br->az,br->bz)-pad)/DEM_STEP),j1=(int)((fmaxf(br->az,br->bz)+pad)/DEM_STEP);
     if(i0<0)i0=0; if(j0<0)j0=0; if(i1>DEM_N-1)i1=DEM_N-1; if(j1>DEM_N-1)j1=DEM_N-1;
-    for(int j=j0;j<=j1;j++)for(int i=i0;i<=i1;i++){ int c=j*DEM_N+i; bridge_cell[c>>3]|=1<<(c&7); } } }
-/* the deck over (x,z), if any: its number and height, and how far off its centre line we are */
-static int deck_find(float x,float z,float*h,float*off){
-  if(!bridge_ready) bridge_prep();
-  int i=(int)(x/DEM_STEP),j=(int)(z/DEM_STEP); if(i<0||j<0||i>=DEM_N||j>=DEM_N) return -1; int c=j*DEM_N+i; if(!(bridge_cell[c>>3]>>(c&7)&1)) return -1;
-  int best=-1; float bd=1e9f;
-  for(int k=0;k<n_deck;k++){ const VBridge*br=&deck[k];
-    float dx=br->bx-br->ax,dz=br->bz-br->az,px=x-br->ax,pz=z-br->az,t=(px*dx+pz*dz)/(dx*dx+dz*dz+1e-6f);
-    if(t<0){ if(!(deck_join[k]&1)) continue; t=0; } if(t>1){ if(!(deck_join[k]&2)) continue; t=1; }
-    float ox=px-dx*t,oz=pz-dz*t,d=sqrtf(ox*ox+oz*oz); if(d>br->hw||d>=bd) continue; bd=d; best=k; if(h) *h=br->ha+(br->hb-br->ha)*t; }
-  if(off) *off=bd; return best; }
-/* does this stretch of street run along a deck (rather than cross under it)? */
-static int on_deck(float ax,float az,float bx,float bz){
-  float off; int k=deck_find((ax+bx)*0.5f,(az+bz)*0.5f,0,&off); if(k<0||off>3.0f) return 0;
-  float ux=bx-ax,uz=bz-az,vx=deck[k].bx-deck[k].ax,vz=deck[k].bz-deck[k].az; return fabsf(ux*vx+uz*vz)>0.9f*sqrtf((ux*ux+uz*uz)*(vx*vx+vz*vz)); }
+    for(int j=j0;j<=j1;j++)for(int i=i0;i<=i1;i++){ int c=j*DEM_N+i; bridge_cell[c>>3]|=1<<(c&7); } }
+  cut_prep(); }
+/* does deck k cover (x,z)?  *h its height there, *off how far from its centre line */
+static int deck_cover(int k,float x,float z,float*h,float*off){
+  const VBridge*br=&deck[k]; float dx=br->bx-br->ax,dz=br->bz-br->az,px=x-br->ax,pz=z-br->az,t=(px*dx+pz*dz)/(dx*dx+dz*dz+1e-6f);
+  { float len=sqrtf(dx*dx+dz*dz)+1e-6f;   /* a free end reaches half a metre past itself, so nothing slips through the join with the land */
+    if(t<0){ if(!(deck_join[k]&1)&&t*len<-0.6f) return 0; t=0; } if(t>1){ if(!(deck_join[k]&2)&&(t-1)*len>0.6f) return 0; t=1; } }
+  float ox=px-dx*t,oz=pz-dz*t,d2=ox*ox+oz*oz; if(d2>br->hw*br->hw) return 0; *h=br->ha+(br->hb-br->ha)*t; *off=sqrtf(d2); return 1; }
+static int deck_cell(float x,float z){ if(!bridge_ready) bridge_prep(); int i=(int)(x/DEM_STEP),j=(int)(z/DEM_STEP); if(i<0||j<0||i>=DEM_N||j>=DEM_N) return 0; int c=j*DEM_N+i; return bridge_cell[c>>3]>>(c&7)&1; }
+/* is (x,z) well inside the roadway of some other deck at about height h?  then nothing may wall it off */
+static int deck_inside(float x,float z,float h,int except){
+  if(!deck_cell(x,z)) return 0;
+  for(int k=0;k<n_deck;k++){ float hk,off; if(k!=except&&deck_cover(k,x,z,&hk,&off)&&fabsf(hk-h)<2.5f&&off<deck[k].hw-1.0f) return 1; }
+  return 0; }
+/* the highest deck that something at height y could be standing on */
+static int deck_at(float x,float z,float y,float*h){
+  if(!deck_cell(x,z)) return 0; int got=0;
+  for(int k=0;k<n_deck;k++){ float hk,off; if(!deck_cover(k,x,z,&hk,&off)||y<=hk-1.5f) continue;
+    /* the one nearest your own height; from high above, the top one */
+    if(!got||(y>1.0e8f?hk>*h:fabsf(hk-y)<fabsf(*h-y))){ *h=hk; got=1; } }
+  if(!got) return 0;
+  /* where roadways overlap, ease from one into the other so there is no ledge between them */
+  { float sum=0,all=0; for(int k=0;k<n_deck;k++){ float hk,off; if(!deck_cover(k,x,z,&hk,&off)||fabsf(hk-*h)>2.0f) continue; float w=(deck[k].hw-off)*(deck[k].hw-off)+0.01f; sum+=w*hk; all+=w; } *h=sum/all; }
+  return 1; }
+/* does this stretch of street run along a deck (rather than cross under it)?  *ref gets the deck's height */
+static int on_deck(float ax,float az,float bx,float bz,float*ref){
+  float x=(ax+bx)*0.5f,z=(az+bz)*0.5f; if(!deck_cell(x,z)) return 0; float ux=bx-ax,uz=bz-az; int got=0; float best=3.0f;
+  for(int k=0;k<n_deck;k++){ float h,off; if(!deck_cover(k,x,z,&h,&off)||off>best) continue;
+    float vx=deck[k].bx-deck[k].ax,vz=deck[k].bz-deck[k].az; if(fabsf(ux*vx+uz*vz)<=0.9f*sqrtf((ux*ux+uz*uz)*(vx*vx+vz*vz))) continue;
+    best=off; if(ref) *ref=h; got=1; }
+  return got; }
+/* real underpasses that the lidar left too tight: the street is dug down to give trucks room */
+#define N_CUT 24
+#define HEADROOM 3.8f
+static struct { float x,z,y; } cut[N_CUT]; static int n_cut;
+static void cut_prep(void){
+  for(int i=0;i<N_LINES;i++){ const VLine*l=&vline[i]; if(l->kind==3||l->kind==4) continue;
+    V3 first=lpt(l,0),last=lpt(l,l->n-1);
+    for(int j=0;j+1<l->n;j++){ V3 a=lpt(l,j),b=lpt(l,j+1); float rx=b.x-a.x,rz=b.z-a.z;
+      for(int k=0;k<n_deck&&n_cut<N_CUT;k++){ const VBridge*br=&deck[k]; float sx=br->bx-br->ax,sz=br->bz-br->az,den=rx*sz-rz*sx;
+        if(fabsf(den)<0.5f*sqrtf((rx*rx+rz*rz)*(sx*sx+sz*sz))) continue;      /* running alongside, not across */
+        float t=((br->ax-a.x)*sz-(br->az-a.z)*sx)/den,u=((br->ax-a.x)*rz-(br->az-a.z)*rx)/den; if(t<0||t>1||u<0||u>1) continue;
+        /* it has to come out the far side: a street that only joins the bridge road is a junction */
+        float h,off; if(deck_cover(k,first.x,first.z,&h,&off)||deck_cover(k,last.x,last.z,&h,&off)) continue;
+        float x=a.x+rx*t,z=a.z+rz*t,y=br->ha+(br->hb-br->ha)*u,room=y-terrain_y(x,z); if(room<0.8f||room>=HEADROOM) continue;
+        cut[n_cut].x=x; cut[n_cut].z=z; cut[n_cut].y=y-HEADROOM; n_cut++; } } } }
 static float probe_y=1.0e9f;   /* height of whoever is asking solid_at(); parapets only stop things up on the deck */
 void world_probe(float y){ probe_y=y; }
 int oval_walls_off;
@@ -388,19 +420,31 @@ int oval_gap(float x,float z){ float ax=1097.0f,az=4075.0f,dx=981.2f-ax,dz=4228.
 static int oval_wall_at(float x,float z){ float d; if(!oval_offset(x,z,&d,0,0)) return 0; if(fabsf(d-OV_WALL_OUT)>0.45f&&fabsf(d+OV_WALL_IN)>0.45f) return 0; return !oval_gap(x,z); }
 static float base_y(float x,float z);
 static float gnd0(float x,float z){ return base_y(x,z)+oval_bank(x,z); }   /* the land itself */
-/* what something at height y stands on: the deck if it is up there already, else the land below */
-float surf_y(float x,float z,float y){ float g=gnd0(x,z),h; if(deck_find(x,z,&h,0)>=0&&h>g&&y>h-2.5f) return h; return g; }
+/* what something at height y stands on: a deck if it is up there already, else the land below */
+float surf_y(float x,float z,float y){ float g=gnd0(x,z),h; if(deck_at(x,z,y,&h)&&h>g) return h; return g; }
 float ground_y(float x,float z){ return surf_y(x,z,1.0e9f); }
-static float base_y(float x,float z){ return terrain_y(x,z); }
+/* the land: where a deck is barely off the ground it is banked up to meet it, and underpasses are dug out */
+static float base_y(float x,float z){
+  float g=terrain_y(x,z),h;
+  if(deck_at(x,z,g,&h)&&h>g&&h-g<=2.2f) g=h;
+  if(deck_cell(x,z)) for(int k=0;k<n_deck;k++){ const VBridge*br=&deck[k]; if((deck_join[k]&3)==3) continue;   /* ease the land into each free end */
+    float dx=br->bx-br->ax,dz=br->bz-br->az,len=sqrtf(dx*dx+dz*dz)+1e-6f,px=x-br->ax,pz=z-br->az,u=(px*dx+pz*dz)/len,off=fabsf(px*dz-pz*dx)/len;
+    if(off>br->hw) continue; float past=0,end=0; if(u<0&&!(deck_join[k]&1)){ past=-u; end=br->ha; } else if(u>len&&!(deck_join[k]&2)){ past=u-len; end=br->hb; } else continue;
+    if(past<12.0f&&fabsf(end-g)<=2.6f) g+=(end-g)*(1.0f-past/12.0f); }
+  for(int i=0;i<n_cut;i++){ float dx=x-cut[i].x,dz=z-cut[i].z; if(fabsf(dx)>40.0f||fabsf(dz)>40.0f) continue; float lim=cut[i].y+fmaxf(0.0f,sqrtf(dx*dx+dz*dz)-9.0f)*0.13f; if(lim<g) g=lim; }
+  return g; }
 extern const uint8_t bld_eave[N_BLD],bld_rise[N_BLD];   /* from lidar */
 float building_h(int x,int y){ int b=inb(x,y)?bld_at((x+0.5f)*TS,(y+0.5f)*TS):-1; return b<0?0:bld_eave[b]?bld_eave[b]*0.1f:vbld[b].floors*3.3f; }
 /* Streets win over footprints (bridges, breezeways); everything else is the exact outline. */
 /* bridge parapets: a thin wall along each raised deck edge */
 static int parapet_at(float x,float z){
-  float h,off; int k=deck_find(x,z,&h,&off); if(k<0||off<deck[k].hw-0.9f) return 0;
-  return probe_y>h-2.5f&&h-terrain_y(x,z)>1.2f; }
+  if(!deck_cell(x,z)) return 0;
+  for(int k=0;k<n_deck;k++){ float h,off; if(!deck_cover(k,x,z,&h,&off)||off<deck[k].hw-0.9f) continue;
+    if(probe_y>h-1.5f&&(probe_y<h+2.5f||probe_y>1.0e8f)&&h-terrain_y(x,z)>1.2f&&!deck_inside(x,z,h,k)) return 1; }
+  return 0; }
 int solid_at(float x,float z){ int tx=(int)floorf(x/TS),ty=(int)floorf(z/TS); if(!inb(tx,ty)) return 1; int g=MAP_GROUND(tx,ty);
-  if(parapet_at(x,z)) return 1; if(!oval_walls_off&&oval_wall_at(x,z)) return 1; if(g==T_ROAD||g==T_DIRT_TRACK) return 0; if(g==T_WATER0) return 1; return bld_at(x,z)>=0; }
+  if(parapet_at(x,z)) return 1;
+  if(probe_y<1.0e8f){ float h; if(deck_at(x,z,probe_y,&h)&&h-terrain_y(x,z)>0.3f&&probe_y<h+2.5f) return 0; }   /* up on a bridge: nothing below is in the way */ if(!oval_walls_off&&oval_wall_at(x,z)) return 1; if(g==T_ROAD||g==T_DIRT_TRACK) return 0; if(g==T_WATER0) return 1; return bld_at(x,z)>=0; }
 const char *street_name_at(float x,float z){
   int cx=(int)(x/CH),cz=(int)(z/CH); float best=14.0f*14.0f; int name=0;
   for(int j=cz-1;j<=cz+1;j++)for(int i=cx-1;i<=cx+1;i++){ if(i<0||j<0||i>=NCH||j>=NCH) continue;
@@ -414,8 +458,9 @@ static Vtx bk_discard[6];
 static Vtx* bk_add(Bk*b,int k){ if(k>6) k=6; if(b->n+k>b->cap){ int nc=b->cap?b->cap*2:256; while(nc<b->n+k)nc*=2; Vtx*nv=realloc(b->v,nc*sizeof(Vtx)); if(!nv){ free(b->v); b->v=NULL; b->cap=0; b->n=0; return bk_discard; } b->v=nv; b->cap=nc; } Vtx*r=b->v+b->n; b->n+=k; return r; }
 static float curve_lift(float x,float z){ float h=base_y(x,z),d=5.0f;
   float c=(gnd0(x+d,z)+gnd0(x-d,z)+gnd0(x,z+d)+gnd0(x,z-d))*0.25f-h; if(c<0)c=-c; c*=0.6f; return c>0.5f?0.5f:c; }
-static int tri_deck;   /* set while laying a street that is carried on a bridge */
-static float tri_y(float x,float z){ float g=base_y(x,z),h; if(tri_deck&&deck_find(x,z,&h,0)>=0&&h>g) return h; return g; }
+static int tri_deck; static float tri_ref;   /* set while laying a street that is carried on a bridge, with that bridge's height */
+static float tri_y(float x,float z){ float g=base_y(x,z); if(!tri_deck||!deck_cell(x,z)) return g;
+  float h; if(deck_at(x,z,tri_ref,&h)&&fabsf(h-tri_ref)<3.5f&&h>g) return h; return g; }
 static void tri(Bk*b,V3 a,V3 bb,V3 c,uint32_t col,float uvs){
   if(b->gnd){ a.y+=tri_y(a.x,a.z); bb.y+=tri_y(bb.x,bb.z); c.y+=tri_y(c.x,c.z);
     if(b->lift>0&&b->dev){ /* painted layers ride a little higher where the ground curves; a function of position only, so shared corners never crack */
@@ -1099,7 +1144,7 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empt
   float step=near?5.0f:25.0f;
   for(int k=ch_piece[cz][cx];k>=0;k=pc[k].next){ const Piece*p=&pc[k]; const VLine*l=&vline[p->line]; float w=l->w_dm*0.05f;
     float len=sqrtf((p->bx-p->ax)*(p->bx-p->ax)+(p->bz-p->az)*(p->bz-p->az));
-    tri_deck=l->kind!=3&&l->kind!=4&&on_deck(p->ax,p->az,p->bx,p->bz);
+    tri_deck=l->kind!=3&&l->kind!=4&&on_deck(p->ax,p->az,p->bx,p->bz,&tri_ref);
     if(l->kind==3){ strip(&c->g[G_WATER],p,0,w,lit(255,255,255,1),0.08f,step,0,len); disc(&c->g[G_WATER],p->ax,p->az,w,lit(255,255,255,1),0.08f); disc(&c->g[G_WATER],p->bx,p->bz,w,lit(255,255,255,1),0.08f); }
     else if(l->kind==4){ strip(&c->g[G_RAIL],p,0,1.5f,lit(128,118,106,1),1,step,0,len);
       if(near) for(float t=fmodf(1.6f-fmodf(p->d0,1.6f),1.6f);t<len;t+=1.6f) strip(&c->g[G_RAIL],p,0,1.15f,lit(84,60,42,1),1,3.0f,t,t+0.35f);
@@ -1123,7 +1168,7 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empt
   if(near){ uint32_t curb=lit(255,252,244,1);   /* after all sidewalks, before any road paints over it */
     for(int k=ch_piece[cz][cx];k>=0;k=pc[k].next){ const Piece*p=&pc[k]; const VLine*l=&vline[p->line]; if(l->kind!=0) continue; float w=l->w_dm*0.05f;
       float len=sqrtf((p->bx-p->ax)*(p->bx-p->ax)+(p->bz-p->az)*(p->bz-p->az));
-      tri_deck=on_deck(p->ax,p->az,p->bx,p->bz);
+      tri_deck=on_deck(p->ax,p->az,p->bx,p->bz,&tri_ref);
       strip(&c->g[G_WALK],p,-w-0.14f,0.14f,curb,0.3f,step,0,len); strip(&c->g[G_WALK],p,w+0.14f,0.14f,curb,0.3f,step,0,len); }
     tri_deck=0;
     build_fillets(c,cx,cz);
@@ -1139,24 +1184,25 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empt
     for(int i=0;i<=S_N;i++) for(int k=n0[i];k<c->s[i].n;k++){ Vtx*v=&c->s[i].v[k]; if(v->y<0.02f){ float g=gnd0(v->x,v->z); v->y=(g<base?g:base)-0.1f; } else v->y+=base; } }
   for(int k=0;k<n_deck;k++){ const VBridge*br=&deck[k]; float mx=(br->ax+br->bx)*0.5f,mz=(br->az+br->bz)*0.5f; if((int)(mx/CH)!=cx||(int)(mz/CH)!=cz) continue;
     float dx=br->bx-br->ax,dz=br->bz-br->az,len=sqrtf(dx*dx+dz*dz); if(len<0.5f) continue; dx/=len; dz/=len;
-    int m=(int)(len/8.0f)+1; uint32_t cc=lit(176,174,168,0.95f),cd=lit(140,138,132,1),ct=lit(196,194,188,1),under=lit(96,94,90,1),top=lit(120,118,116,1);
+    int m=(int)(len/5.0f)+1; uint32_t cc=lit(176,174,168,0.95f),cd=lit(140,138,132,1),ct=lit(196,194,188,1),under=lit(96,94,90,1),top=lit(120,118,116,1);
     Bk*bk=&c->s[S_FLAT];
     for(int q=0;q<m;q++){ float t0=len*q/m,t1=len*(q+1)/m,f0=t0/len,f1=t1/len,y0=br->ha+(br->hb-br->ha)*f0,y1=br->ha+(br->hb-br->ha)*f1;
       float ax=br->ax+dx*t0,az=br->az+dz*t0,bx=br->ax+dx*t1,bz=br->az+dz*t1,wx=-dz*br->hw,wz=dx*br->hw;
       if(y0-terrain_y(ax,az)<0.9f&&y1-terrain_y(bx,bz)<0.9f) continue;
       quad_uv(bk,v3(ax-wx,y0-0.06f,az-wz),v3(bx-wx,y1-0.06f,bz-wz),v3(bx+wx,y1-0.06f,bz+wz),v3(ax+wx,y0-0.06f,az+wz),0,0,1,1,top);
-      quad_uv(bk,v3(bx-wx,y1-1.0f,bz-wz),v3(ax-wx,y0-1.0f,az-wz),v3(ax+wx,y0-1.0f,az+wz),v3(bx+wx,y1-1.0f,bz+wz),0,0,1,1,under);
+      quad_uv(bk,v3(bx-wx,y1-0.7f,bz-wz),v3(ax-wx,y0-0.7f,az-wz),v3(ax+wx,y0-0.7f,az+wz),v3(bx+wx,y1-0.7f,bz+wz),0,0,1,1,under);
       for(int side=-1;side<=1;side+=2){ float x0=ax+wx*side*0.95f,z0=az+wz*side*0.95f,x1=bx+wx*side*0.95f,z1=bz+wz*side*0.95f,ix=-dz*side*0.3f,iz=dx*side*0.3f;
+        if(deck_inside((x0+x1)*0.5f,(z0+z1)*0.5f,(y0+y1)*0.5f,k)) continue;
         /* fascia and parapet: outer face, inner face and top */
-        quad_uv(bk,v3(x0,y0-1.0f,z0),v3(x1,y1-1.0f,z1),v3(x1,y1+0.95f,z1),v3(x0,y0+0.95f,z0),0,0,1,1,cc);
+        quad_uv(bk,v3(x0,y0-0.7f,z0),v3(x1,y1-0.7f,z1),v3(x1,y1+0.95f,z1),v3(x0,y0+0.95f,z0),0,0,1,1,cc);
         quad_uv(bk,v3(x1,y1-0.1f,z1),v3(x0,y0-0.1f,z0),v3(x0,y0+0.95f,z0),v3(x1,y1+0.95f,z1),0,0,1,1,cd);
         quad_uv(bk,v3(x0,y0+0.95f,z0),v3(x1,y1+0.95f,z1),v3(x1-ix,y1+0.95f,z1-iz),v3(x0-ix,y0+0.95f,z0-iz),0,0,1,1,ct); } }
     /* a pier under the joint, unless a road runs through there */
     if(deck_join[k]&1){ float y=br->ha,g=terrain_y(br->ax,br->az); int clear=y-g>3.0f;
       for(int pz_=(int)(br->az/CH)-1;clear&&pz_<=(int)(br->az/CH)+1;pz_++)for(int px_=(int)(br->ax/CH)-1;clear&&px_<=(int)(br->ax/CH)+1;px_++){ if(px_<0||pz_<0||px_>=NCH||pz_>=NCH) continue;
-        for(int q=ch_piece[pz_][px_];q>=0;q=pc[q].next){ const Piece*p=&pc[q]; const VLine*l=&vline[p->line]; if(l->kind==3||on_deck(p->ax,p->az,p->bx,p->bz)) continue;
+        for(int q=ch_piece[pz_][px_];q>=0;q=pc[q].next){ const Piece*p=&pc[q]; const VLine*l=&vline[p->line]; if(l->kind==3||on_deck(p->ax,p->az,p->bx,p->bz,0)) continue;
           float ux=p->bx-p->ax,uz=p->bz-p->az,t=((br->ax-p->ax)*ux+(br->az-p->az)*uz)/(ux*ux+uz*uz+1e-6f); t=t<0?0:t>1?1:t; if(hypotf(br->ax-p->ax-ux*t,br->az-p->az-uz*t)<l->w_dm*0.05f+2.0f){ clear=0; break; } } }
-      if(clear) box(bk,br->ax,(g+y-1.0f)*0.5f,br->az,1.0f,(y-1.0f-g)*0.5f,1.0f,cd,cc); } }
+      if(clear) box(bk,br->ax,(g+y-0.7f)*0.5f,br->az,1.0f,(y-0.7f-g)*0.5f,1.0f,cd,cc); } }
   if(cx==(int)(MONU_X/CH)&&cz==(int)(MONU_Z/CH)){ int n0[S_N+1]; for(int i=0;i<=S_N;i++) n0[i]=c->s[i].n; build_monument(c);
     float g=ground_y(MONU_X,MONU_Z); for(int i=0;i<=S_N;i++) for(int k=n0[i];k<c->s[i].n;k++) c->s[i].v[k].y+=g; }
   /* copy into one block */
@@ -1282,3 +1328,42 @@ void draw_text(int x,int y,const char*s,uint32_t col,int sc){ int n=0; for(const
   gfx_blend(1); gfx_tex(tex_font); gfx_tris(v,k); gfx_blend(0); }
 void draw_poly_fan(float cx,float cy,float r,int n,uint32_t col,float a0,float a1){ Vtx*v=gfx_alloc(n*3); if(!v) return; int k=0; for(int i=0;i<n;i++){ float t0=a0+(a1-a0)*i/n,t1=a0+(a1-a0)*(i+1)/n; v[k++]=(Vtx){0,0,col,cx,cy,0}; v[k++]=(Vtx){0,0,col,cx+cosf(t0)*r,cy+sinf(t0)*r,0}; v[k++]=(Vtx){0,0,col,cx+cosf(t1)*r,cy+sinf(t1)*r,0}; } gfx_tex(-1); gfx_tris(v,k); }
 void draw_blob_shadow(V3 p,float r,float a){ Vtx*v=gfx_alloc(6); if(!v) return; uint32_t c=RGBA(0,0,0,(int)(a*255)); float y=p.y+0.03f; v[0]=(Vtx){0,0,c,p.x-r,y,p.z-r};v[1]=(Vtx){1,0,c,p.x+r,y,p.z-r};v[2]=(Vtx){1,1,c,p.x+r,y,p.z+r};v[3]=v[0];v[4]=v[2];v[5]=(Vtx){0,1,c,p.x-r,y,p.z+r}; gfx_blend(1); gfx_tex(tex_shadow); gfx_tris(v,6); gfx_blend(0); }
+
+#ifdef HOSTDBG
+#include <stdio.h>
+/* walk and drive every bridge, then every street that passes under one, and say what goes wrong */
+static int car_blocked(float x,float z,float yaw,float y){
+  float s=sinf(yaw),co=cosf(yaw); int hit=0; world_probe(y);
+  for(int k=-1;k<=1&&!hit;k++) for(int sx=-1;sx<=1;sx+=2) if(solid_at(x+s*1.7f*k+co*sx*0.85f,z+co*1.7f*k-s*sx*0.85f)) hit=1;
+  world_probe(1.0e9f); return hit; }
+void world_debug_bridge_test(void){
+  bridge_prep();
+  int chains=0,bad=0,crossings=0,badx=0;
+  for(int first=0;first<n_deck;){ int last=first; while(deck_join[last]&2) last++;
+    chains++; float len=0; for(int k=first;k<=last;k++) len+=hypotf(deck[k].bx-deck[k].ax,deck[k].bz-deck[k].az);
+    float hw=deck[first].hw,lane=fmaxf(0.0f,hw-4.0f),grade=fabsf(deck[last].hb-deck[first].ha)/len;
+    float maxstep=0,drop=0,sx=0,sz=0; int blocked=0,drive=0; float bx_=0,bz_=0;
+    for(int li=-1;li<=1;li++) for(int rev=0;rev<2;rev++){
+      float y=0; int have=0;
+      for(int n=0;n<=last-first;n++){ int k=rev?last-n:first+n; const VBridge*br=&deck[k];
+        float ax=br->ax,az=br->az,bx=br->bx,bz=br->bz; if(rev){ ax=br->bx; az=br->bz; bx=br->ax; bz=br->az; }
+        float l=hypotf(bx-ax,bz-az),ux=(bx-ax)/l,uz=(bz-az)/l,yaw=atan2f(ux,uz),o=li*lane*(rev?-1:1);
+        for(float t=0;t<l;t+=0.25f){ float x=ax+ux*t-uz*o,z=az+uz*t+ux*o;
+          if(!have){ y=surf_y(x,z,rev?br->hb:br->ha); have=1; }
+          float ny=surf_y(x,z,y); if(fabsf(ny-y)>maxstep){ maxstep=fabsf(ny-y); sx=x; sz=z; } y=ny;
+          float t_=(br->ax==ax?t:l-t)/l,want=br->ha+(br->hb-br->ha)*t_; if(want-y>drop) drop=want-y;
+          world_probe(y); if(solid_at(x,z)){ blocked++; bx_=x; bz_=z; } world_probe(1.0e9f);
+          if(car_blocked(x,z,yaw,y)){ drive++; bx_=x; bz_=z; } } } }
+    if(maxstep>0.35f||drop>0.35f||blocked||drive||grade>0.14f){ bad++;
+      printf("BRIDGE %d at %.0f,%.0f len %.0f: step %.2f (%.0f,%.0f) sink %.2f walk-blocked %d car-blocked %d (%.0f,%.0f) grade %.0f%%\n",chains,deck[first].ax,deck[first].az,len,maxstep,sx,sz,drop,blocked,drive,bx_,bz_,grade*100); }
+    first=last+1; }
+  /* streets and water under the decks */
+  for(int i=0;i<npc;i++){ const Piece*p=&pc[i]; const VLine*l=&vline[p->line]; if(l->kind==3||l->kind==4||on_deck(p->ax,p->az,p->bx,p->bz,0)) continue;
+    float len=hypotf(p->bx-p->ax,p->bz-p->az); if(len<0.3f) continue; float ux=(p->bx-p->ax)/len,uz=(p->bz-p->az)/len;
+    float worst=1e9f,wx=0,wz=0; int under=0,hit=0,lift=0;
+    for(float t=0;t<len;t+=0.5f){ float x=p->ax+ux*t,z=p->az+uz*t,h; if(!deck_at(x,z,1.0e9f,&h)) continue; float g=gnd0(x,z); if(h-g<2.2f) continue;   /* a junction at deck height */
+      under=1; if(h-g<worst){ worst=h-g; wx=x; wz=z; } if(surf_y(x,z,g)>g+0.01f) lift=1; if(car_blocked(x,z,atan2f(ux,uz),g)) hit=1; }
+    if(!under) continue; crossings++;
+    if(worst<3.0f||hit||lift){ badx++; printf("UNDER piece at %.0f,%.0f %s kind %d: headroom %.1f%s%s\n",wx,wz,street_name[l->name],l->kind,worst,hit?" BLOCKED":"",lift?" LIFTED":""); } }
+  printf("bridges %d, with faults %d; road pieces under decks %d, with faults %d\n",chains,bad,crossings,badx); }
+#endif
