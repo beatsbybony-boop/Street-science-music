@@ -1182,7 +1182,7 @@ static Chunk* get_chunk(int cx,int cz,int lod,int tk,int*budget){
   if(stale) stale->used=frame_no;
   if(!old||old==stale||old->used==frame_no||*budget<=0) return stale;
   (*budget)--; old->key=key; old->lod=lod; old->tintk=tk; old->used=frame_no; build_chunk(old,cx,cz,lod);
-  if(!old->buf&&!g_empty){ old->used=0; return stale; }
+  if(!old->buf&&!g_empty){ old->used=0; if(stale) drop(stale); return NULL; }   /* out of room: the stand-in gives up its memory and we try again next frame */
   if(stale) drop(stale);
   return old; }
 
@@ -1201,9 +1201,6 @@ void world_draw(V3 eye,V3 fwd,float tm){
     ci[nc]=i; cj[nc]=j; cd[nc]=dist; nc++; }
   for(int a=1;a<nc;a++){ int ii=ci[a],jj=cj[a],b=a-1; float dd=cd[a]; while(b>=0&&cd[b]>dd){ ci[b+1]=ci[b]; cj[b+1]=cj[b]; cd[b+1]=cd[b]; b--; } ci[b+1]=ii; cj[b+1]=jj; cd[b+1]=dd; }
   for(int a=0;a<nc;a++){ Chunk*c=get_chunk(ci[a],cj[a],cd[a]<80.0f?0:1,tk,&budget); if(c) vis[nv++]=c; }
-  /* spare time: get the ground beside and behind ready, so turning round does not catch it unbuilt */
-  if(budget>0&&cache_bytes<CHUNK_BYTES/2){ for(int j=ez-1;j<=ez+1&&budget>0;j++)for(int i=ex-1;i<=ex+1&&budget>0;i++){ if(i<0||j<0||i>=NCH||j>=NCH) continue;
-      float dx=(i+0.5f)*CH-eye.x,dz=(j+0.5f)*CH-eye.z; get_chunk(i,j,dx*dx+dz*dz<80.0f*80.0f?0:1,tk,&budget); } }
   gfx_blend(0);
   /* flat ground is painted back-to-front by layer, without writing depth, so nothing flickers */
   static const int gtex[G_N]={2,0,4,3,1,0,4,8,-1};
