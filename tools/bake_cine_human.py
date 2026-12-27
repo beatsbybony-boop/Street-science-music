@@ -314,6 +314,11 @@ def quat(R):
     x = np.copysign(x, R[2, 1] - R[1, 2]); y = np.copysign(y, R[0, 2] - R[2, 0]); z = np.copysign(z, R[1, 0] - R[0, 1])
     q = np.array([x, y, z, w]); return q / np.linalg.norm(q)
 CLIPS = [('IDLE', clip('18_08.bvh', 4, 'calm')), ('TALK', clip('18_08.bvh', 5, 0.7)), ('BIG', clip('18_10.bvh', 5, 0.75)), ('LISTEN', clip('19_08.bvh', 5, 0.35))]
+# a painted replacement (same layout, any square size) takes over when present
+import os
+OWN = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'characters', 'mouse', 'mouse_atlas.png')
+print('landmarks ey_v %.1f ex_u %.1f nose_v %.1f mouth_v %.1f chin_v %.1f brow_v %.1f' % (ey_v, ex_u, nose_v, mouth_v, chin_v, brow_v))
+if os.path.exists(OWN): A = Image.open(OWN).convert('RGB').resize((256, 256), Image.LANCZOS); print('using painted atlas')
 pal = A.quantize(256, method=Image.MEDIANCUT, dither=Image.NONE)
 A.save('/tmp/br/mouse_tex.png')
 def arr(name, ty, vals, per=16):
