@@ -1,5 +1,6 @@
 #include <malloc.h>
 #include <stdlib.h>
+#include "cine.h"
 #include "prof.h"
 #include "world.h"
 #include "model.h"
@@ -820,6 +821,7 @@ static float dt_avg=0.033f;
 static int in_view(float dx,float dz,V3 fw,float margin){ float f=dx*fw.x+dz*fw.z, side=fabsf(dx*fw.z-dz*fw.x); return f>-margin && side<f*1.0f+margin*1.5f; }
 static uint32_t lerpc_rgb(uint32_t a,uint32_t b,float t){ int r=(a&255)+(int)(((int)(b&255)-(int)(a&255))*t),g=((a>>8)&255)+(int)((((int)(b>>8)&255)-(int)((a>>8)&255))*t),bb=((a>>16)&255)+(int)((((int)(b>>16)&255)-(int)((a>>16)&255))*t); return RGBA(r,g,bb,255); }
 static void update_daylight(void){ float h=fmodf(gtime/60.0f,24); float d; if(h<5)d=0; else if(h<7.5f)d=(h-5)/2.5f*0.7f; else if(h<9)d=0.7f+(h-7.5f)/1.5f*0.3f; else if(h<16.5f)d=1; else if(h<19.5f)d=1-(h-16.5f)/3.0f*0.8f; else if(h<21.5f)d=0.2f-(h-19.5f)/2.0f*0.2f; else d=0; daylight=d>1?1:d<0?0:d; }
+static void scene_start(void);
 static void do_cheat_input(const Pad*p){
   if(p->pressed&B_RIGHT) cheat_ltr=(cheat_ltr+1)%26; if(p->pressed&B_LEFT) cheat_ltr=(cheat_ltr+25)%26; if(p->pressed&B_UP) cheat_ltr=(cheat_ltr+5)%26; if(p->pressed&B_DOWN) cheat_ltr=(cheat_ltr+21)%26;
   if((p->pressed&B_CROSS)&&cheat_len<10){ cheat_buf[cheat_len++]='A'+cheat_ltr; cheat_buf[cheat_len]=0; }
@@ -828,6 +830,7 @@ static void do_cheat_input(const Pad*p){
   if(p->pressed&(B_START|B_TRI)){ state=ret; menu_pw=0;
     if(!strcmp(cheat_buf,"JABRONI")){ cheat_guns=!cheat_guns; say(cheat_guns?"CHEAT: UNLIMITED GUNS ON":"CHEAT: UNLIMITED GUNS OFF"); }
     else if(!strcmp(cheat_buf,"SKAB")){ cheat_nowanted=!cheat_nowanted; say(cheat_nowanted?"CHEAT: NO WANTED LEVEL ON":"CHEAT: NO WANTED LEVEL OFF"); }
+    else if(!strcmp(cheat_buf,"MOUSE")){ scene_start(); return; }
     else if(!strcmp(cheat_buf,"TIMMY")){ cheat_god=!cheat_god; say(cheat_god?"CHEAT: UNLIMITED LIVES ON":"CHEAT: UNLIMITED LIVES OFF"); }
     else say("UNKNOWN CODE"); } }
 static void draw_cheat(void){ draw_rect(0,0,SCR_W,SCR_H,RGBA(8,10,24,200)); draw_rect(60,50,360,160,RGBA(22,26,52,240)); draw_rect(60,50,360,22,RGBA(190,150,30,255));
@@ -1034,15 +1037,17 @@ static void mission_hud(void){
   int w=text_w(b,1); draw_rect(SCR_W/2-w/2-6,42,w+12,16,RGBA(8,10,18,170)); draw_text(SCR_W/2-w/2,45,b,RGBA(255,255,255,255),1);
   char tb[24]; int sec=(int)ms.t; snprintf(tb,24,"%d:%02d",sec/60,sec%60); int tw=text_w(tb,2); draw_rect(SCR_W/2-tw/2-6,60,tw+12,22,RGBA(8,10,18,170)); draw_text(SCR_W/2-tw/2,63,tb,ms.t<20?RGBA(255,80,80,255):RGBA(255,230,100,255),2); }
 void game_open_menu(void){ state=5; menu_sel=0; menu_story=0; menu_pw=0; }
+static void scene_start(void);
+static int scene_seen(void);
 static void new_run(int free_){
   freeroam=free_; ms.act=0; ms_next=0; G.day=1; G.cash=free_?5000:2000; G.debt=free_?0:5500; G.ended=0; memset(G.inv,0,sizeof G.inv); memset(G.wh,0,sizeof G.wh); memset(G.wa,0,sizeof G.wa); cur_w=W_FIST; G.last_spot=-1;
   roll_prices(); respawn(house_pos()); pl.yaw=cam_yaw=3.14159f; msg_t=0; banner_t=0; busted_t=0; paused=0; menu_story=0; state=0;
-  if(free_) say_lines("FREE ROAM","NO DEBT. NO CLOCK. THE TOWN IS YOURS.",NULL); else say_lines("STORY MODE","BONY OWES $5500. 30 DAYS TO MAKE IT.",NULL); }
+  if(free_) say_lines("FREE ROAM","NO DEBT. NO CLOCK. THE TOWN IS YOURS.",NULL); else scene_start(); }
 static void do_menu_input(const Pad*p,float dt){ cam_yaw+=dt*0.12f;
   if(menu_story){ /* STORY MODE with a save on the card: carry on, or start over */
     if(p->pressed&(B_UP|B_DOWN)) menu_sel^=1;
     if(p->pressed&B_CIRCLE){ menu_story=0; menu_sel=0; }
-    else if(p->pressed&(B_CROSS|B_START)){ if(menu_sel==0&&load_game()){ freeroam=0; respawn(house_pos()); pl.yaw=cam_yaw=3.14159f; menu_story=0; state=0; } else new_run(0); }
+    else if(p->pressed&(B_CROSS|B_START)){ if(menu_sel==0&&load_game()){ freeroam=0; respawn(house_pos()); pl.yaw=cam_yaw=3.14159f; menu_story=0; state=0; if(!scene_seen()) scene_start(); } else new_run(0); }
     return; }
   if(p->pressed&B_UP) menu_sel=(menu_sel+3)%4; if(p->pressed&B_DOWN) menu_sel=(menu_sel+1)%4;
   if(p->pressed&(B_CROSS|B_START)){
@@ -1180,7 +1185,9 @@ static void race_audio(const Pad*p,float dt,float*ev){
     if(!white&&ms.prog>=(race_laps()-1)*6.2831853f){ white=1; sfx_play(SFX_BELL,1); say("WHITE FLAG - LAST LAP!"); } }
   if(cheer>0) cheer-=dt;
   sfx_race(1,rev,pack,prv,pan,race_go?0.8f:0.6f); }
+#include "scene.inc"
 void game_frame(const Pad*p,float dt){
+  if(state==9){ scene_frame(p,dt); return; }
   { float ev=0,sv=0; if(state==0&&!paused&&pl.car>=0){ ev=fabsf(cars[pl.car].v)/32.0f; if(ev>1)ev=1; ev=0.1f+ev*0.9f; } if(state==0&&!paused&&!cheat_nowanted){ float md=1e9f; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_COP){ float d=v3len(v3sub(cars[i].p,pl.p)); if(d<md) md=d; } if(md<110) sv=(1.0f-md/110.0f); } race_audio(p,dt,&ev); sfx_engine(ev); sfx_siren(sv); }
   audio_mode((state==5||state==6&&opt_ret==5||(state==4&&menu_pw))?MUS_MENU:(heat>=1.0f&&!cheat_nowanted)?MUS_COPS:(ms.act&&(ms.type==MT_RACE||ms.type==MT_OVAL)&&pl.car>=0)?MUS_RACE:pl.car>=0?MUS_DRIVE:MUS_WALK);
   if(dt>0.1f) dt=0.1f;
@@ -1383,3 +1390,5 @@ void game_frame(const Pad*p,float dt){
   if(state==7){ static float mt; mt+=1.0f/60.0f; draw_map(mt); }
   gfx_mode2d(0);
   gfx_end(); }
+
+void game_debug_scene(void){ scene_start(); }

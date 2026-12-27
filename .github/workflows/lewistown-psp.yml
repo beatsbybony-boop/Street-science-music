@@ -12,7 +12,7 @@ jobs:
         run: |
           mkdir -p out/game
           make -j2 MUSIC=1 >/dev/null && cp EBOOT.PBP out/game/
-          for n in 1 2 3 7 8 9 10; do
+          for n in 1 2 3 7 8 9 10 11; do
             rm -f src/*.o *.elf EBOOT.PBP
             make -j2 XCF="-DAUTOTEST=$n" >/dev/null
             mkdir -p out/t$n && cp EBOOT.PBP out/t$n/
@@ -51,7 +51,7 @@ jobs:
         run: |
           sudo apt-get update -qq; sudo apt-get install -y -qq libopengl0 libgl1 libglu1-mesa libcurl4 libfontconfig1 libsdl2-2.0-0 >/dev/null 2>&1 || true
           mkdir -p res
-          for n in 1 2 3 7 8; do
+          for n in 1 2 3 7 8 11; do
             ./ppsspp-build/PPSSPPHeadless --graphics=software --timeout=300 --screenshot-save=res/shot$n.png out/t$n/EBOOT.PBP > res/log$n.txt 2>&1 || echo "exit $?" >> res/log$n.txt
           done
           mkdir -p fat/.config/ppsspp/PSP/SYSTEM && printf '[SystemParam]\nPSPModel = 0\n' > fat/.config/ppsspp/PSP/SYSTEM/ppsspp.ini
@@ -62,6 +62,7 @@ jobs:
             ./ppsspp-build/PPSSPPHeadless --graphics=software --timeout=120 --screenshot-save=res/spot$k.png out/s$k/EBOOT.PBP > res/logspot$k.txt 2>&1 || true
           done
           ./ppsspp-build/PPSSPPHeadless --graphics=software --timeout=900 --screenshot-save=res/shot10.png out/t10/EBOOT.PBP > res/log10.txt 2>&1 || echo "exit $?" >> res/log10.txt
+          HOME=$PWD/fat XDG_CONFIG_HOME=$PWD/fat/.config ./ppsspp-build/PPSSPPHeadless --graphics=software --timeout=300 --screenshot-save=res/fat11.png out/t11/EBOOT.PBP > res/logfat11.txt 2>&1 || echo "exit $?" >> res/logfat11.txt
           ls -la res; tail -n 8 res/log*.txt
       - name: Publish
         run: |

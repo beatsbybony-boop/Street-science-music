@@ -22,6 +22,7 @@ void game_debug_job_step(void);
 void game_debug_race(void);
 int game_debug_sweep(int i);
 void game_debug_turn(float yaw);
+void game_debug_scene(void);
 void game_debug_fly(float x,float z,float yaw);
 void game_debug_set_time(float hour);
 void game_debug_open_trade(void);
