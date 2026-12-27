@@ -786,6 +786,10 @@ int game_debug_sweep(int i){
       if(at<0) continue; if(seen++==i){ game_debug_teleport(node_pos[at][0]/(float)NODE_SUB,node_pos[at][1]/(float)NODE_SUB,0.0f); return 1; } }
   return 0; }
 void game_debug_turn(float yaw){ pl.yaw=cam_yaw=yaw; }
+/* test only: carry the player's car along a fixed route at a set speed (x,z in metres) */
+void game_debug_fly(float x,float z,float yaw){
+  if(pl.car<0) game_debug_host_car_at(x/TS,z/TS,yaw);
+  if(pl.car<0) return; Car*c=&cars[pl.car]; c->p.x=x; c->p.z=z; c->p.y=ground_y(x,z); c->yaw=yaw; c->v=0; pl.p=c->p; pl.yaw=cam_yaw=yaw; pl.hp=100; heat=0; }
 void game_debug_teleport(float tx,float ty,float yaw){
   /* Host scene teleports must also detach from a player-controlled vehicle;
    * otherwise screenshots keep following the old car instead of the landmark. */

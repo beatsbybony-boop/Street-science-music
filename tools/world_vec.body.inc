@@ -1188,7 +1188,7 @@ int world_prop_hit(float x,float z,float fx,float fz,float hl,float hw){
   return 0; }
 
 float world_view_range(void){ float view=world_R*5.5f; if(view<150) view=150; if(view>220) view=220; return view; }
-int world_missing;   /* squares in view with nothing to show this frame */
+int world_missing,world_missing_near;   /* squares in view with nothing to show this frame; near = within 120 m */
 void world_draw(V3 eye,V3 fwd,float tm){
   (void)tm; frame_no++;
   float dl=daylight; int tk=(int)(dl*12+0.5f); if(tk<0)tk=0; if(tk>12)tk=12; int night=tk<=5; float q=tk/12.0f;
@@ -1204,8 +1204,8 @@ void world_draw(V3 eye,V3 fwd,float tm){
     if(dist>view+rad) continue; float f=dx*fwd.x+dz*fwd.z, side=fabsf(dx*fwd.z-dz*fwd.x); if(f<-rad||side>f*1.15f+rad*1.5f) continue;
     ci[nc]=i; cj[nc]=j; cd[nc]=dist; nc++; }
   for(int a=1;a<nc;a++){ int ii=ci[a],jj=cj[a],b=a-1; float dd=cd[a]; while(b>=0&&cd[b]>dd){ ci[b+1]=ci[b]; cj[b+1]=cj[b]; cd[b+1]=cd[b]; b--; } ci[b+1]=ii; cj[b+1]=jj; cd[b+1]=dd; }
-  world_missing=0;
-  job_urgent=0; for(int a=0;a<nc;a++){ Chunk*c=get_chunk(ci[a],cj[a],cd[a]<near_r?0:1,tk); if(c) vis[nv++]=c; else { world_missing++; if(cd[a]<CH) job_urgent=1; } }
+  world_missing=world_missing_near=0;
+  job_urgent=0; for(int a=0;a<nc;a++){ Chunk*c=get_chunk(ci[a],cj[a],cd[a]<near_r?0:1,tk); if(c) vis[nv++]=c; else { world_missing++; if(cd[a]<120.0f) world_missing_near++; if(cd[a]<CH) job_urgent=1; } }
   gfx_blend(0);
   /* flat ground is painted back-to-front by layer, without writing depth, so nothing flickers */
   static const int gtex[G_N]={2,0,4,3,1,0,4,8,-1};

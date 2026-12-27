@@ -1,3 +1,4 @@
+#include <math.h>
 #include <pspkernel.h>
 #include <pspdisplay.h>
 #include <pspctrl.h>
@@ -29,6 +30,7 @@ int main(int argc, char **argv) {
   game_open_menu();
 #endif
 #ifdef AUTOTEST
+  extern int world_missing, world_missing_near;
   int frame = 0, slow = 0; u64 t0 = 0; float worst = 0;
   { int lo = 0, hi = 40000; while (lo < hi) { int mid = (lo + hi + 1) / 2; void *volatile p = malloc(mid * 1024); if (p) { free(p); lo = mid; } else hi = mid - 1; }
     printf("loaded: heap in use %d KB, largest free block %d KB\n", mallinfo().uordblks/1024, lo); }
@@ -60,13 +62,23 @@ int main(int argc, char **argv) {
         spot++; n = -1; }
       n++;
     }
+    if (AUTOTEST == 10 && frame >= 3) {   /* drive fast (40 m/s) across town and count blocks that are late */
+      static const float W[6][2] = {{2546,2605},{3600,2605},{3600,1700},{2200,1700},{2200,3200},{3200,3200}};
+      static int leg, late, late_near, most; static float along;
+      float dx = W[leg+1][0]-W[leg][0], dz = W[leg+1][1]-W[leg][1], len = sqrtf(dx*dx+dz*dz);
+      along += 40.0f/60.0f; if (along >= len && leg < 4) { along -= len; leg++; dx = W[leg+1][0]-W[leg][0]; dz = W[leg+1][1]-W[leg][1]; len = sqrtf(dx*dx+dz*dz); }
+      float t = along < len ? along/len : 1.0f;
+      game_debug_fly(W[leg][0]+dx*t, W[leg][1]+dz*t, atan2f(dx, dz));
+      if (frame > 60) { if (world_missing) late++; if (world_missing_near) late_near++; if (world_missing > most) most = world_missing; }
+      if (frame == 3599) printf("FAST DRIVE: %d of %d frames had a block missing, %d within 120 m, most %d\n", late, frame-60, late_near, most);
+    }
     if (AUTOTEST == 2) { if (frame == 3) game_debug_enter_car(); if (frame > 6) { b = B_CROSS; ly = -1; if (frame > 160) lx = 0.25f; } }
     if (AUTOTEST == 4) { if (frame == 5) b = B_TRI; if (frame == 150) { game_debug_open_trade_at(1); game_debug_trade_message("NEW DAY","TOWN IS FLOODED WITH WEED. DIRT CHEAP.",NULL); } }
     if (AUTOTEST == 6 && frame == 120) game_debug_enter_car(); if (AUTOTEST == 6 && frame > 126) { b = B_CROSS; ly = -1; if (frame > 300) lx = 0.25f; }
     if (AUTOTEST == 7 && frame == 3) game_debug_race();
     if (AUTOTEST == 8) { if (frame == 10) b = B_START; if (frame == 14) b = B_DOWN; if (frame == 18) b = B_CROSS; if (frame == 80 || frame == 120) b = B_R; }   /* pause, open the map, zoom in twice */
     if (frame == 30) { t0 = sceKernelGetSystemTimeWide(); prof_reset(); }
-    if (AUTOTEST != 9 && frame >= (AUTOTEST == 6 || AUTOTEST == 7 ? 900 : 180)) { float secs = (sceKernelGetSystemTimeWide() - t0) / 1000000.0f; printf("freemem %d KB maxfree %d KB\n", (int)(sceKernelTotalFreeMemSize()/1024), (int)(sceKernelMaxFreeMemSize()/1024)); prof_print("avg", frame - 30); printf("builds %d fail %d path %d bytes %d cache %d\n", world_builds, world_fail, world_fi[0], world_fi[1], world_fi[2]); printf("AUTOTEST %d: %d frames in %.2f emulated s (%.1f fps), slow frames %d, worst %.1f ms, heap used %d KB, tris %d, calls %d\n", AUTOTEST, frame - 30, secs, (frame - 30) / secs, slow, worst * 1000.0f, mallinfo().uordblks/1024, gfx_frame_tris, gfx_frame_calls); running = 0; }
+    if (AUTOTEST != 9 && frame >= (AUTOTEST == 10 ? 3600 : AUTOTEST == 6 || AUTOTEST == 7 ? 900 : 180)) { float secs = (sceKernelGetSystemTimeWide() - t0) / 1000000.0f; printf("freemem %d KB maxfree %d KB\n", (int)(sceKernelTotalFreeMemSize()/1024), (int)(sceKernelMaxFreeMemSize()/1024)); prof_print("avg", frame - 30); printf("builds %d fail %d path %d bytes %d cache %d\n", world_builds, world_fail, world_fi[0], world_fi[1], world_fi[2]); printf("AUTOTEST %d: %d frames in %.2f emulated s (%.1f fps), slow frames %d, worst %.1f ms, heap used %d KB, tris %d, calls %d\n", AUTOTEST, frame - 30, secs, (frame - 30) / secs, slow, worst * 1000.0f, mallinfo().uordblks/1024, gfx_frame_tris, gfx_frame_calls); running = 0; }
     frame++;
 #endif
     float rx = 0, ry = 0; int rs = (pad.Rsrv[0] | pad.Rsrv[1]) != 0; if (rs) { rx = ((int)pad.Rsrv[0] - 128) / 128.0f; ry = ((int)pad.Rsrv[1] - 128) / 128.0f; if (rx > -0.25f && rx < 0.25f) rx = 0; if (ry > -0.25f && ry < 0.25f) ry = 0; }
