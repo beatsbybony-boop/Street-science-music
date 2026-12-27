@@ -156,7 +156,7 @@ hy0, hy1 = hp[:, 1].min(), hp[:, 1].max(); hz = J['head'][2]
 def huv(p, ref=None):
     a = np.arctan2(p[0], p[2] - hz)
     u = 16 + (a + np.pi) / (2 * np.pi) * 96
-    return [u, (hy1 - p[1]) / (hy1 - hy0) * 126 + 1]
+    return [u, np.clip((hy1 - p[1]) / (hy1 - hy0) * 126 + 1, 1, 126)]
 ey = J['l-eye']; ex_u, ey_v = huv(ey)
 brow_v = ey_v - 8; mouth_v = ey_v + 30; nose_v = ey_v + 16; chin_v = ey_v + 42
 SK = (196, 148, 122)
@@ -199,12 +199,35 @@ d.rectangle([192, 192, 255, 255], fill=sh)                                      
 d.rectangle([192, 236, 255, 255], fill=(214, 200, 168))
 for box, a in [((0, 0, 128, 128), 6), ((128, 0, 256, 128), 5), ((0, 128, 128, 256), 9), ((128, 128, 192, 192), 7)]: speckle(box, a)
 ylo, yhi = J['pelvis'][1] + 0.02, J['neck'][1] + 0.02
+def above(p): return p[1] - (J['neck'][1] - 0.005 - 0.35 * (p[2] - J['neck'][2]))   # dips toward the front
+def near_neck(t): return all(NAMES[dom[i]] in ('neck', 'chest', 'head') and abs(P[i][0]) < 0.17 for i in t)
+cut = {}
+def between(i, j):
+    global P, W, MAT, dom
+    k = (min(i, j), max(i, j))
+    if k not in cut:
+        a, b = above(P[i]), above(P[j]); f = a / (a - b)
+        P = np.vstack([P, P[i] + (P[j] - P[i]) * f]); W = np.vstack([W, W[i] + (W[j] - W[i]) * f])
+        dom = np.append(dom, W[-1].argmax()); MAT = np.append(MAT, HEAD); cut[k] = len(P) - 1
+    return cut[k]
+done = []
+for t in tri:
+    if MAT[t[0]] == EYE or not near_neck(t): done.append((t, None)); continue
+    up = [above(P[i]) > 0 for i in t]
+    if all(up): done.append((t, HEAD)); continue
+    if not any(up): done.append((t, SHIRT)); continue
+    lone = up.index(True) if sum(up) == 1 else up.index(False)
+    a, b, c = t[lone], t[(lone + 1) % 3], t[(lone + 2) % 3]; ab, ac = between(a, b), between(a, c)
+    one, two = (HEAD, SHIRT) if up[lone] else (SHIRT, HEAD)
+    done += [((a, ab, ac), one), ((ab, b, c), two), ((ab, c, ac), two)]
+tri = [t for t, _ in done]; forced = [m for _, m in done]
 def uv_of(mat, i, t):
     p = P[i]
     if mat == HEAD: return huv(p)
     if mat == SHIRT:
-        if NAMES[dom[i]].startswith('uarm'):
-            s = NAMES[dom[i]][-1]; a, e = J[s + '-shoulder'], J[s + '-elbow']; k = np.dot(p - a, e - a) / np.dot(e - a, e - a)
+        arm = [NAMES[dom[j]][-1] for j in t if NAMES[dom[j]].startswith('uarm')]
+        if len(arm) >= 2:
+            s = arm[0]; a, e = J[s + '-shoulder'], J[s + '-elbow']; k = np.dot(p - a, e - a) / np.dot(e - a, e - a)
             return [224 + (p[2] - a[2]) * 150, 194 + np.clip(k, 0, 0.75) * 80]
         a = np.arctan2(p[0], p[2])
         return [128 + 64 + a / (2 * np.pi) * 96, np.clip((yhi - p[1]) / (yhi - ylo), 0, 1) * 126 + 1]
@@ -217,9 +240,8 @@ def uv_of(mat, i, t):
     return [224 + (p[0] - c[0]) * 1500, 160 - (p[1] - c[1]) * 1500]
 ids = sorted({i for t in tri for i in t}); at = {i: k for k, i in enumerate(ids)}
 corner_uv = []
-for t in tri:
-    mats = [MAT[i] for i in t]; mat = max(set(mats), key=mats.count)
-    if HEAD in mats and mats.count(HEAD) >= 1 and mat == SKIN: mat = SKIN
+for t, force in zip(tri, forced):
+    mats = [MAT[i] for i in t]; mat = max(set(mats), key=mats.count) if force is None else force
     uv = [uv_of(mat, i, t) for i in t]
     if mat in (HEAD, SHIRT, PANTS):
         us = [u for u, _ in uv]
