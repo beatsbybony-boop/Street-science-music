@@ -1150,7 +1150,7 @@ static void job_step(unsigned us){ (void)us; job_run(); }
 static void world_build_slice(unsigned spare_us){
   if(!job.dst) return;
   if(job_urgent&&spare_us<12000) spare_us=12000;
-  { extern int world_missing; if(world_missing&&spare_us<4000) spare_us=4000; }
+  { extern int world_missing_near; if(world_missing_near&&spare_us<4000) spare_us=4000; }
   job_step(spare_us);
   if(!job.done) return;
   Chunk*c=job.dst; int cell=job.cz*NCH+job.cx; job.dst=NULL;
