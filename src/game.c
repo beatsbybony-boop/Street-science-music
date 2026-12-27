@@ -269,6 +269,7 @@ static void oval_scrape(Car*c,V3 old,float dt){
   c->v-=c->v*fminf(1.0f,dt*0.8f);
   if(into>7.0f){ c->hp-=into*0.15f; shake=0.2f; if(c->ai==AI_PLAYER) sfx_play(SFX_CRASH,fminf(1.0f,into/20.0f)); } }
 static void car_surface_attitude(const Car*c,float*pitch,float*roll){
+  if(c->ai!=AI_PLAYER&&c->ai!=AI_RACER){ float dx=c->p.x-pl.p.x,dz=c->p.z-pl.p.z; if(dx*dx+dz*dz>45.0f*45.0f){ *pitch=c->pitch; *roll=c->roll; return; } }   /* too far off to see the tilt */
   float sn=sinf(c->yaw),cs=cosf(c->yaw);
   float front_x=c->p.x+sn*2.05f,front_z=c->p.z+cs*2.05f;
   float rear_x=c->p.x-sn*2.05f,rear_z=c->p.z-cs*2.05f;
@@ -1224,7 +1225,7 @@ void game_frame(const Pad*p,float dt){
     /* world sim */ weapon_update(p,dt,pl.car<0);
     PROF(PR_UPDATE); for(int i=0;i<N_CARS;i++){ if(!cars[i].used) continue; if(cars[i].ai==AI_WRECK){ cars[i].wreck_t+=dt; if(cars[i].wreck_t>15.0f){ cars[i].used=0; continue; } } if(cars[i].ai!=AI_PLAYER) car_ai(&cars[i],dt); } car_collisions(dt); PROF(PR_AI);
     for(int i=0;i<N_PEDS;i++) if(peds[i].used) ped_update(&peds[i],dt); PROF(PR_WALK);
-    int tc=0,pcnt=0; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_TRAFFIC) tc++; for(int i=0;i<N_PEDS;i++) if(peds[i].used)pcnt++; float dens=0.4f+0.6f*(daylight>0.3f?1:0.4f); if(tc<(int)(11*dens)) spawn_traffic(ppos); if(pcnt<(int)(16*dens)) spawn_ped(ppos);
+    int tc=0,pcnt=0; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_TRAFFIC) tc++; for(int i=0;i<N_PEDS;i++) if(peds[i].used)pcnt++; float dens=0.4f+0.6f*(daylight>0.3f?1:0.4f); static unsigned turn; turn++; if(tc<(int)(11*dens)&&(turn&7)==0) spawn_traffic(ppos); if(pcnt<(int)(16*dens)&&(turn&3)==1) spawn_ped(ppos);
     PROF(PR_SPAWN);
     /* heat and cops */ int stars=heat>=5?5:(int)heat; int copn=0; float near_cop=999; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_COP){ copn++; float d=v3len(v3sub(cars[i].p,ppos)); if(d<near_cop)near_cop=d; }
     if(heat>0.01f){ if(near_cop>45) heat_quiet+=dt; else heat_quiet=0; heat-=dt*(heat_quiet>8?0.25f:0.01f); if(heat<0)heat=0; if(heat>=5.99f)heat=5.99f; }
@@ -1292,7 +1293,7 @@ void game_frame(const Pad*p,float dt){
   int ptx=(int)(eye.x/TS),pty=(int)(eye.z/TS);
   PROF(PR_CAM); if(tree_heads&&tree_next){int rad=(int)(70/TS)+1,bx0=(ptx-rad)/PROP_BIN_TILES,by0=(pty-rad)/PROP_BIN_TILES,bx1=(ptx+rad)/PROP_BIN_TILES,by1=(pty+rad)/PROP_BIN_TILES;
     if(bx0<0)bx0=0;if(by0<0)by0=0;if(bx1>=prop_bw)bx1=prop_bw-1;if(by1>=prop_bh)by1=prop_bh-1;
-    for(int by=by0;by<=by1;by++)for(int bx=bx0;bx<=bx1;bx++)for(int i=tree_heads[by*prop_bw+bx];i>=0;i=tree_next[i]){float dx=trees[i].x-eye.x,dz=trees[i].z-eye.z;if(world_under_deck(trees[i].x,trees[i].z))continue;float d2=dx*dx+dz*dz;if(d2>65*65||!in_view(dx,dz,fw,3))continue;float T[16],Rr[16],S[16],M[16];mat_trans(T,trees[i].x,ground_y(trees[i].x,trees[i].z),trees[i].z);mat_roty(Rr,trees[i].yaw);mat_id(S);S[0]=S[5]=S[10]=trees[i].scale;mat_mul(M,T,Rr);mat_mul(M,M,S);mesh_draw(d2<28*28?&tree_m:&tree_far_m,M,amb,tr,tg,tb);}}
+    for(int by=by0;by<=by1;by++)for(int bx=bx0;bx<=bx1;bx++)for(int i=tree_heads[by*prop_bw+bx];i>=0;i=tree_next[i]){float dx=trees[i].x-eye.x,dz=trees[i].z-eye.z;if(world_under_deck(trees[i].x,trees[i].z))continue;float d2=dx*dx+dz*dz;if(d2>65*65||!in_view(dx,dz,fw,3))continue;float T[16],Rr[16],S[16],M[16];mat_trans(T,trees[i].x,ground_y(trees[i].x,trees[i].z),trees[i].z);mat_roty(Rr,trees[i].yaw);mat_id(S);S[0]=S[5]=S[10]=trees[i].scale;mat_mul(M,T,Rr);mat_mul(M,M,S);mesh_draw(d2<22*22?&tree_m:&tree_far_m,M,amb,tr,tg,tb);}}
   PROF(PR_TREES); if(lamp_heads&&lamp_next){int rad=(int)(90/TS)+1,bx0=(ptx-rad)/PROP_BIN_TILES,by0=(pty-rad)/PROP_BIN_TILES,bx1=(ptx+rad)/PROP_BIN_TILES,by1=(pty+rad)/PROP_BIN_TILES;
     if(bx0<0)bx0=0;if(by0<0)by0=0;if(bx1>=prop_bw)bx1=prop_bw-1;if(by1>=prop_bh)by1=prop_bh-1;
     for(int by=by0;by<=by1;by++)for(int bx=bx0;bx<=bx1;bx++)for(int i=lamp_heads[by*prop_bw+bx];i>=0;i=lamp_next[i]){float dx=lamps[i].x-eye.x,dz=lamps[i].z-eye.z;if(world_under_deck(lamps[i].x,lamps[i].z))continue;if(lamps[i].scale>0&&prop_clock-lamps[i].scale>60&&dx*dx+dz*dz>60*60)lamps[i].scale=0;if(dx*dx+dz*dz>75*75||!in_view(dx,dz,fw,6))continue;float M[16],Rr[16],T[16];int ty=(int)(lamps[i].z/TS),tx=(int)(lamps[i].x/TS);float ang=tile_road(tx+1,ty)?-1.5708f:tile_road(tx-1,ty)?1.5708f:tile_road(tx,ty+1)?3.14159f*0:0;mat_trans(T,lamps[i].x,ground_y(lamps[i].x,lamps[i].z),lamps[i].z);mat_roty(Rr,ang+1.5708f);mat_mul(M,T,Rr);if(lamps[i].scale>0){float A[16],B[16],C[16],D[16],t=prop_clock-lamps[i].scale,tip=fminf(1.52f,2.6f*t*t);mat_roty(A,lamps[i].yaw);mat_rotx(B,tip);mat_roty(C,ang+1.5708f-lamps[i].yaw);mat_mul(D,B,C);mat_mul(C,A,D);mat_mul(M,T,C);}mesh_draw(&lamp_m,M,amb,1,1,1);
@@ -1315,7 +1316,7 @@ void game_frame(const Pad*p,float dt){
   /* markers */ for(int s=0;s<6;s++){ float mx=(spotm[s][0]+0.5f)*TS,mz=(spotm[s][1]+0.5f)*TS; V3 mp=v3(mx,ground_y(mx,mz)+0.1f,mz); if(v3len(v3sub(mp,eye))<200) draw_marker(mp,tm,RGBA(255,210,40,255)); }
   float hx=(svcm[3][0]+0.5f)*TS,hz=(svcm[3][1]+0.5f)*TS; V3 hp_=v3(hx,ground_y(hx,hz)+0.1f,hz); draw_marker(hp_,tm,RGBA(60,230,120,255)); mission_markers(tm);
   PROF(PR_ENT); /* cars */ for(int i=0;i<N_CARS;i++){ Car*c=&cars[i]; if(!c->used) continue; float dx=c->p.x-eye.x,dz=c->p.z-eye.z; float d2=dx*dx+dz*dz; if(d2>130*130) continue; if(!in_view(dx,dz,fw,6)) continue;
-    float car_ground=surf_y(c->p.x,c->p.z,c->p.y); draw_blob_shadow(v3(c->p.x,car_ground,c->p.z),3.1f,0.45f); V3 pp=c->p; pp.y=car_ground; draw_car(c->mdl>=MDL_SPRINT?((c->ai==AI_PLAYER||d2<13*13)?&spr[c->mdl-MDL_SPRINT]:&spr_far[c->mdl-MDL_SPRINT]):d2<36*36?&models[c->mdl]:&models_far[c->mdl],pp,c->yaw,c->roll,c->pitch,c->spin,c->steer,amb,0,0);
+    float car_ground=surf_y(c->p.x,c->p.z,c->p.y); draw_blob_shadow(v3(c->p.x,car_ground,c->p.z),3.1f,0.45f); V3 pp=c->p; pp.y=car_ground; draw_car(c->mdl>=MDL_SPRINT?((c->ai==AI_PLAYER||d2<13*13)?&spr[c->mdl-MDL_SPRINT]:&spr_far[c->mdl-MDL_SPRINT]):d2<24*24?&models[c->mdl]:&models_far[c->mdl],pp,c->yaw,c->roll,c->pitch,c->spin,c->steer,amb,0,0);
     if(daylight<0.5f||c->ai==AI_COP){ float k=c->ai==AI_COP?1:(0.5f-daylight)*2; float s=sinf(c->yaw),co=cosf(c->yaw),cg=surf_y(c->p.x,c->p.z,c->p.y); gfx_blend(1); for(int sx=-1;sx<=1;sx+=2){ float hx=c->p.x+s*2.3f+co*sx*0.62f,hz=c->p.z+co*2.3f-s*sx*0.62f; V3 hl=v3(hx,surf_y(hx,hz,c->p.y)+0.65f,hz); if(daylight<0.5f) glow_quad(hl,0.7f,RGBA(255,246,200,(int)(200*k))); float tx=c->p.x-s*2.34f+co*sx*0.68f,tz=c->p.z-co*2.34f-s*sx*0.68f; V3 tl=v3(tx,ground_y(tx,tz)+0.65f,tz); glow_quad(tl,0.5f,RGBA(255,40,40,(int)(170*(c->ai==AI_PLAYER&&p->held&B_SQUARE?1:0.5f)))); }
       if(c->ai==AI_COP){ int ph=((int)(tm*8))&1; V3 lb=v3(c->p.x,cg+1.9f,c->p.z); glow_quad(v3(lb.x+co*0.4f*(ph?1:-1),lb.y,lb.z-s*0.4f*(ph?1:-1)),1.6f,ph?RGBA(255,40,40,230):RGBA(70,110,255,230)); }
       gfx_blend(0); } }

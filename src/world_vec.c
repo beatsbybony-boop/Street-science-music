@@ -452,16 +452,10 @@ static void road_bins(void){
       for(int j=z0;j<=z1;j++)for(int i=x0;i<=x1;i++){ if(pass==0) rb_at[j*NRB+i]++; else rb_ix[--rb_at[j*NRB+i]]=(uint16_t)k; } }
     if(pass==0){ uint32_t sum=0; for(int i=0;i<NRB*NRB;i++){ sum+=rb_at[i]; rb_at[i]=sum; } rb_at[NRB*NRB]=sum; rb_ix=malloc(sum*sizeof*rb_ix); if(!rb_ix) return; } }
   rb_state=2; }
-/* the same corners are asked for over and over (six triangles meet at each), so remember recent answers */
-#define HC_N 8192
-static struct { float x,z,h; } hc[HC_N];
 static float road_level_at(float x,float z,float g);
 static float road_level(float x,float z,float g){
-  if(!rb_state){ road_bins(); for(int i=0;i<HC_N;i++) hc[i].x=-1.0e9f; }
-  if(rb_state!=2) return g;
-  uint32_t a,b; memcpy(&a,&x,4); memcpy(&b,&z,4); unsigned i=((a*2654435761u)^(b*2246822519u))>>19;
-  if(hc[i].x==x&&hc[i].z==z) return hc[i].h;
-  float h=road_level_at(x,z,g); hc[i].x=x; hc[i].z=z; hc[i].h=h; return h; }
+  if(!rb_state) road_bins();
+  return rb_state==2?road_level_at(x,z,g):g; }
 static float road_level_at(float x,float z,float g){
   if(x<0||z<0||x>=RB*NRB||z>=RB*NRB) return g;
   int c=(int)(z/RB)*NRB+(int)(x/RB); float sw=0,sh=0,most=0;
@@ -471,7 +465,17 @@ static float road_level_at(float x,float z,float g){
     sw+=wt; int k=rb_ix[q]*2; sh+=wt*(rb_h[k]+(rb_h[k+1]-rb_h[k])*t)*0.01f; if(in>most) most=in; }
   return sw>0?g+(sh/sw-g)*most:g; }
 /* the land: where a deck is barely off the ground it is banked up to meet it, and underpasses are dug out */
+/* The same corners are asked for over and over (six triangles meet at each), so remember recent answers. */
+#define HC_N 4096
+typedef struct { uint32_t x,z; float v; } Memo;
+static Memo memo_land[HC_N],memo_lift[HC_N];
+static inline Memo*memo_at(Memo*t,float x,float z,uint32_t*a,uint32_t*b){ memcpy(a,&x,4); memcpy(b,&z,4); return &t[((*a*2654435761u)^(*b*2246822519u))>>20]; }
+static float base_y_at(float x,float z);
 static float base_y(float x,float z){
+  uint32_t a,b; Memo*m=memo_at(memo_land,x,z,&a,&b);
+  if(m->x==a&&m->z==b&&(a|b)) return m->v;
+  float v=base_y_at(x,z); if(rb_state==2){ m->x=a; m->z=b; m->v=v; } return v; }
+static float base_y_at(float x,float z){
   float g=road_level(x,z,terrain_y(x,z)),h;
   if(deck_at(x,z,g,&h)&&h>g&&h-g<=2.2f) g=h;
   if(deck_cell(x,z)) for(int k=0;k<n_deck;k++){ const VBridge*br=&deck[k]; if((deck_join[k]&3)==3) continue;   /* ease the land into each free end */
@@ -502,9 +506,12 @@ const char *street_name_at(float x,float z){
 /* ================= meshes ================= */
 typedef struct { Vtx*v; int n,cap; int gnd,dev; float lift; } Bk;
 static Vtx bk_discard[6];
-static Vtx* bk_add(Bk*b,int k){ if(k>6) k=6; if(b->n+k>b->cap){ int nc=b->cap?b->cap*2:256; while(nc<b->n+k)nc*=2; Vtx*nv=realloc(b->v,nc*sizeof(Vtx)); if(!nv){ free(b->v); b->v=NULL; b->cap=0; b->n=0; return bk_discard; } b->v=nv; b->cap=nc; } Vtx*r=b->v+b->n; b->n+=k; return r; }
-static float curve_lift(float x,float z){ float h=base_y(x,z),d=5.0f;
-  float c=(gnd0(x+d,z)+gnd0(x-d,z)+gnd0(x,z+d)+gnd0(x,z-d))*0.25f-h; if(c<0)c=-c; c*=0.6f; return c>0.5f?0.5f:c; }
+static void build_yield(void);
+static Vtx* bk_add(Bk*b,int k){ if(k>6) k=6; { static unsigned n; if(!(++n&31)) build_yield(); } if(b->n+k>b->cap){ int nc=b->cap?b->cap*2:256; while(nc<b->n+k)nc*=2; Vtx*nv=realloc(b->v,nc*sizeof(Vtx)); if(!nv){ free(b->v); b->v=NULL; b->cap=0; b->n=0; return bk_discard; } b->v=nv; b->cap=nc; } Vtx*r=b->v+b->n; b->n+=k; return r; }
+static float curve_lift(float x,float z){ uint32_t a,b; Memo*m=memo_at(memo_lift,x,z,&a,&b);
+  if(m->x==a&&m->z==b&&(a|b)) return m->v;
+  float h=base_y(x,z),d=5.0f,c=(gnd0(x+d,z)+gnd0(x-d,z)+gnd0(x,z+d)+gnd0(x,z-d))*0.25f-h; if(c<0)c=-c; c*=0.6f; if(c>0.5f)c=0.5f;
+  if(rb_state==2){ m->x=a; m->z=b; m->v=c; } return c; }
 static int tri_deck; static float tri_ref;   /* set while laying a street that is carried on a bridge, with that bridge's height */
 static float tri_y(float x,float z){ float g=base_y(x,z); if(!tri_deck||!deck_cell(x,z)) return g;
   float near_=0,bd=4.0f,h,off; for(int k=0;k<n_deck;k++) if(deck_cover(k,x,z,&h,&off)&&fabsf(h-tri_ref)<bd){ bd=fabsf(h-tri_ref); near_=h; }   /* the deck this street is on */
@@ -1259,7 +1266,7 @@ static void seat_building(Scratch*c,const VBld*vb,const int*n0,int near){
   map_stone(&c->s[S_FOUND],n0[S_FOUND]); map_stone(&c->s[S_STEP],n0[S_STEP]); }
 /* A new square of town takes many milliseconds to build, so it is built a little at a time in the spare
    part of each frame. On the PSP the builder has its own thread, which runs only while the main thread waits for it. */
-static int job_slicing; static void build_yield(void);
+static int job_slicing;
 static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empty=0; n_ob=0;
   Scratch*c=&sc;
   for(int i=0;i<G_N;i++){ c->g[i].n=0; c->g[i].gnd=1; c->g[i].dev=i!=G_WATER; c->g[i].lift=i<=G_ROCK?0.0f:(i==G_WALK?0.07f:i==G_PAINT?0.15f:i==G_RAIL?0.11f:i==G_WATER?0.08f:0.11f); } for(int i=0;i<=S_N;i++)c->s[i].n=0;
@@ -1376,6 +1383,7 @@ static void job_step(unsigned us){ (void)us; job_run(); }
 static void world_build_slice(unsigned spare_us){
   if(!job.dst) return;
   if(job_urgent&&spare_us<12000) spare_us=12000;
+  { extern int world_missing; if(world_missing&&spare_us<4000) spare_us=4000; }
   job_step(spare_us);
   if(!job.done) return;
   Chunk*c=job.dst; int cell=job.cz*NCH+job.cx; job.dst=NULL;
@@ -1453,7 +1461,12 @@ void world_draw(V3 eye,V3 fwd,float tm){
 #define RAD_N 24
 static Vtx rv[900]; static int rn;
 static float rcx,rcy,rrad,rsy,rcs,rk; static V3 rctr; static float rnx[RAD_N],rny[RAD_N];
-static void rflush(void){ if(!rn) return; Vtx*v=gfx_alloc(rn); if(v){ memcpy(v,rv,rn*sizeof(Vtx)); gfx_tris(v,rn); } rn=0; }
+/* the streets on the dial are worked out every other frame and replayed in between */
+#define RKEEP 2700
+static Vtx rkeep[RKEEP]; static int nkeep,keep_ok,keep_age; static float keep_x,keep_y,keep_r;
+static void rflush(void){ if(!rn) return; Vtx*v=gfx_alloc(rn); if(v){ memcpy(v,rv,rn*sizeof(Vtx)); gfx_tris(v,rn); }
+  if(nkeep+rn<=RKEEP){ memcpy(rkeep+nkeep,rv,rn*sizeof(Vtx)); nkeep+=rn; } else keep_ok=0;
+  rn=0; }
 static void rpoly(const float(*in)[2],int n,uint32_t col){      /* screen-space convex polygon, clipped to the circle */
   float a[40][2],b[40][2]; if(n>8) return; int out=0; float x0=1e9f,x1=-1e9f,y0=1e9f,y1=-1e9f;
   for(int i=0;i<n;i++){ float x=in[i][0]-rcx,y=in[i][1]-rcy; a[i][0]=in[i][0]; a[i][1]=in[i][1]; if(x*x+y*y>rrad*rrad*0.96f) out=1; x0=fminf(x0,x); x1=fmaxf(x1,x); y0=fminf(y0,y); y1=fmaxf(y1,y); }
@@ -1482,7 +1495,10 @@ static void rgather(V3 at,float reach){
     for(int t=0;t<b->nt&&nrtri<RTRI_N;t++){ for(int k=0;k<3;k++){ V3 p=bpt(b,vbld_tri[(b->t+t)*3+k]); rtri[nrtri][k*2]=p.x; rtri[nrtri][k*2+1]=p.z; } nrtri++; } } }
 void world_radar(float cx,float cy,float rad,V3 ctr,float yaw,float range){
   if(!rnx[0]&&!rny[0]) for(int e=0;e<RAD_N;e++){ float t=6.28318f*(e+0.5f)/RAD_N; rnx[e]=cosf(t); rny[e]=sinf(t); }
-  rcx=cx; rcy=cy; rrad=rad; rsy=sinf(yaw); rcs=cosf(yaw); rk=rad/range; rctr=ctr; rn=0; gfx_tex(-1);
+  gfx_tex(-1);
+  if(keep_ok&&keep_age<1&&cx==keep_x&&cy==keep_y&&rad==keep_r){ keep_age++; Vtx*v=nkeep?gfx_alloc(nkeep):0; if(v){ memcpy(v,rkeep,nkeep*sizeof(Vtx)); gfx_tris(v,nkeep); } return; }
+  keep_ok=1; keep_age=0; nkeep=0; keep_x=cx; keep_y=cy; keep_r=rad;
+  rcx=cx; rcy=cy; rrad=rad; rsy=sinf(yaw); rcs=cosf(yaw); rk=rad/range; rctr=ctr; rn=0;
   if(fabsf(ctr.x-rat_x)>RSTEP||fabsf(ctr.z-rat_z)>RSTEP) rgather(ctr,range+RSTEP+4);
   /* water: two-pixel rows through each water outline that reaches the dial */
   for(int w=0;w<N_WPOLY;w++){ int n=wpoly[w][1]; if(n<3||n>16) continue; const uint16_t*xy=&wpoly_xy[wpoly[w][0]*2]; float s[16][2]; float x0=1e9f,x1=-1e9f,y0=1e9f,y1=-1e9f;

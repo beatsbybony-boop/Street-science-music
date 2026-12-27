@@ -64,11 +64,19 @@ void mesh_draw(const Mesh*m,const float*M,float amb,float tr,float tg,float tb){
   if(!m->n) return; Vtx*v=gfx_alloc(m->n); if(!v) return; gfx_model(M); gfx_tex(m->uv?(m->tex?m->tex-1:skin_tex):-1);
   /* dot(M*n,SUN) == dot(n,transpose(M)*SUN) */
   V3 ls=v3(M[0]*SUN.x+M[1]*SUN.y+M[2]*SUN.z, M[4]*SUN.x+M[5]*SUN.y+M[6]*SUN.z, M[8]*SUN.x+M[9]*SUN.y+M[10]*SUN.z);
-  for(int i=0;i<m->n;i++){ const int8_t*q=&m->nm[i*4]; float lam=(q[0]*ls.x+q[1]*ls.y+q[2]*ls.z)*(1.0f/127.0f); if(lam<0)lam=0; uint32_t c=m->c[i]; float sp=q[3]<0?-1.0f:q[3]*(1.0f/120.0f);
-    float k=amb+0.8f*lam, r=(c&255)*k*tr,g=((c>>8)&255)*k*tg,b=((c>>16)&255)*k*tb;
-    if(m->uv){ r=g=b=255*k; r*=tr; g*=tg; b*=tb; }
-    else if(sp<0){ r=(c&255);g=((c>>8)&255);b=((c>>16)&255); } else if(sp>0){ float s=sp*255*lam*lam*lam*lam; r+=s;g+=s;b+=s; }
-    v[i].x=m->p[i].x;v[i].y=m->p[i].y;v[i].z=m->p[i].z;if(m->uv){ v[i].u=m->uv[i*2]; v[i].v=m->uv[i*2+1]; } else v[i].u=v[i].v=0; v[i].col=RGBA(r>255?255:(int)r,g>255?255:(int)g,b>255?255:(int)b,255); }
+  /* Thousands of vertices are lit here every frame, so the work is done in whole numbers: the light on each
+     one is looked up from a small table of 33 brightness steps (scaled by 256). */
+  int lx=(int)(ls.x*256.0f),ly=(int)(ls.y*256.0f),lz=(int)(ls.z*256.0f);   /* dot with the int8 normal is then lambert*127*256 */
+  int fr[33],fg[33],fb[33],glint[33];
+  for(int s=0;s<33;s++){ float lam=s/32.0f,k=(amb+0.8f*lam)*256.0f; fr[s]=(int)(k*tr); fg[s]=(int)(k*tg); fb[s]=(int)(k*tb); glint[s]=(int)(lam*lam*lam*lam*255.0f/120.0f*256.0f); }
+  const int8_t*q=m->nm; const V3*p=m->p; const uint32_t*col=m->c;
+  if(m->uv){ for(int i=0;i<m->n;i++,q+=4){ int s=(q[0]*lx+q[1]*ly+q[2]*lz)>>10; s=s<0?0:s>32?32:s; int r=(255*fr[s])>>8,g=(255*fg[s])>>8,b=(255*fb[s])>>8;
+      v[i].u=m->uv[i*2]; v[i].v=m->uv[i*2+1]; v[i].col=RGBA(r>255?255:r,g>255?255:g,b>255?255:b,255); v[i].x=p[i].x; v[i].y=p[i].y; v[i].z=p[i].z; } }
+  else for(int i=0;i<m->n;i++,q+=4){ uint32_t c=col[i]; int r=c&255,g=(c>>8)&255,b=(c>>16)&255,sp=q[3];
+      if(sp>=0){ int s=(q[0]*lx+q[1]*ly+q[2]*lz)>>10; s=s<0?0:s>32?32:s; r=(r*fr[s])>>8; g=(g*fg[s])>>8; b=(b*fb[s])>>8;
+        if(sp>0){ int add=(sp*glint[s])>>8; r+=add; g+=add; b+=add; }
+        if(r>255)r=255; if(g>255)g=255; if(b>255)b=255; }   /* a negative gloss means the part lights itself */
+      v[i].u=v[i].v=0; v[i].col=RGBA(r,g,b,255); v[i].x=p[i].x; v[i].y=p[i].y; v[i].z=p[i].z; }
   gfx_tris(v,m->n); if(m->uv) gfx_tex(-1); }
 /* ---------------- humanoid (feet at y=0, faces +z) ---------------- */
 /* Lofted body parts: a stack of cross-section rings skinned into one smooth surface.
