@@ -476,6 +476,7 @@ static void racer_step(Car*c,float dt){
   c->v+=fmaxf(-18.0f*dt,fminf(9.0f*dt,top-c->v)); c->p.x+=sinf(c->yaw)*c->v*dt; c->p.z+=cosf(c->yaw)*c->v*dt; c->p.y=ground_y(c->p.x,c->p.z); c->spin+=c->v*dt*2.8f;
   { float pi_=0,ro=0; car_surface_attitude(c,&pi_,&ro); c->pitch=pi_; c->roll=ro; }
   oval_track(c->p,&c->shoot,&c->t); }
+static unsigned ai_turn;
 static void car_ai(Car*c,float dt){
   if(c->ai==AI_RACER){ racer_step(c,dt); return; }
   if(c->ai==AI_TRAFFIC){ V3 a=tilev(node_pos[c->na][0]/NODE_SUB,node_pos[c->na][1]/NODE_SUB),b=tilev(node_pos[c->nb][0]/NODE_SUB,node_pos[c->nb][1]/NODE_SUB); V3 ab=v3sub(b,a); float len=v3len(ab)+0.01f; V3 dir=v3mul(ab,1/len);
@@ -1227,7 +1228,10 @@ void game_frame(const Pad*p,float dt){
       if(p->pressed&B_TRI){ if(spot_near>=0&&fabsf(pc->v)<3) { open_trade(spot_near); } else if(fabsf(pc->v)<8){ pl.car=-1; pc->ai=AI_PARKED; pl.p=car_exit_pos(pc,1); pc->v=0; } } }
     if(pl.car>=0){ jump_h=0; aim_on=0; }
     /* world sim */ weapon_update(p,dt,pl.car<0);
-    PROF(PR_UPDATE); for(int i=0;i<N_CARS;i++){ if(!cars[i].used) continue; if(cars[i].ai==AI_WRECK){ cars[i].wreck_t+=dt; if(cars[i].wreck_t>15.0f){ cars[i].used=0; continue; } } if(cars[i].ai!=AI_PLAYER) car_ai(&cars[i],dt); } car_collisions(dt); PROF(PR_AI);
+    PROF(PR_UPDATE); for(int i=0;i<N_CARS;i++){ if(!cars[i].used) continue; if(cars[i].ai==AI_WRECK){ cars[i].wreck_t+=dt; if(cars[i].wreck_t>15.0f){ cars[i].used=0; continue; } } if(cars[i].ai==AI_PLAYER) continue;
+      /* traffic well away from the player takes its turn every other frame, with a double step */
+      if(cars[i].ai==AI_TRAFFIC){ float dx=cars[i].p.x-pl.p.x,dz=cars[i].p.z-pl.p.z; if(dx*dx+dz*dz>60.0f*60.0f){ if((i+ai_turn)&1) continue; car_ai(&cars[i],dt*2.0f); continue; } }
+      car_ai(&cars[i],dt); } ai_turn++; car_collisions(dt); PROF(PR_AI);
     for(int i=0;i<N_PEDS;i++) if(peds[i].used) ped_update(&peds[i],dt); PROF(PR_WALK);
     int tc=0,pcnt=0; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_TRAFFIC) tc++; for(int i=0;i<N_PEDS;i++) if(peds[i].used)pcnt++; float dens=0.4f+0.6f*(daylight>0.3f?1:0.4f); static unsigned turn; turn++; if(tc<(int)(11*dens)&&(turn&7)==0) spawn_traffic(ppos); if(pcnt<(int)(16*dens)&&(turn&3)==1) spawn_ped(ppos);
     PROF(PR_SPAWN);

@@ -236,12 +236,13 @@ static float road_level_at(float x,float z,float g){
 #define HC_N 4096
 typedef struct { uint32_t x,z; float v; } Memo;
 static Memo memo_land[HC_N],memo_lift[HC_N];
+static void build_yield(void);
 static inline Memo*memo_at(Memo*t,float x,float z,uint32_t*a,uint32_t*b){ memcpy(a,&x,4); memcpy(b,&z,4); return &t[((*a*2654435761u)^(*b*2246822519u))>>20]; }
 static float base_y_at(float x,float z);
 static float base_y(float x,float z){
   uint32_t a,b; Memo*m=memo_at(memo_land,x,z,&a,&b);
   if(m->x==a&&m->z==b&&(a|b)) return m->v;
-  float v=base_y_at(x,z); if(rb_state==2){ m->x=a; m->z=b; m->v=v; } return v; }
+  { static unsigned n; if(!(++n&7)) build_yield(); } float v=base_y_at(x,z); if(rb_state==2){ m->x=a; m->z=b; m->v=v; } return v; }
 static float base_y_at(float x,float z){
   float g=road_level(x,z,terrain_y(x,z)),h;
   if(deck_at(x,z,g,&h)&&h>g&&h-g<=2.2f) g=h;
@@ -274,7 +275,7 @@ const char *street_name_at(float x,float z){
 typedef struct { Vtx*v; int n,cap; int gnd,dev; float lift; } Bk;
 static Vtx bk_discard[6];
 static void build_yield(void);
-static Vtx* bk_add(Bk*b,int k){ if(k>6) k=6; { static unsigned n; if(!(++n&31)) build_yield(); } if(b->n+k>b->cap){ int nc=b->cap?b->cap*2:256; while(nc<b->n+k)nc*=2; Vtx*nv=realloc(b->v,nc*sizeof(Vtx)); if(!nv){ free(b->v); b->v=NULL; b->cap=0; b->n=0; return bk_discard; } b->v=nv; b->cap=nc; } Vtx*r=b->v+b->n; b->n+=k; return r; }
+static Vtx* bk_add(Bk*b,int k){ if(k>6) k=6; { static unsigned n; if(!(++n&7)) build_yield(); } if(b->n+k>b->cap){ int nc=b->cap?b->cap*2:256; while(nc<b->n+k)nc*=2; Vtx*nv=realloc(b->v,nc*sizeof(Vtx)); if(!nv){ free(b->v); b->v=NULL; b->cap=0; b->n=0; return bk_discard; } b->v=nv; b->cap=nc; } Vtx*r=b->v+b->n; b->n+=k; return r; }
 static float curve_lift(float x,float z){ uint32_t a,b; Memo*m=memo_at(memo_lift,x,z,&a,&b);
   if(m->x==a&&m->z==b&&(a|b)) return m->v;
   float h=base_y(x,z),d=5.0f,c=(gnd0(x+d,z)+gnd0(x-d,z)+gnd0(x,z+d)+gnd0(x,z-d))*0.25f-h; if(c<0)c=-c; c*=0.6f; if(c>0.5f)c=0.5f;
@@ -1073,15 +1074,16 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empt
       tri_deck=on_deck(p->ax,p->az,p->bx,p->bz,&tri_ref);
       strip(&c->g[G_WALK],p,-w-0.14f,0.14f,curb,0.3f,step,0,len); strip(&c->g[G_WALK],p,w+0.14f,0.14f,curb,0.3f,step,0,len); }
     tri_deck=0;
-    build_fillets(c,cx,cz);
+    build_yield(); build_fillets(c,cx,cz); build_yield();
     for(int i=0;i<N_XING;i++) if((int)(vxing[i].x*MAP_U/CH)==cx&&(int)(vxing[i].z*MAP_U/CH)==cz) { build_yield(); build_xing(c,&vxing[i]); } }
   /* West Market Street frontage of the Coleman House and its neighbours: the sidewalk runs right up to the wall */
   { const float H=MAP_W*TS*0.5f; Piece a={0}; a.ax=H-42.2f; a.az=H+85.5f; a.bx=H+0.1f; a.bz=H+50.7f;
     if((int)((a.ax+a.bx)*0.5f/CH)==cx&&(int)((a.az+a.bz)*0.5f/CH)==cz) strip(&c->g[G_WALK],&a,-2.6f,2.9f,lit(232,228,218,1),0.3f,step,0,55.0f); }
-  if(near) build_props(c,cx,cz);
+  build_yield(); if(near) build_props(c,cx,cz);
+  build_yield();
   for(int b=ch_bld[cz][cx];b>=0;b=bld_next[b]){ build_yield(); const VBld*vb=&vbld[b]; int n0[S_N+1]; for(int i=0;i<=S_N;i++) n0[i]=c->s[i].n;
     stoop.on=0; stoop_score=0; build_building(c,vb,near);
-    seat_building(c,vb,n0,near); }
+    build_yield(); seat_building(c,vb,n0,near); }
   for(int k=0;k<n_deck;k++){ build_yield(); const VBridge*br=&deck[k]; float mx=(br->ax+br->bx)*0.5f,mz=(br->az+br->bz)*0.5f; if((int)(mx/CH)!=cx||(int)(mz/CH)!=cz) continue;
     float dx=br->bx-br->ax,dz=br->bz-br->az,len=sqrtf(dx*dx+dz*dz); if(len<0.5f) continue; dx/=len; dz/=len;
     int m=(int)(len/5.0f)+1; uint32_t cc=lit(176,174,168,0.95f),cd=lit(140,138,132,1),ct=lit(196,194,188,1),under=lit(96,94,90,1),top=lit(120,118,116,1);
@@ -1109,6 +1111,7 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empt
       if(clear) box(bk,br->ax,(g+y-0.7f)*0.5f,br->az,1.0f,(y-0.7f-g)*0.5f,1.0f,cd,cc); } }
   if(cx==(int)(MONU_X/CH)&&cz==(int)(MONU_Z/CH)){ int n0[S_N+1]; for(int i=0;i<=S_N;i++) n0[i]=c->s[i].n; build_monument(c);
     float g=ground_y(MONU_X,MONU_Z); for(int i=0;i<=S_N;i++) for(int k=n0[i];k<c->s[i].n;k++) c->s[i].v[k].y+=g; }
+  build_yield();
   /* copy into one block */
   int total=0; for(int i=0;i<NBK;i++){ const Bk*k=i<G_N?&c->g[i]:&c->s[i-G_N]; total+=k->n; }
   cache_bytes-=dst->total; free(dst->buf); dst->buf=NULL; dst->total=0; memset(dst->cnt,0,sizeof dst->cnt);
