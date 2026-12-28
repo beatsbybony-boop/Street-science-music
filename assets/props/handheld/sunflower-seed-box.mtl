@@ -1,0 +1,17 @@
+newmtl carton
+Kd 0.72 0.58 0.36
+
+newmtl panel
+Kd 0.91 0.84 0.63
+
+newmtl gold
+Kd 0.88 0.57 0.10
+
+newmtl green
+Kd 0.16 0.28 0.12
+
+newmtl seed_dark
+Kd 0.20 0.12 0.06
+
+newmtl petal
+Kd 0.94 0.68 0.12
