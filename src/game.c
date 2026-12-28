@@ -637,10 +637,14 @@ static void ped_update(Ped*p,float dt){
   int okt=0; if(tx>=0&&ty>=0&&tx<MAP_W&&ty<MAP_H){ int tg=MAP_GROUND(tx,ty); okt=tile_walk(tx,ty)||(tile_road(tx,ty)&&(tg==T_XWALK_H||tg==T_XWALK_V))||(tg==T_GRASS&&!MAP_HT(tx,ty)); } world_probe(p->p.y); int no=!okt||solid_at(nx,nz); world_probe(1.0e9f); if(no){ p->yaw+=2.0f+RF(); } else { p->p.x=nx;p->p.z=nz; p->p.y=surf_y(nx,nz,p->p.y);} p->walk+=sp*dt*3.2f;
   if(!p->keep&&v3len(v3sub(p->p,pl.p))>90) p->used=0; }
 /* ---------- player ---------- */
+static const uint16_t dutch_at[2]={1204,1309}; static uint16_t dutchm[2];   /* Dutch's place, by the garages just up from Bony's (about 80 m) */
 static uint16_t spotm[6][2], svcm[5][2]; /* marker/interaction points moved off the roadway onto the nearest sidewalk */
+static int dutch_waiting(void);
+static void scene_play(int ch);
+static V3 dutch_pos(void);
 static void snap_point(const uint16_t*in,uint16_t*out){ int x=in[0],y=in[1]; out[0]=in[0]; out[1]=in[1]; if(!tile_road(x,y)&&tile_walk(x,y)) return;
   for(int r=1;r<=14;r++){ int bx=-1,by=-1,bd=1<<30; for(int dy=-r;dy<=r;dy++)for(int dx=-r;dx<=r;dx++){ if(abs(dx)!=r&&abs(dy)!=r) continue; int tx=x+dx,ty=y+dy; if(tx<0||ty<0||tx>=MAP_W||ty>=MAP_H) continue; if(!tile_walk(tx,ty)||tile_road(tx,ty)||MAP_HT(tx,ty)) continue; int d=dx*dx+dy*dy; if(d<bd){ bd=d; bx=tx; by=ty; } } if(bx>=0){ out[0]=bx; out[1]=by; return; } } }
-static void snap_init(void){ for(int i=0;i<6;i++) snap_point(spot_pos[i],spotm[i]); for(int i=0;i<5;i++) snap_point(svc_pos[i],svcm[i]); }
+static void snap_init(void){ for(int i=0;i<6;i++) snap_point(spot_pos[i],spotm[i]); for(int i=0;i<5;i++) snap_point(svc_pos[i],svcm[i]); dutchm[0]=dutch_at[0]; dutchm[1]=dutch_at[1]; }   /* picked by hand: a house front with a clear yard */
 static V3 house_pos(void){ return tilev(svc_pos[3][0]+0.5f,svc_pos[3][1]+2.5f); }
 static void respawn(V3 at){ pl.p=at; pl.car=-1; pl.hp=100; pl.dead=0; heat=0; for(int i=0;i<N_CARS;i++) if(cars[i].ai==AI_COP) cars[i].used=0; }
 static void roll_prices(void){ for(int s=0;s<6;s++)for(int g=0;g<N_GOODS;g++){ int p=glo[g]+R()%(ghi[g]-glo[g]+1); p=p*gbias[s][g]/100; G.price[s][g]=R()%100<16?0:p; } }
@@ -775,6 +779,7 @@ static void draw_radar(float cx,float cy,float rad,float yaw){
   if(!ms.act) for(int j=0;j<MT_N-MT_SHOP;j++){ V3 p=job_pos(job_at[j]); BLIP(p.x,p.z,RGBA(255,130,30,255),5) }
   if(ms.act&&ms.type==MT_OVAL) for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_RACER) BLIP(cars[i].p.x,cars[i].p.z,RGBA(255,90,90,255),4)
   if(ms.act&&ms.type!=MT_EVADE&&ms.type!=MT_OVAL){ V3 mt_=ms.type==MT_KILL||(ms.type==MT_FARE&&ms.stage==0)?peds[ms.tgt].p:ms.type==MT_CAR&&ms.stage==0?cars[ms.tgt].p:ms.pt[ms.stage<ms.n?ms.stage:ms.n-1]; BLIP(mt_.x,mt_.z,RGBA(60,230,255,255),6) }
+  if(dutch_waiting()) BLIP(dutchm[0]*TS+TS/2,dutchm[1]*TS+TS/2,RGBA(230,90,230,255),5)
   for(int s=0;s<5;s++) if(s==3||s==4||s==2) BLIP(svcm[s][0]*TS+TS/2,svcm[s][1]*TS+TS/2,s==2?RGBA(240,240,240,255):RGBA(90,230,120,255),4)
   for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_COP) BLIP(cars[i].p.x,cars[i].p.z,(((int)(gtime*60))&2)?RGBA(70,110,255,255):RGBA(255,50,50,255),4)
   { /* north marker: world -z maps to screen */ float dxn=0,dzn=-1; float sxx=(-cy2*dxn+sy*dzn)/range*rad,syy=-(sy*dxn+cy2*dzn)/range*rad; float dd=sqrtf(sxx*sxx+syy*syy); if(dd>0.01f){ sxx=sxx/dd*(rad-8); syy=syy/dd*(rad-8); } draw_text((int)(cx+sxx-3),(int)(cy+syy-5),"N",RGBA(255,255,255,255),1); }
@@ -831,6 +836,7 @@ static void do_cheat_input(const Pad*p){
     if(!strcmp(cheat_buf,"JABRONI")){ cheat_guns=!cheat_guns; say(cheat_guns?"CHEAT: UNLIMITED GUNS ON":"CHEAT: UNLIMITED GUNS OFF"); }
     else if(!strcmp(cheat_buf,"SKAB")){ cheat_nowanted=!cheat_nowanted; say(cheat_nowanted?"CHEAT: NO WANTED LEVEL ON":"CHEAT: NO WANTED LEVEL OFF"); }
     else if(!strcmp(cheat_buf,"MOUSE")){ scene_start(); return; }
+    else if(!strcmp(cheat_buf,"DUTCH")){ scene_play(2); return; }
     else if(!strcmp(cheat_buf,"TIMMY")){ cheat_god=!cheat_god; say(cheat_god?"CHEAT: UNLIMITED LIVES ON":"CHEAT: UNLIMITED LIVES OFF"); }
     else say("UNKNOWN CODE"); } }
 static void draw_cheat(void){ draw_rect(0,0,SCR_W,SCR_H,RGBA(8,10,24,200)); draw_rect(60,50,360,160,RGBA(22,26,52,240)); draw_rect(60,50,360,22,RGBA(190,150,30,255));
@@ -1039,10 +1045,11 @@ static void mission_hud(void){
 void game_open_menu(void){ state=5; menu_sel=0; menu_story=0; menu_pw=0; }
 static void scene_start(void);
 static int scene_seen(void);
+static void story_reset(void);
 static void new_run(int free_){
   freeroam=free_; ms.act=0; ms_next=0; G.day=1; G.cash=free_?5000:2000; G.debt=free_?0:5500; G.ended=0; memset(G.inv,0,sizeof G.inv); memset(G.wh,0,sizeof G.wh); memset(G.wa,0,sizeof G.wa); cur_w=W_FIST; G.last_spot=-1;
   roll_prices(); respawn(house_pos()); pl.yaw=cam_yaw=3.14159f; msg_t=0; banner_t=0; busted_t=0; paused=0; menu_story=0; state=0;
-  if(free_) say_lines("FREE ROAM","NO DEBT. NO CLOCK. THE TOWN IS YOURS.",NULL); else scene_start(); }
+  if(free_) say_lines("FREE ROAM","NO DEBT. NO CLOCK. THE TOWN IS YOURS.",NULL); else { story_reset(); scene_start(); } }
 static void do_menu_input(const Pad*p,float dt){ cam_yaw+=dt*0.12f;
   if(menu_story){ /* STORY MODE with a save on the card: carry on, or start over */
     if(p->pressed&(B_UP|B_DOWN)) menu_sel^=1;
@@ -1063,14 +1070,20 @@ static const uint32_t map_pal[256] __attribute__((aligned(16)))={ RGBA(20,24,34,
 static int map_tex=-1, map_zoom, map_sel, pause_sel; static float map_cx=MAP_W*TS*0.5f, map_cz=MAP_H*TS*0.5f, map_step; static float map_hx=-1, map_hz, map_hs;
 static const float MAP_SPAN[3]={MAP_W*TS,1700.0f,520.0f};
 static int map_class(int x,int y){ if(x<0||y<0||x>=MAP_W||y>=MAP_H) return 0; if(MAP_HT(x,y)) return 4; if(tile_road(x,y)) return 6; if(tile_water(x,y)) return 5; int gg=MAP_GROUND(x,y); if(gg==T_GRASS||gg==T_PARK||gg==T_TURF_A||gg==T_TURF_B) return 2; if(gg==T_RAIL) return 3; return 1; }
-static void map_paint(float x0,float z0,float span){   /* each pixel takes the most telling thing under it: road, water, rail, building, grass */
+static void map_paint(float x0,float z0,float span,int j0,int j1){   /* each pixel takes the most telling thing under it: road, water, rail, building, grass */
   float px=span/MAP_TEX; int n=(int)(px/TS+0.5f); if(n<1) n=1; if(n>4) n=4;
-  for(int j=0;j<MAP_TEX;j++)for(int i=0;i<MAP_TEX;i++){ int best=0; for(int b=0;b<n;b++)for(int a=0;a<n;a++){ int c=map_class((int)((x0+(i+(a+0.5f)/n)*px)/TS),(int)((z0+(j+(b+0.5f)/n)*px)/TS)); if(c>best) best=c; } map_px[j*MAP_TEX+i]=(uint8_t)best; } }
+  for(int j=j0;j<j1;j++)for(int i=0;i<MAP_TEX;i++){ int best=0; for(int b=0;b<n;b++)for(int a=0;a<n;a++){ int c=map_class((int)((x0+(i+(a+0.5f)/n)*px)/TS),(int)((z0+(j+(b+0.5f)/n)*px)/TS)); if(c>best) best=c; } map_px[j*MAP_TEX+i]=(uint8_t)best; } }
 /* the view, kept inside the world */
 static void map_view(float*x0,float*z0,float*span){ float s=MAP_SPAN[map_zoom], lim=MAP_W*TS-s; float a=map_cx-s*0.5f,b=map_cz-s*0.5f; if(a<0)a=0; if(a>lim)a=lim; if(b<0)b=0; if(b>lim)b=lim; *x0=a; *z0=b; *span=s; }
 static void map_close(void){ free(map_px); map_px=NULL; state=0; }
-static void map_refresh(void){ float x0,z0,s; map_view(&x0,&z0,&s); if(map_px&&x0==map_hx&&z0==map_hz&&s==map_hs) return;
-  if(!map_px){ while(!(map_px=memalign(16,MAP_TEX*MAP_TEX))) if(!world_drop_chunk()) return; } map_paint(x0,z0,s); map_hx=x0; map_hz=z0; map_hs=s;
+/* the whole town is a million squares to look at: paint it a few rows a frame so nothing freezes */
+#define MAP_ROWS 8
+static int map_row;
+static void map_refresh(void){ float x0,z0,s; map_view(&x0,&z0,&s); int moved=!map_px||x0!=map_hx||z0!=map_hz||s!=map_hs;
+  if(!map_px){ while(!(map_px=memalign(16,MAP_TEX*MAP_TEX))) if(!world_drop_chunk()) return; }
+  if(moved){ map_hx=x0; map_hz=z0; map_hs=s; map_row=0; memset(map_px,0,MAP_TEX*MAP_TEX); }
+  else if(map_row>=MAP_TEX) return;
+  int j1=map_row+MAP_ROWS; if(j1>MAP_TEX) j1=MAP_TEX; map_paint(x0,z0,s,map_row,j1); map_row=j1;
   if(map_tex<0) map_tex=gfx_tex_static8(MAP_TEX,MAP_TEX,map_px,map_pal); else gfx_tex_update8(map_tex,map_px,map_pal); }
 typedef struct { const char*name; V3 p; uint32_t col; } MapMark;
 static int map_marks(MapMark*m){
@@ -1082,6 +1095,7 @@ static int map_marks(MapMark*m){
   for(int s=0;s<6;s++) if(strcmp(spot_name[s],"MIDDLE ROAD SPEEDWAY")) MARK(spot_name[s],TILE(spotm[s]),deal)
   MARK("BODY SHOP JOBS",TILE(svcm[1]),RGBA(80,160,255,255))
   for(int j=0;j<MT_N-MT_SHOP;j++){ static const char*const jn[MT_N-MT_SHOP]={"TAXI FARES","LUNCH RUN","HANDLE WITH CARE","SPEEDWAY RACES"}; MARK(jn[j],job_pos(job_at[j]),job) }
+  if(dutch_waiting()) MARK("DUTCH'S PLACE",TILE(dutchm),RGBA(230,90,230,255))
   MARK("BONY'S HOUSE",TILE(svcm[3]),safe)
   MARK("BONY'S GARAGE",TILE(svcm[4]),safe)
   MARK("HOSPITAL",TILE(svcm[2]),RGBA(240,240,240,255))
@@ -1216,6 +1230,7 @@ void game_frame(const Pad*p,float dt){
       if(fabsf(turn)>0.3f){ cam_hold=1.2f; cam_back=0; } else if(cam_hold>0) cam_hold-=dt;
       if(cam_back>0){ cam_back-=dt; float d=pl.yaw-cam_yaw; while(d>3.14159f)d-=6.2831853f; while(d<-3.14159f)d+=6.2831853f; cam_yaw+=d*fminf(1.0f,dt*10.0f); } }
     { float ry=(look&&pl.car<0)?p->ly:p->rs?p->ry:0, want=ry<-0.25f?-ry*7.0f:ry>0.25f?-ry*2.0f:0; cam_tilt+=(want-cam_tilt)*fminf(1.0f,dt*5.0f); }   /* up/down: look at the rooftops */
+    if(dutch_waiting()&&!ms.act&&pl.car<0&&heat<1&&v3len(v3sub(pl.p,dutch_pos()))<3.0f){ scene_play(2); return; }
     int took=0; if(!ms.act&&pl.car<0&&(p->pressed&B_TRI)){ int j=job_here(); if(v3len(v3sub(pl.p,ms_shop()))<5.0f){ ms_start(); took=1; } else if(j>=0){ job_start(j); took=1; } }
     spot_near=-1; for(int s=0;s<6;s++){ float dx=(spotm[s][0]+0.5f)*TS-ppos.x,dz=(spotm[s][1]+0.5f)*TS-ppos.z; if(dx*dx+dz*dz<5.0f*5.0f) spot_near=s; }
     if(!pc){ /* on foot */ float mx=p->lx,my=-p->ly; float mag=sqrtf(mx*mx+my*my); if(mag>1)mag=1; if(look){ mx=0; mag=fabsf(my); if(mag>1)mag=1; } aim_update(p);   /* with L held the stick steers the camera, and you can keep running */ V3 f=v3(sinf(cam_yaw),0,cosf(cam_yaw)),rt=v3(-cosf(cam_yaw),0,sinf(cam_yaw));
@@ -1330,6 +1345,7 @@ void game_frame(const Pad*p,float dt){
   gfx_model(I);   /* the prop loops above leave their own transform behind */
   /* markers */ for(int s=0;s<6;s++){ float mx=(spotm[s][0]+0.5f)*TS,mz=(spotm[s][1]+0.5f)*TS; V3 mp=v3(mx,ground_y(mx,mz)+0.1f,mz); if(v3len(v3sub(mp,eye))<200) draw_marker(mp,tm,RGBA(255,210,40,255)); }
   float hx=(svcm[3][0]+0.5f)*TS,hz=(svcm[3][1]+0.5f)*TS; V3 hp_=v3(hx,ground_y(hx,hz)+0.1f,hz); draw_marker(hp_,tm,RGBA(60,230,120,255)); mission_markers(tm);
+  if(dutch_waiting()){ V3 d=dutch_pos(); if(v3len(v3sub(d,eye))<200) draw_marker(v3(d.x,d.y+0.1f,d.z),tm,RGBA(230,90,230,255)); }
   PROF(PR_ENT); /* cars */ for(int i=0;i<N_CARS;i++){ Car*c=&cars[i]; if(!c->used) continue; float dx=c->p.x-eye.x,dz=c->p.z-eye.z; float d2=dx*dx+dz*dz; if(d2>130*130) continue; if(!in_view(dx,dz,fw,6)) continue;
     float car_ground=surf_y(c->p.x,c->p.z,c->p.y); draw_blob_shadow(v3(c->p.x,car_ground,c->p.z),3.1f,0.45f); V3 pp=c->p; pp.y=car_ground; draw_car(c->mdl>=MDL_SPRINT?((c->ai==AI_PLAYER||d2<13*13)?&spr[c->mdl-MDL_SPRINT]:&spr_far[c->mdl-MDL_SPRINT]):d2<24*24?&models[c->mdl]:&models_far[c->mdl],pp,c->yaw,c->roll,c->pitch,c->spin,c->steer,amb,0,0);
     if(daylight<0.5f||c->ai==AI_COP){ float k=c->ai==AI_COP?1:(0.5f-daylight)*2; float s=sinf(c->yaw),co=cosf(c->yaw),cg=surf_y(c->p.x,c->p.z,c->p.y); gfx_blend(1); for(int sx=-1;sx<=1;sx+=2){ float hx=c->p.x+s*2.3f+co*sx*0.62f,hz=c->p.z+co*2.3f-s*sx*0.62f; V3 hl=v3(hx,surf_y(hx,hz,c->p.y)+0.65f,hz); if(daylight<0.5f) glow_quad(hl,0.7f,RGBA(255,246,200,(int)(200*k))); float tx=c->p.x-s*2.34f+co*sx*0.68f,tz=c->p.z-co*2.34f-s*sx*0.68f; V3 tl=v3(tx,ground_y(tx,tz)+0.65f,tz); glow_quad(tl,0.5f,RGBA(255,40,40,(int)(170*(c->ai==AI_PLAYER&&p->held&B_SQUARE?1:0.5f)))); }
@@ -1392,3 +1408,4 @@ void game_frame(const Pad*p,float dt){
   gfx_end(); }
 
 void game_debug_scene(void){ scene_start(); }
+void game_debug_scene2(void){ scene_play(2); }

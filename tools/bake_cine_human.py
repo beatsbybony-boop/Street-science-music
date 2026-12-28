@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Bakes a cut-scene person (mouse or bony): a MakeHuman body (CC0) posed with CMU motion capture
+"""Bakes a cut-scene person (mouse, bony or dutch): a MakeHuman body (CC0) posed with CMU motion capture
 (no usage restrictions) into src/cine_data.c.  Usage: bake_cine_human.py MPFB2_DIR BVH_DIR WHO"""
 import sys, gzip, heapq, json, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 MH, BV, WHO = sys.argv[1], sys.argv[2], sys.argv[3]
 #            height, heavy, muscular, how much to thicken
-BUILD = {'mouse': (1.92, 0.75, 0.25, 1.0), 'bony': (1.80, 0.45, 0.35, 0.45)}
+BUILD = {'mouse': (1.92, 0.75, 0.25, 1.0), 'bony': (1.80, 0.45, 0.35, 0.45), 'dutch': (1.74, 0.30, 0.25, 0.35)}
+DUTCH = WHO == 'dutch'   # Bill's old crew chief: grey stubble, seed-company cap, tan work shirt
 HEIGHT, HEAVY, MUSCLE, THICK = BUILD[WHO]
 D = MH + '/src/mpfb/data/'
 V = []; F = {}; g = None
@@ -164,34 +165,46 @@ ey = J['l-eye']; ex_u, ey_v = huv(ey)
 brow_v = ey_v - 8; mouth_v = ey_v + 30; nose_v = ey_v + 16; chin_v = ey_v + 42
 SK = (196, 148, 122)
 # hair: cropped, receding, with a full dark beard
-hair = (44, 30, 22)
+hair = (150, 148, 142) if DUTCH else (44, 30, 22)
+beard = (128, 122, 114) if DUTCH else (58, 40, 30)
+brow = (112, 108, 102) if DUTCH else (40, 27, 20)
 for x in range(256 // 2):
     a = (x - 16) / 96 * 2 * np.pi - np.pi; a = (a + np.pi) % (2 * np.pi) - np.pi; f = abs(a)
     hairline = (ey_v - 27) if f < 0.75 else (ey_v - 14) if f < 1.5 else (ey_v + 18)
     for y in range(int(max(hairline, 0))): A.putpixel((x, y), hair)
     if f < 1.45:                                                         # beard from the sideburn to under the chin
         for y in range(int(ey_v + 12 + (f < 0.9) * 13 + (f < 0.28) * 8), 128):
-            if not (f < 0.36 and mouth_v - 3 < y < mouth_v + 4): A.putpixel((x, y), (58, 40, 30))
+            if not (f < 0.36 and mouth_v - 3 < y < mouth_v + 4): A.putpixel((x, y), beard)
 for s in (-1, 1):
     cx = 64 + s * (ex_u - 64)
     d.ellipse([cx - 7, ey_v - 4, cx + 7, ey_v + 5], fill=(170, 118, 98))       # socket shade
-    d.line([cx - 7, brow_v + (1 if s < 0 else 0), cx + 7, brow_v - 1], fill=(40, 27, 20), width=3)
+    d.line([cx - 7, brow_v + (1 if s < 0 else 0), cx + 7, brow_v - 1], fill=brow, width=3)
 d.line([61, ey_v + 2, 60, nose_v], fill=(166, 112, 92)); d.ellipse([58, nose_v - 2, 70, nose_v + 4], fill=(184, 126, 106))
 d.ellipse([57, mouth_v - 2, 71, mouth_v + 3], fill=(150, 80, 74)); d.line([57, mouth_v, 71, mouth_v], fill=(84, 40, 36))
-d.ellipse([54, mouth_v - 6, 74, mouth_v - 2], fill=(52, 36, 27))                # moustache
+d.ellipse([54, mouth_v - 6, 74, mouth_v - 2], fill=beard if DUTCH else (52, 36, 27))   # moustache
+if DUTCH:
+    for x in range(128):                                                 # cap pulled low, bill over the eyes
+        a = (x - 16) / 96 * 2 * np.pi - np.pi; a = (a + np.pi) % (2 * np.pi) - np.pi
+        for y in range(int(ey_v - 17)): A.putpixel((x, y), (52, 92, 58))
+        for y in range(int(ey_v - 17), int(ey_v - 11)):
+            if abs(a) < 1.0: A.putpixel((x, y), (30, 52, 34))
+    d.rectangle([56, int(ey_v - 30), 72, int(ey_v - 21)], fill=(226, 208, 120))
+    d.line([50, nose_v + 6, 56, mouth_v - 2], fill=(150, 100, 82)); d.line([78, nose_v + 6, 72, mouth_v - 2], fill=(150, 100, 82))
 for cx in (16 + 24, 16 + 72): d.ellipse([cx - 4, ey_v - 2, cx + 4, ey_v + 16], fill=(184, 130, 108))  # ears
 def speckle(box, amt):
     a = np.array(A.crop(box)).astype(int); a += rng.integers(-amt, amt + 1, a.shape[:2])[..., None]
     A.paste(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)), box[:2])
 # shirt: burgundy bowling shirt, two cream panels, open collar, buttons
-sh = (112, 30, 40); d.rectangle([128, 0, 255, 127], fill=sh)
+sh = (150, 122, 82) if DUTCH else (112, 30, 40); d.rectangle([128, 0, 255, 127], fill=sh)
 for cx in (128 + 64 - 17, 128 + 64 + 17):
-    d.rectangle([cx - 5, 0, cx + 5, 127], fill=(214, 200, 168)); d.line([cx - 7, 0, cx - 7, 127], fill=(30, 22, 24))
+    if DUTCH: d.rectangle([cx - 8, 34, cx + 8, 52], fill=(134, 108, 70), outline=(92, 72, 46))   # flap pockets
+    else: d.rectangle([cx - 5, 0, cx + 5, 127], fill=(214, 200, 168)); d.line([cx - 7, 0, cx - 7, 127], fill=(30, 22, 24))
+collar = (104, 82, 52) if DUTCH else (72, 18, 26)
 d.polygon([(184, 0), (200, 0), (192, 17)], fill=SK)                                 # open neck
-d.line([184, 0, 192, 18], fill=(72, 18, 26), width=3); d.line([200, 0, 192, 18], fill=(72, 18, 26), width=3)
-d.line([192, 18, 192, 127], fill=(60, 14, 22), width=2)
+d.line([184, 0, 192, 18], fill=collar, width=3); d.line([200, 0, 192, 18], fill=collar, width=3)
+d.line([192, 18, 192, 127], fill=collar, width=2)
 for y in range(40, 124, 17): d.ellipse([190, y, 195, y + 5], fill=(232, 226, 210))
-d.ellipse([206, 40, 209, 43], fill=(214, 172, 60)); d.line([200, 33, 214, 33], fill=(214, 172, 60))  # gold chain glint and pocket
+if not DUTCH: d.ellipse([206, 40, 209, 43], fill=(214, 172, 60)); d.line([200, 33, 214, 33], fill=(214, 172, 60))  # gold chain glint and pocket
 # trousers
 d.rectangle([0, 128, 127, 255], fill=(52, 60, 82)); d.rectangle([0, 128, 127, 138], fill=(34, 24, 18)); d.rectangle([58, 129, 70, 137], fill=(196, 172, 100))
 for x in (32, 64, 96): d.line([x, 139, x, 255], fill=(38, 44, 62))
@@ -199,7 +212,7 @@ d.rectangle([128, 128, 191, 191], fill=SK)                                      
 d.rectangle([128, 192, 191, 255], fill=(40, 30, 26)); d.rectangle([128, 244, 191, 255], fill=(180, 170, 150))   # shoe, sole
 d.rectangle([192, 128, 255, 191], fill=(226, 222, 216)); d.ellipse([214, 150, 234, 170], fill=(92, 62, 38)); d.ellipse([220, 156, 228, 164], fill=(16, 10, 8))  # eye
 d.rectangle([192, 192, 255, 255], fill=sh)                                          # sleeve
-d.rectangle([192, 236, 255, 255], fill=(214, 200, 168))
+d.rectangle([192, 236, 255, 255], fill=collar if DUTCH else (214, 200, 168))
 for box, a in [((0, 0, 128, 128), 6), ((128, 0, 256, 128), 5), ((0, 128, 128, 256), 9), ((128, 128, 192, 192), 7)]: speckle(box, a)
 ylo, yhi = J['pelvis'][1] + 0.02, J['neck'][1] + 0.02
 def above(p): return p[1] - (J['neck'][1] - 0.005 - 0.35 * (p[2] - J['neck'][2]))   # dips toward the front
@@ -345,6 +358,9 @@ def quat(R):
 CLIPS = [('IDLE', clip('18_08.bvh', 4, 'calm')), ('TALK', clip('18_08.bvh', 5, 0.7)), ('BIG', clip('18_10.bvh', 5, 0.75)), ('LISTEN', clip('19_08.bvh', 5, 0.35))]
 # a painted replacement (same layout, any square size) takes over when present
 import os
+if DUTCH:   # the flat paint as it stands, for whoever draws the real texture
+    T = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'characters', WHO)
+    os.makedirs(T, exist_ok=True); A.resize((1024, 1024)).save(os.path.join(T, WHO + '_template.png'))
 OWN = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'characters', WHO, WHO + '_atlas.png')
 print('landmarks ey_v %.1f ex_u %.1f nose_v %.1f mouth_v %.1f chin_v %.1f brow_v %.1f' % (ey_v, ex_u, nose_v, mouth_v, chin_v, brow_v))
 if os.path.exists(OWN): A = Image.open(OWN).convert('RGB').resize((256, 256), Image.LANCZOS); print('using painted atlas')

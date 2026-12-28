@@ -74,6 +74,7 @@ int main(int argc, char **argv) {
       if (frame == 3599) printf("FAST DRIVE: %d of %d frames had a block missing, %d within 120 m, most %d\n", late, frame-60, late_near, most);
     }
     if (AUTOTEST == 11 && frame == 3) { extern int cine_hi; printf("CINE detail %s\n", cine_hi ? "high" : "low"); game_debug_scene(); }
+    if (AUTOTEST == 11 && frame == 120) { extern void game_debug_scene2(void); game_debug_scene2(); }
     if (AUTOTEST == 2) { if (frame == 3) game_debug_enter_car(); if (frame > 6) { b = B_CROSS; ly = -1; if (frame > 160) lx = 0.25f; } }
     if (AUTOTEST == 4) { if (frame == 5) b = B_TRI; if (frame == 150) { game_debug_open_trade_at(1); game_debug_trade_message("NEW DAY","TOWN IS FLOODED WITH WEED. DIRT CHEAP.",NULL); } }
     if (AUTOTEST == 6 && frame == 120) game_debug_enter_car(); if (AUTOTEST == 6 && frame > 126) { b = B_CROSS; ly = -1; if (frame > 300) lx = 0.25f; }
