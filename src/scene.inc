@@ -1,15 +1,15 @@
 /* Story cut scenes (included by game.c).  Chapter 1: Mouse is waiting at Bony's door.  Lines 101-109. */
 typedef struct { int who, clip, shot; const char *text; } SceneLine;   /* who: 0 Mouse, 1 Bony */
 static const SceneLine SC1[] = {
-  {0,CL_IDLE,0,"You're out of mustard. I want you to know I'm very upset about that."},
-  {1,CL_LISTEN,2,"Who the hell are you, and why are you on my porch?"},
-  {0,CL_TALK,1,"Name's Mouse. I work for Mr. Slade. This is your meatloaf, by the way. Excellent."},
-  {1,CL_LISTEN,2,"My dad's dead. Whatever he owed went with him."},
-  {0,CL_TALK,1,"See, that's a common mistake. Think of this hoagie as the debt."},
-  {0,CL_BIG,0,"Every day you don't pay, the hoagie gets longer."},
-  {1,CL_LISTEN,2,"That's not how hoagies work."},
-  {0,CL_IDLE,3,"It's how this one works. Fifty-five hundred. Thirty days."},
-  {0,CL_TALK,1,"Also, does this have eggs in it? I'm watching my cholesterol."} };
+  {0,CL_IDLE,0,"You're out of mustard. I want you to know I am really fuckin' upset about that."},
+  {1,CL_LISTEN,2,"Who the hell are you, and why the fuck are you on my porch?"},
+  {0,CL_TALK,1,"Name's Mouse. I work for Mr. Slade. This is your meatloaf, by the way. Holy shit, it's good."},
+  {1,CL_LISTEN,2,"My dad's dead. Whatever he owed got buried with him, so get the fuck off my steps."},
+  {0,CL_TALK,1,"See, everybody fucks that up. Look here. This hoagie is the debt."},
+  {0,CL_BIG,0,"Every day you don't pay, the son of a bitch gets longer."},
+  {1,CL_LISTEN,2,"That is not how hoagies fuckin' work."},
+  {0,CL_IDLE,3,"It's how this one works. Fifty-five hundred bucks. Thirty days. Don't make me come back hungry."},
+  {0,CL_TALK,1,"Also, is there egg in this shit? I'm watching my cholesterol."} };
 #define SC_N ((int)(sizeof SC1/sizeof SC1[0]))
 static int sc_line; static float sc_t, sc_all; static V3 sc_mouse, sc_bony, sc_h; static float sc_side = 1; static Pose sc_prev; static int sc_have;
 static float sc_length(int i){ return 1.6f + 0.06f*strlen(SC1[i].text); }
