@@ -928,6 +928,15 @@ static void build_props(Scratch*c,int cx,int cz){
         box(b,x-(xdom?0:side*-0.0f)-(xdom?0:0),g+0.75f,z,xdom?0.9f:0.05f,0.22f,xdom?0.05f:0.9f,wd,wd2);
         box(b,x+(xdom?0.75f:0),g+0.22f,z+(xdom?0:0.75f),0.05f,0.22f,0.05f,lit(60,60,64,1),lit(46,46,50,1)); box(b,x-(xdom?0.75f:0),g+0.22f,z-(xdom?0:0.75f),0.05f,0.22f,0.05f,lit(60,60,64,1),lit(46,46,50,1)); } } } }
 
+/* does another roadway run through (x,z) near height top: the lanes of another deck (its width less the 3 m
+   shoulder), or a street on the ground beside this one? */
+static int other_road(float x,float z,float top,int k){ float h,off;
+  if(deck_cell(x,z)) for(int q=0;q<n_deck;q++) if(q!=k&&deck_cover(q,x,z,&h,&off)&&fabsf(h-top)<2.5f&&off<deck[q].hw-2.5f) return 1;
+  for(int pz_=(int)(z/CH)-1;pz_<=(int)(z/CH)+1;pz_++)for(int px_=(int)(x/CH)-1;px_<=(int)(x/CH)+1;px_++){ if(px_<0||pz_<0||px_>=NCH||pz_>=NCH) continue;
+    for(int q=ch_piece[pz_][px_];q>=0;q=pc[q].next){ const Piece*p=&pc[q]; const VLine*l=&vline[p->line]; if(l->kind>2) continue;
+      float ux=p->bx-p->ax,uz=p->bz-p->az,t=((x-p->ax)*ux+(z-p->az)*uz)/(ux*ux+uz*uz+1e-6f); t=t<0?0:t>1?1:t;
+      if(hypotf(x-p->ax-ux*t,z-p->az-uz*t)<l->w_dm*0.05f&&!on_deck(p->ax,p->az,p->bx,p->bz,0)&&fabsf(terrain_y(x,z)-top)<2.5f) return 1; } }
+  return 0; }
 /* ---- rounded intersection corners: find every node where 3+ streets meet and fill a fillet between each pair of neighbouring streets ---- */
 typedef struct{ float x,z,dx,dz,w,len; long long key; } JE;
 typedef struct{ int s,n,next; } Junc;
@@ -1103,11 +1112,18 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empt
       float ax=br->ax+dx*t0,az=br->az+dz*t0,bx=br->ax+dx*t1,bz=br->az+dz*t1,wx=-dz*br->hw,wz=dx*br->hw;
       if(y0-terrain_y(ax,az)<0.9f&&y1-terrain_y(bx,bz)<0.9f) continue;
       /* the slab follows the same eased surface as the road on it, so an overlapping carriageway cannot bury the lanes */
-      for(int u=0;u<4;u++){ float s0=u*0.5f-1.0f,s1=s0+0.5f,qx[4]={ax+wx*s0,bx+wx*s0,bx+wx*s1,ax+wx*s1},qz[4]={az+wz*s0,bz+wz*s0,bz+wz*s1,az+wz*s1},qy[4]={y0,y1,y1,y0};
+      /* five strips: a shoulder each side, outside the 'road half width = hw-3' line, and three across the lanes */
+      float road=br->hw>3.5f?(br->hw-3.0f)/br->hw:0.5f,cut_[6]={-1.0f,-road,-road/3.0f,road/3.0f,road,1.0f};
+      for(int u=0;u<5;u++){ float s0=cut_[u],s1=cut_[u+1];
+        if(u==0||u==4){ float out=u==0?s0:s1,in=u==0?s1:s0,tm=(y0+y1)*0.5f; int hit=0;   /* never lay a shoulder over the lanes beside it */
+          for(int e=0;e<3&&!hit;e++){ float f=e*0.5f,cx_=ax+(bx-ax)*f,cz_=az+(bz-az)*f,v_=(out+in)*0.5f; hit=other_road(cx_+wx*v_,cz_+wz*v_,tm,k)||other_road(cx_+wx*out*0.95f,cz_+wz*out*0.95f,tm,k); }
+          if(hit) continue; }
+        float qx[4]={ax+wx*s0,bx+wx*s0,bx+wx*s1,ax+wx*s1},qz[4]={az+wz*s0,bz+wz*s0,bz+wz*s1,az+wz*s1},qy[4]={y0,y1,y1,y0};
         for(int v=0;v<4;v++){ float h; if(deck_at(qx[v],qz[v],qy[v],&h)&&fabsf(h-qy[v])<2.5f) qy[v]=h; qy[v]-=0.14f; }
         /* in with the paving: it is drawn before the road paint and the road then goes on top */
-        quad_uv(&c->g[G_PAVE],v3(qx[0],qy[0],qz[0]),v3(qx[1],qy[1],qz[1]),v3(qx[2],qy[2],qz[2]),v3(qx[3],qy[3],qz[3]),0,0,1,1,top); }
-      quad_uv(&c->g[G_PAVE],v3(bx-wx,y1-0.7f,bz-wz),v3(ax-wx,y0-0.7f,az-wz),v3(ax+wx,y0-0.7f,az+wz),v3(bx+wx,y1-0.7f,bz+wz),0,0,1,1,under);
+        quad_uv(&c->g[G_PAVE],v3(qx[0],qy[0],qz[0]),v3(qx[1],qy[1],qz[1]),v3(qx[2],qy[2],qz[2]),v3(qx[3],qy[3],qz[3]),0,0,1,1,top);
+        /* the underside of the same strip */
+        quad_uv(&c->g[G_PAVE],v3(qx[1],y1-0.7f,qz[1]),v3(qx[0],y0-0.7f,qz[0]),v3(qx[3],y0-0.7f,qz[3]),v3(qx[2],y1-0.7f,qz[2]),0,0,1,1,under); }
       for(int side=-1;side<=1;side+=2){ float x0=ax+wx*side*0.95f,z0=az+wz*side*0.95f,x1=bx+wx*side*0.95f,z1=bz+wz*side*0.95f,ix=-dz*side*0.3f,iz=dx*side*0.3f;
         if(deck_inside((x0+x1)*0.5f,(z0+z1)*0.5f,(y0+y1)*0.5f,k)) continue;
         /* fascia and parapet: outer face, inner face and top */
