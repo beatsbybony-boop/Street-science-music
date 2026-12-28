@@ -246,6 +246,9 @@ static float base_y(float x,float z){
 static float base_y_at(float x,float z){
   float g=road_level(x,z,terrain_y(x,z)),h;
   if(deck_at(x,z,g,&h)&&h>g&&h-g<=2.2f) g=h;
+  /* nor may the land stick up through a roadway carried on a deck: a sloping bank at its end, or the
+     grading of a higher road running close beside it */
+  else if(deck_cell(x,z)&&deck_at(x,z,g,&h)&&g>h&&g-h<=3.0f) g=h;
   if(deck_cell(x,z)) for(int k=0;k<n_deck;k++){ const VBridge*br=&deck[k]; if((deck_join[k]&3)==3) continue;   /* ease the land into each free end */
     float dx=br->bx-br->ax,dz=br->bz-br->az,len=sqrtf(dx*dx+dz*dz)+1e-6f,px=x-br->ax,pz=z-br->az,u=(px*dx+pz*dz)/len,off=fabsf(px*dz-pz*dx)/len;
     if(off>br->hw) continue; float past=0,end=0; if(u<0&&!(deck_join[k]&1)){ past=-u; end=br->ha; } else if(u>len&&!(deck_join[k]&2)){ past=u-len; end=br->hb; } else continue;
