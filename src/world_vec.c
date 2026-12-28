@@ -533,8 +533,10 @@ enum { S_FLAT=36, S_WMETAL, S_RSHINGLE, S_RMETAL, S_RCLAY, S_WALLPHOTO, S_SIGNPH
 #define NBK (G_N+S_N+1)
 typedef struct { Bk g[G_N], s[S_N+1]; } Scratch;
 typedef struct { int key, lod, tintk, used, total; Vtx *buf; int off[NBK], cnt[NBK]; Ob *ob; int nob; } Chunk;
-#define NCACHE 72
-#define CHUNK_BYTES (6*1024*1024)
+#define NCACHE 160
+/* a PSP-2000 or later (and an emulator) keeps far more of the town in memory than an original PSP can */
+extern int cine_hi;
+#define CHUNK_BYTES ((cine_hi?16:6)*1024*1024)
 static Chunk cache[NCACHE]; static Scratch sc; static int frame_no; static long cache_bytes;
 static void drop(Chunk*c){ free(c->ob); c->ob=NULL; c->nob=0; cache_bytes-=c->total; free(c->buf); c->buf=NULL; c->total=0; memset(c->cnt,0,sizeof c->cnt); c->used=0; }
 static int drop_oldest(const Chunk*keep){ Chunk*o=NULL; for(int i=0;i<NCACHE;i++){ Chunk*k=&cache[i]; if(k==keep||!k->used||k->used==frame_no) continue; if(!o||k->used<o->used) o=k; } if(!o) return 0; drop(o); return 1; }
@@ -1406,6 +1408,26 @@ static Chunk* get_chunk(int cx,int cz,int lod,int tk){
   if(!job.dst&&old&&old!=stale&&old->used<frame_no){ if(old->used) drop(old); job.dst=old; job.cx=cx; job.cz=cz; job.lod=lod; job.tk=tk; job.done=0; }   /* squares are asked for nearest first */
   return stale; }
 
+/* With nothing on screen waiting, build what will be wanted next: the squares around the eye (so turning the camera
+   finds them ready) and further out the way it is travelling.  Only spare frame time is spent on it. */
+static void prefetch(V3 eye,int tk,float view){
+  static V3 last; static float vx,vz; float dx=eye.x-last.x,dz=eye.z-last.z; last=eye;
+  if(dx*dx+dz*dz<25.0f){ vx+=(dx-vx)*0.1f; vz+=(dz-vz)*0.1f; } else vx=vz=0;   /* a jump is not travel */
+  if(!cine_hi||job.dst||cache_bytes>CHUNK_BYTES-2*1024*1024) return;
+  float ax=vx*90.0f,az=vz*90.0f,al=sqrtf(ax*ax+az*az); if(al>160.0f){ ax*=160.0f/al; az*=160.0f/al; }   /* where we will be in a second and a half */
+  float mx=eye.x+ax,mz=eye.z+az; int ox=(int)(mx/CH),oz=(int)(mz/CH),R=(int)(view/CH)+1;
+  float best=1e9f; int bi=-1,bj=0,blod=1;
+  for(int j=oz-R;j<=oz+R;j++)for(int i=ox-R;i<=ox+R;i++){ if(i<0||j<0||i>=NCH||j>=NCH) continue;
+    float px=(i+0.5f)*CH-mx,pz=(j+0.5f)*CH-mz,d=sqrtf(px*px+pz*pz); if(d>view||d>=best) continue;
+    int cell=j*NCH+i, lod=(d<near_r&&cell!=thin_cell)?0:1, have=0;
+    for(int k=0;k<NCACHE;k++){ Chunk*c=&cache[k]; if(!c->used||c->key/32!=cell) continue;
+      if(c->tintk==tk&&c->lod<=lod){ have=1; if(c->used<frame_no-1) c->used=frame_no-1; break; } }
+    if(!have){ best=d; bi=i; bj=j; blod=lod; } }
+  if(bi<0) return;
+  Chunk*old=NULL; for(int k=0;k<NCACHE;k++){ Chunk*c=&cache[k]; if(!old||(old->used&&(!c->used||c->used<old->used))) old=c; }
+  if(!old||(old->used&&old->used>=frame_no-1)) return;
+  if(old->used) drop(old); job.dst=old; job.cx=bi; job.cz=bj; job.lod=blod; job.tk=tk; job.done=0; }
+
 /* for anyone who needs memory for a moment: let go of the least recently drawn piece of town */
 int world_drop_chunk(void){ frame_no++; return drop_oldest(NULL); }
 
@@ -1442,6 +1464,7 @@ void world_draw(V3 eye,V3 fwd,float tm){
   for(int a=1;a<nc;a++){ int ii=ci[a],jj=cj[a],b=a-1; float dd=cd[a]; while(b>=0&&cd[b]>dd){ ci[b+1]=ci[b]; cj[b+1]=cj[b]; cd[b+1]=cd[b]; b--; } ci[b+1]=ii; cj[b+1]=jj; cd[b+1]=dd; }
   world_missing=world_missing_near=0;
   job_urgent=0; for(int a=0;a<nc;a++){ Chunk*c=get_chunk(ci[a],cj[a],cd[a]<near_r?0:1,tk); if(c) vis[nv++]=c; else { world_missing++; if(cd[a]<120.0f) world_missing_near++; if(cd[a]<CH) job_urgent=1; } }
+  prefetch(eye,tk,view);
   gfx_blend(0);
   /* flat ground is painted back-to-front by layer, without writing depth, so nothing flickers */
   static const int gtex[G_N]={2,0,4,3,1,0,4,8,-1};
