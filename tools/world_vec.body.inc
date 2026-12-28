@@ -280,15 +280,16 @@ static float curve_lift(float x,float z){ uint32_t a,b; Memo*m=memo_at(memo_lift
   if(m->x==a&&m->z==b&&(a|b)) return m->v;
   float h=base_y(x,z),d=5.0f,c=(gnd0(x+d,z)+gnd0(x-d,z)+gnd0(x,z+d)+gnd0(x,z-d))*0.25f-h; if(c<0)c=-c; c*=0.6f; if(c>0.5f)c=0.5f;
   if(rb_state==2){ m->x=a; m->z=b; m->v=c; } return c; }
+static int build_far;   /* a distant square is being built: skip the fine height work nobody could see from there */
 static int tri_deck; static float tri_ref;   /* set while laying a street that is carried on a bridge, with that bridge's height */
 static float tri_y(float x,float z){ float g=base_y(x,z); if(!tri_deck||!deck_cell(x,z)) return g;
   float near_=0,bd=4.0f,h,off; for(int k=0;k<n_deck;k++) if(deck_cover(k,x,z,&h,&off)&&fabsf(h-tri_ref)<bd){ bd=fabsf(h-tri_ref); near_=h; }   /* the deck this street is on */
   if(bd<4.0f&&deck_at(x,z,near_,&h)&&h>g) return h; return g; }
 static void tri(Bk*b,V3 a,V3 bb,V3 c,uint32_t col,float uvs){
   if(b->gnd){ a.y+=tri_y(a.x,a.z); bb.y+=tri_y(bb.x,bb.z); c.y+=tri_y(c.x,c.z);
-    if(b->lift>0&&b->dev){ /* painted layers ride a little higher where the ground curves; a function of position only, so shared corners never crack */
+    if(b->lift>0&&b->dev&&!build_far){ /* painted layers ride a little higher where the ground curves; a function of position only, so shared corners never crack */
       a.y+=b->lift+curve_lift(a.x,a.z); bb.y+=b->lift+curve_lift(bb.x,bb.z); c.y+=b->lift+curve_lift(c.x,c.z); }
-    else if(b->lift>0){ a.y+=b->lift; bb.y+=b->lift; c.y+=b->lift; } }
+    else if(b->lift>0){ float up=b->lift+(build_far&&b->dev?0.12f:0.0f); a.y+=up; bb.y+=up; c.y+=up; } }
   Vtx*v=bk_add(b,3); v[0]=(Vtx){a.x*uvs,a.z*uvs,col,a.x,a.y,a.z}; v[1]=(Vtx){bb.x*uvs,bb.z*uvs,col,bb.x,bb.y,bb.z}; v[2]=(Vtx){c.x*uvs,c.z*uvs,col,c.x,c.y,c.z}; }
 static void quad_uv(Bk*b,V3 a,V3 bb,V3 c,V3 d,float u0,float v0,float u1,float v1,uint32_t col){
   Vtx*v=bk_add(b,6); v[0]=(Vtx){u0,v1,col,a.x,a.y,a.z}; v[1]=(Vtx){u1,v1,col,bb.x,bb.y,bb.z}; v[2]=(Vtx){u1,v0,col,c.x,c.y,c.z}; v[3]=v[0]; v[4]=v[2]; v[5]=(Vtx){u0,v0,col,d.x,d.y,d.z}; }
@@ -317,8 +318,14 @@ static void strip(Bk*b,const Piece*p,float off,float half,uint32_t col,float uvs
     for(int j=0;j<w;j++){ float o0=off-half+2*half*j/w,o1=off-half+2*half*(j+1)/w;
       V3 a=v3(p->ax+dx*t0+nx*o0,0,p->az+dz*t0+nz*o0),bb=v3(p->ax+dx*t1+nx*o0,0,p->az+dz*t1+nz*o0),c=v3(p->ax+dx*t1+nx*o1,0,p->az+dz*t1+nz*o1),d=v3(p->ax+dx*t0+nx*o1,0,p->az+dz*t0+nz*o1);
       tri(b,a,bb,c,col,uvs); tri(b,a,c,d,col,uvs); } } }
+/* the round ends that join one stretch of road to the next: two stretches share each joint, so draw it once */
+#define JOINT_N 160
+static struct { const Bk*b; float x,z,r; int deck; } joint[JOINT_N]; static int n_joint;
 static void disc(Bk*b,float x,float z,float r,uint32_t col,float uvs){
-  for(int i=0;i<16;i++){ float a0=i*0.3926991f,a1=(i+1)*0.3926991f; tri(b,v3(x,0,z),v3(x+cosf(a0)*r,0,z+sinf(a0)*r),v3(x+cosf(a1)*r,0,z+sinf(a1)*r),col,uvs); } }
+  for(int i=0;i<n_joint;i++) if(joint[i].b==b&&joint[i].x==x&&joint[i].z==z&&joint[i].r>=r&&joint[i].deck==tri_deck) return;
+  if(n_joint<JOINT_N){ joint[n_joint].b=b; joint[n_joint].x=x; joint[n_joint].z=z; joint[n_joint].r=r; joint[n_joint].deck=tri_deck; n_joint++; }
+  int n=build_far?8:16;
+  for(int i=0;i<n;i++){ float a0=i*6.2831853f/n,a1=(i+1)*6.2831853f/n; tri(b,v3(x,0,z),v3(x+cosf(a0)*r,0,z+sinf(a0)*r),v3(x+cosf(a1)*r,0,z+sinf(a1)*r),col,uvs); } }
 
 static void roof_tri(Bk*b,V3 a,V3 bb,V3 c,uint32_t col,int depth){
   float ab=v3len(v3sub(bb,a)),bc=v3len(v3sub(c,bb)),ca=v3len(v3sub(a,c)); float mx=fmaxf(ab,fmaxf(bc,ca));
@@ -1040,7 +1047,7 @@ static int job_slicing;
 static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empty=0; n_ob=0;
   Scratch*c=&sc;
   for(int i=0;i<G_N;i++){ c->g[i].n=0; c->g[i].gnd=1; c->g[i].dev=i!=G_WATER; c->g[i].lift=i<=G_ROCK?0.0f:(i==G_WALK?0.07f:i==G_PAINT?0.15f:i==G_RAIL?0.11f:i==G_WATER?0.08f:0.11f); } for(int i=0;i<=S_N;i++)c->s[i].n=0;
-  float x0=cx*CH,z0=cz*CH; int near=lod==0;
+  float x0=cx*CH,z0=cz*CH; int near=lod==0; build_far=!near; n_joint=0;
   int gn=near?16:8; float gs=CH/gn;   /* aligned to the 10 m height grid; near chunks use 5 m cells so paved/grass edges follow the aerial photo */
   for(int j=0;j<gn;j++)for(int i=0;i<gn;i++){ if(!i) build_yield(); V3 a=v3(x0+i*gs,0,z0+j*gs),b=v3(x0+(i+1)*gs,0,z0+j*gs),d=v3(x0+i*gs,0,z0+(j+1)*gs),e=v3(x0+(i+1)*gs,0,z0+(j+1)*gs);
     int u=(int)((x0+(i+0.5f)*gs)/5.0f),v=(int)((z0+(j+0.5f)*gs)/5.0f), paved=cover_paved[(v*COVER_N+u)/8]>>(u&7)&1; { float mx=x0+(i+0.5f)*gs-MONU_X,mz=z0+(j+0.5f)*gs-MONU_Z; if(mx*mx+mz*mz<MONU_GRASS_R*MONU_GRASS_R) paved=0; }
@@ -1123,7 +1130,7 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empt
   dst->total=bytes; cache_bytes+=bytes;
   if(lod==0&&n_ob){ dst->ob=malloc(n_ob*sizeof(Ob)); if(dst->ob){ memcpy(dst->ob,ob_new,n_ob*sizeof(Ob)); dst->nob=n_ob; } }
   int at=0; for(int i=0;i<NBK;i++){ const Bk*k=i<G_N?&c->g[i]:&c->s[i-G_N]; dst->off[i]=at; dst->cnt[i]=k->n; if(k->n) memcpy(dst->buf+at,k->v,k->n*sizeof(Vtx)); at+=k->n; }
-  gfx_static_ready(dst->buf,total);
+  build_far=0; gfx_static_ready(dst->buf,total);
 }
 /* the working buffers grow to fit the busiest square ever built; hand that memory back afterwards */
 static void scratch_trim(void){ for(int i=0;i<NBK;i++){ Bk*k=i<G_N?&sc.g[i]:&sc.s[i-G_N]; if(k->cap>256){ free(k->v); k->v=NULL; k->cap=0; k->n=0; } } }
