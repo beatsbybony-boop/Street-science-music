@@ -41,6 +41,8 @@ static void detail_tile(uint32_t*buf,int tile,int mean,int keep_colour){
     if(!keep_colour){ int l=(r*30+g*59+b*11)/100; r=g=b=l; }
     buf[i]=PX(clampi(r*mean/avg),clampi(g*mean/avg),clampi(b*mean/avg)); } }
 /* worn road paint: brightness variation taken from the photographed yellow stripe, so white and yellow paint both look chipped */
+static uint32_t avg_ground[9], avg_fac[18];   /* average colour of each surface, for the far town */
+static uint32_t tex_avg(const uint32_t*p,int n){ unsigned r=0,g=0,b=0; for(int i=0;i<n;i++){ r+=p[i]&255; g+=(p[i]>>8)&255; b+=(p[i]>>16)&255; } return RGBA(r/n,g/n,b/n,255); }
 static void paint_wear(uint32_t*buf){
   for(int y=0;y<64;y++)for(int x=0;x<64;x++){ uint32_t q=surface_pixel(14,x,y); int l=((q&255)*30+((q>>8)&255)*59+((q>>16)&255)*11)/100;
     uint32_t q2=surface_pixel(14,(x+21)&63,(y+37)&63); int l2=(((q2&255)*30+((q2>>8)&255)*59+((q2>>16)&255)*11)/100);
@@ -185,21 +187,21 @@ static void make_textures(void){
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(0,x,y);
   { long sm=0; for(int i=0;i<64*64;i++) sm+=buf[i]&255; int mean=(int)(sm/(64*64)); /* calmer, darker asphalt: less photo contrast, closer to a PSP-era road */
     for(int i=0;i<64*64;i++){ int r=buf[i]&255,g=(buf[i]>>8)&255,b=(buf[i]>>16)&255; r=(mean+(r-mean)*55/100)*92/100; g=(mean+(g-mean)*55/100)*92/100; b=(mean+(b-mean)*55/100)*96/100; buf[i]=PX(clampi(r),clampi(g),clampi(b)); } }
-  make_seamless(buf); tex_ground[0]=gfx_tex_create(n,n,buf,1); /* generated weathered asphalt */
+  make_seamless(buf); avg_ground[0]=tex_avg(buf,n*n); tex_ground[0]=gfx_tex_create(n,n,buf,1); /* generated weathered asphalt */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(1,x,y);
-  make_seamless(buf); tex_ground[1]=gfx_tex_create(n,n,buf,1); /* photo-derived sidewalk concrete */
+  make_seamless(buf); avg_ground[1]=tex_avg(buf,n*n); tex_ground[1]=gfx_tex_create(n,n,buf,1); /* photo-derived sidewalk concrete */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(6,x,y);
-  make_seamless(buf); tex_ground[2]=gfx_tex_create(n,n,buf,1); /* natural grass */
+  make_seamless(buf); avg_ground[2]=tex_avg(buf,n*n); tex_ground[2]=gfx_tex_create(n,n,buf,1); /* natural grass */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++){int w=(int)(sinf(x*0.4f+y*0.2f)*10+sinf(y*0.55f)*8);buf[y*64+x]=PX(clampi(40+w),clampi(86+w),clampi(124+w));}
-  tex_ground[3]=gfx_tex_create(n,n,buf,1); /* water */
+  avg_ground[3]=tex_avg(buf,n*n); tex_ground[3]=gfx_tex_create(n,n,buf,1); /* water */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(7,x,y);
-  make_seamless(buf); tex_ground[4]=gfx_tex_create(n,n,buf,1); /* packed dirt */
+  make_seamless(buf); avg_ground[4]=tex_avg(buf,n*n); tex_ground[4]=gfx_tex_create(n,n,buf,1); /* packed dirt */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(10,x,y);
-  make_seamless(buf); tex_ground[5]=gfx_tex_create(n,n,buf,1); /* compacted gravel variation */
+  make_seamless(buf); avg_ground[5]=tex_avg(buf,n*n); tex_ground[5]=gfx_tex_create(n,n,buf,1); /* compacted gravel variation */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(8,x,y);
-  make_seamless(buf); tex_ground[6]=gfx_tex_create(n,n,buf,1); /* plaza stone */
+  make_seamless(buf); avg_ground[6]=tex_avg(buf,n*n); tex_ground[6]=gfx_tex_create(n,n,buf,1); /* plaza stone */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(6,x,y);
-  make_seamless(buf); tex_ground[7]=gfx_tex_create(n,n,buf,1); /* maintained turf */
+  make_seamless(buf); avg_ground[7]=tex_avg(buf,n*n); tex_ground[7]=gfx_tex_create(n,n,buf,1); /* maintained turf */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(5,x,y);
   {
 #define PHOTO(i,name,w,h) { extern const uint8_t name[]; extern const uint32_t name##_pal[]; tex_photo[i]=gfx_tex_static8(w,h,name,name##_pal); }
@@ -220,10 +222,10 @@ static void make_textures(void){
   { extern const uint8_t found_stone[],found_step[]; extern const uint32_t found_stone_pal[],found_step_pal[];
     tex_found=gfx_tex_static8(64,64,found_stone,found_stone_pal); tex_step=gfx_tex_static8(64,64,found_step,found_step_pal); gfx_tex_repeat(tex_found); gfx_tex_repeat(tex_step); }
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(13,x,y); tex_wall_metal=gfx_tex_create(n,n,buf,1);
-  paint_wear(buf); tex_ground[8]=gfx_tex_create(n,n,buf,1);
+  paint_wear(buf); avg_ground[8]=tex_avg(buf,n*n); tex_ground[8]=gfx_tex_create(n,n,buf,1);
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(12,x,y);
   tex_curb=gfx_tex_create(n,n,buf,1);
-  for(int s=0;s<18;s++)for(int ni=0;ni<2;ni++)for(int gf=0;gf<2;gf++){make_facade(buf,s,ni,gf,s==17||s==16||s==6||s==7||s==8);facade_post(buf,s,ni,gf,s==17||s==16||s==6||s==7||s==8);tex_fac[s][ni][gf]=gfx_tex_create(64,64,buf,1);}
+  for(int s=0;s<18;s++)for(int ni=0;ni<2;ni++)for(int gf=0;gf<2;gf++){make_facade(buf,s,ni,gf,s==17||s==16||s==6||s==7||s==8);facade_post(buf,s,ni,gf,s==17||s==16||s==6||s==7||s==8);if(!ni&&gf) avg_fac[s]=tex_avg(buf,64*64); tex_fac[s][ni][gf]=gfx_tex_create(64,64,buf,1);}
   {uint32_t sh[32*32];for(int y=0;y<32;y++)for(int x=0;x<32;x++){float d=sqrtf((x-15.5f)*(x-15.5f)+(y-15.5f)*(y-15.5f))/16;int a=d>=1?0:(int)((1-d)*(1-d)*255);sh[y*32+x]=RGBA(255,255,255,a);}tex_shadow=gfx_tex_create(32,32,sh,0);
     for(int y=0;y<32;y++)for(int x=0;x<32;x++){float d=sqrtf((x-15.5f)*(x-15.5f)+(y-15.5f)*(y-15.5f))/16;int a=d>=1?0:(int)(powf(1-d,2.2f)*255);sh[y*32+x]=RGBA(255,255,255,a);}tex_glow=gfx_tex_create(32,32,sh,0);}
   {static uint32_t ft[128*128];for(int cc=0;cc<95;cc++){int cx=(cc%16)*8,cy=(cc/16)*12;for(int y=0;y<12;y++)for(int x=0;x<8;x++)ft[(cy+y)*128+cx+x]=RGBA(255,255,255,font_px[cc*96+y*8+x]);}tex_font=gfx_tex_create(128,128,ft,0);}
@@ -1479,13 +1481,15 @@ int world_prop_hit(float x,float z,float fx,float fz,float hl,float hw){
 
 float world_view_range(void){ float view=world_R*5.5f; if(view<150) view=150; if(view>220) view=220; return view; }
 int world_missing,world_missing_near;   /* squares in view with nothing to show this frame; near = within 120 m */
+#include "far.inc"
 void world_draw(V3 eye,V3 fwd,float tm){
   (void)tm; frame_no++;
   float dl=daylight; int tk=(int)(dl*12+0.5f); if(tk<0)tk=0; if(tk>12)tk=12; int night=tk<=5; float q=tk/12.0f;
   tint[0]=0.50f+0.55f*q; tint[1]=0.48f+0.52f*q; tint[2]=0.66f+0.34f*q; if(q>0.45f&&q<0.85f){ tint[0]+=0.10f; tint[2]-=0.08f; }
   static Chunk *vis[NCACHE]; int nv=0;
   gfx_idle=world_build_slice;
-  if(frame_no%30==0&&cache_bytes<1500*1024){ near_r=fminf(80.0f,near_r+2.0f); view_k=fminf(1.0f,view_k+0.01f); }
+  static int fail_seen; if(frame_no%30==15) fail_seen=world_fail;
+  if(frame_no%30==0&&world_fail==fail_seen){ near_r=fminf(80.0f,near_r+2.0f); view_k=fminf(1.0f,view_k+0.01f); }
   float view=world_view_range()*view_k;
   int ex=(int)(eye.x/CH),ez=(int)(eye.z/CH), R=(int)(view/CH)+1;
   int ci[NCACHE],cj[NCACHE]; float cd[NCACHE]; int nc=0;
@@ -1495,9 +1499,13 @@ void world_draw(V3 eye,V3 fwd,float tm){
     ci[nc]=i; cj[nc]=j; cd[nc]=dist; nc++; }
   for(int a=1;a<nc;a++){ int ii=ci[a],jj=cj[a],b=a-1; float dd=cd[a]; while(b>=0&&cd[b]>dd){ ci[b+1]=ci[b]; cj[b+1]=cj[b]; cd[b+1]=cd[b]; b--; } ci[b+1]=ii; cj[b+1]=jj; cd[b+1]=dd; }
   world_missing=world_missing_near=0;
-  job_urgent=0; for(int a=0;a<nc;a++){ Chunk*c=get_chunk(ci[a],cj[a],cd[a]<near_r?0:1,tk); if(c) vis[nv++]=c; else { world_missing++; if(cd[a]<120.0f) world_missing_near++; if(cd[a]<CH) job_urgent=1; } }
+  job_urgent=0; for(int a=0;a<nc;a++){ Chunk*c=get_chunk(ci[a],cj[a],cd[a]<near_r?0:1,tk); if(c){ vis[nv++]=c; full_here[cj[a]][ci[a]]=frame_no; } else { world_missing++; if(cd[a]<120.0f) world_missing_near++; if(cd[a]<CH) job_urgent=1; } }
+#ifdef HOSTDBG
+  if(far_only){ nv=0; memset(full_here,0,sizeof full_here); }
+#endif
   prefetch(eye,tk,view);
   gfx_blend(0);
+  far_draw(eye,fwd,tk);
   /* flat ground is painted back-to-front by layer, without writing depth, so nothing flickers */
   static const int gtex[G_N]={2,0,4,3,1,0,4,8,-1};
   gfx_depth_write(1);   /* the bare terrain (grass, paving) writes depth so hills hide what is behind them */

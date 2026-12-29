@@ -19,6 +19,7 @@ int main(int argc,char**argv){
     else if(!strcmp(cmd,"car")) game_debug_enter_car();
     else if(!strcmp(cmd,"race")) game_debug_race();
     else if(!strcmp(cmd,"scene")) game_debug_scene();
+    else if(!strcmp(cmd,"faronly")){ extern int far_only; far_only^=1; }
     else if(!strcmp(cmd,"low")){ extern int cine_hi; cine_hi=0; }
     else if(!strcmp(cmd,"lineup")){ int f,n,pf; if(sscanf(line,"lineup %d %d %d",&f,&n,&pf)==3) game_debug_lineup(f,n,pf); }
     else if(!strcmp(cmd,"terrain-attitude-audit")){ int n=game_debug_terrain_attitude_audit(); if(n<0){fprintf(stderr,"terrain vehicle-attitude audit FAILED (%d)\n",n);return 9;} }

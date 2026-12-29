@@ -108,8 +108,8 @@ static void scene_frame(const Pad*p,float dt){
     case 2: eye=v3add(sc_mouse,v3add(v3mul(sd,1.0f),v3(sc_h.x*(0.45f-drift),1.80f+gh,sc_h.z*(0.45f-drift)))); at=v3add(sc_bony,v3(0,1.50f,0)); fov=0.52f; break;
     default: eye=v3add(sc_mouse,v3add(v3mul(sd,0.45f),v3(-sc_h.x*(1.35f-drift),1.72f+gh,-sc_h.z*(1.35f-drift)))); at=v3add(sc_mouse,v3(0,1.68f+gh,0)); fov=0.62f; break; }
   uint32_t top,hor; sky_color(&top,&hor); gfx_begin(hor);
-  float P[16],V[16],I[16]; mat_persp(P,fov,(float)SCR_W/SCR_H,0.25f,300); mat_lookat(V,eye,at,v3(0,1,0)); cam_r[0]=V[0];cam_r[1]=V[4];cam_r[2]=V[8]; cam_u[0]=V[1];cam_u[1]=V[5];cam_u[2]=V[9];
-  gfx_set_cam(P,V); mat_id(I); gfx_model(I); float view=world_view_range(); gfx_fog(view*0.42f,view*0.98f,hor);
+  float P[16],V[16],I[16]; mat_persp(P,fov,(float)SCR_W/SCR_H,0.25f,600); mat_lookat(V,eye,at,v3(0,1,0)); cam_r[0]=V[0];cam_r[1]=V[4];cam_r[2]=V[8]; cam_u[0]=V[1];cam_u[1]=V[5];cam_u[2]=V[9];
+  gfx_set_cam(P,V); mat_id(I); gfx_model(I); float fog_n,fog_f; world_fog_range(&fog_n,&fog_f); gfx_fog(fog_n,fog_f,hor);
   V3 fw=v3norm(v3(at.x-eye.x,0,at.z-eye.z)); static float tm; tm+=dt; world_draw(eye,fw,tm); gfx_model(I);
   float tr=0.62f+0.5f*daylight,tg=0.58f+0.46f*daylight,tb=0.72f+0.28f*daylight; if(tr>1.05f)tr=1.05f; if(tg>1.02f)tg=1.02f; if(tb>1.0f)tb=1.0f; float amb=0.5f+0.4f*daylight;
   scene_bony(amb,tr,tg,tb);

@@ -20,6 +20,7 @@ extern float daylight; extern int world_R; extern int world_builds; extern int w
 void world_init(void);
 void world_draw(V3 eye, V3 fwd, float time_s);
 float world_view_range(void);
+void world_fog_range(float*n,float*f);
 int  tile_building(int tx,int ty);
 int  tile_water(int tx,int ty);
 int  tile_road(int tx,int ty);

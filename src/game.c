@@ -1280,7 +1280,7 @@ void game_frame(const Pad*p,float dt){
 #endif
   /* ---------- render ---------- */
   ppos=pl.car>=0?cars[pl.car].p:pl.p; uint32_t top,hor; sky_color(&top,&hor); { uint32_t gr=((hor&255)*40/100)|((((hor>>8)&255)*52/100)<<8)|((((hor>>16)&255)*30/100)<<16)|0xFF000000u; PROF(PR_UPDATE); gfx_begin(gr); }  /* clear to dark grass so any hairline gap between ground triangles shows green, not bright haze */
-  float P[16],V[16],I[16]; mat_persp(P,0.95f,(float)SCR_W/SCR_H,0.4f,300); float yawv=cam_yaw+look_off;
+  float P[16],V[16],I[16]; mat_persp(P,0.95f,(float)SCR_W/SCR_H,0.4f,600); float yawv=cam_yaw+look_off;
   /* Smooth the speed-based chase-camera pullback so acceleration and
    * braking do not make the camera pop between discrete distances. */
   float desired_cd=pl.car>=0?7.4f+fabsf(cars[pl.car].v)*0.07f:4.7f;
@@ -1316,7 +1316,7 @@ void game_frame(const Pad*p,float dt){
         float fade=1-yy/(hy*1.0f); if(fade<0.25f)fade=0.25f; uint32_t col=(cc&0xffffff)|((unsigned)(ca*fade*(0.55f+0.45f*((hh>>4)%10)/10.0f))<<24);
         Vtx q[6]; q[0]=(Vtx){0,0,col,x-w*0.5f,yy,0};q[1]=(Vtx){1,0,col,x+w*0.5f,yy,0};q[2]=(Vtx){1,1,col,x+w*0.5f,yy+hgt,0};q[3]=q[0];q[4]=q[2];q[5]=(Vtx){0,1,col,x-w*0.5f,yy+hgt,0}; gfx_tris(q,6); }
       gfx_blend(0); } } gfx_mode2d(0);
-  gfx_set_cam(P,V); mat_id(I); gfx_model(I); float view=world_view_range(); gfx_fog(view*0.42f,view*0.98f,hor); static float tm; tm+=dt; prop_clock+=dt; PROF(PR_SKY); world_draw(eye,fw,tm); PROF(PR_WORLD);
+  gfx_set_cam(P,V); mat_id(I); gfx_model(I); float fog_n,fog_f; world_fog_range(&fog_n,&fog_f); gfx_fog(fog_n,fog_f,hor); static float tm; tm+=dt; prop_clock+=dt; PROF(PR_SKY); world_draw(eye,fw,tm); PROF(PR_WORLD);
   float tr=0.62f+0.5f*daylight,tg=0.58f+0.46f*daylight,tb=0.72f+0.28f*daylight; if(tr>1.05f)tr=1.05f; if(tg>1.02f)tg=1.02f; if(tb>1.0f)tb=1.0f; float amb=0.5f+0.4f*daylight;
   /* Visit only nearby prop buckets; exact radius and forward tests remain
    * unchanged, so this is a CPU culling optimization with no visual pop. */

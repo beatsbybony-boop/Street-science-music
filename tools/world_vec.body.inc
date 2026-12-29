@@ -1246,13 +1246,15 @@ int world_prop_hit(float x,float z,float fx,float fz,float hl,float hw){
 
 float world_view_range(void){ float view=world_R*5.5f; if(view<150) view=150; if(view>220) view=220; return view; }
 int world_missing,world_missing_near;   /* squares in view with nothing to show this frame; near = within 120 m */
+#include "far.inc"
 void world_draw(V3 eye,V3 fwd,float tm){
   (void)tm; frame_no++;
   float dl=daylight; int tk=(int)(dl*12+0.5f); if(tk<0)tk=0; if(tk>12)tk=12; int night=tk<=5; float q=tk/12.0f;
   tint[0]=0.50f+0.55f*q; tint[1]=0.48f+0.52f*q; tint[2]=0.66f+0.34f*q; if(q>0.45f&&q<0.85f){ tint[0]+=0.10f; tint[2]-=0.08f; }
   static Chunk *vis[NCACHE]; int nv=0;
   gfx_idle=world_build_slice;
-  if(frame_no%30==0&&cache_bytes<1500*1024){ near_r=fminf(80.0f,near_r+2.0f); view_k=fminf(1.0f,view_k+0.01f); }
+  static int fail_seen; if(frame_no%30==15) fail_seen=world_fail;
+  if(frame_no%30==0&&world_fail==fail_seen){ near_r=fminf(80.0f,near_r+2.0f); view_k=fminf(1.0f,view_k+0.01f); }
   float view=world_view_range()*view_k;
   int ex=(int)(eye.x/CH),ez=(int)(eye.z/CH), R=(int)(view/CH)+1;
   int ci[NCACHE],cj[NCACHE]; float cd[NCACHE]; int nc=0;
@@ -1262,9 +1264,13 @@ void world_draw(V3 eye,V3 fwd,float tm){
     ci[nc]=i; cj[nc]=j; cd[nc]=dist; nc++; }
   for(int a=1;a<nc;a++){ int ii=ci[a],jj=cj[a],b=a-1; float dd=cd[a]; while(b>=0&&cd[b]>dd){ ci[b+1]=ci[b]; cj[b+1]=cj[b]; cd[b+1]=cd[b]; b--; } ci[b+1]=ii; cj[b+1]=jj; cd[b+1]=dd; }
   world_missing=world_missing_near=0;
-  job_urgent=0; for(int a=0;a<nc;a++){ Chunk*c=get_chunk(ci[a],cj[a],cd[a]<near_r?0:1,tk); if(c) vis[nv++]=c; else { world_missing++; if(cd[a]<120.0f) world_missing_near++; if(cd[a]<CH) job_urgent=1; } }
+  job_urgent=0; for(int a=0;a<nc;a++){ Chunk*c=get_chunk(ci[a],cj[a],cd[a]<near_r?0:1,tk); if(c){ vis[nv++]=c; full_here[cj[a]][ci[a]]=frame_no; } else { world_missing++; if(cd[a]<120.0f) world_missing_near++; if(cd[a]<CH) job_urgent=1; } }
+#ifdef HOSTDBG
+  if(far_only){ nv=0; memset(full_here,0,sizeof full_here); }
+#endif
   prefetch(eye,tk,view);
   gfx_blend(0);
+  far_draw(eye,fwd,tk);
   /* flat ground is painted back-to-front by layer, without writing depth, so nothing flickers */
   static const int gtex[G_N]={2,0,4,3,1,0,4,8,-1};
   gfx_depth_write(1);   /* the bare terrain (grass, paving) writes depth so hills hide what is behind them */
