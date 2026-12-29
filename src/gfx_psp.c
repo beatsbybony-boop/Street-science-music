@@ -1,3 +1,4 @@
+#include <math.h>
 /* PSP backend (sceGu). Same API as gfx_host.c */
 #include "prof.h"
 #include <pspkernel.h>
@@ -56,11 +57,17 @@ void gfx_end(void){ /* sceGuSync below must stay: pool[] is single-buffered */ s
   sceGuSync(0,0); PROF(PR_GPU); sceDisplayWaitVblankStart(); vbl_at=sceKernelGetSystemTimeLow(); sceGuSwapBuffers(); PROF(PR_VBL); }
 static float curP[16];
 static void set_proj(float bias){ float b[16]; memcpy(b,curP,64); if(bias!=0) for(int k=2;k<16;k+=4) b[k]-=bias*b[k+1]; sceGuSetMatrix(GU_PROJECTION,(const ScePspFMatrix4*)b); }
+/* The GE keeps only 24 bits of a float.  Out at 3000 m that is 6 cm steps, which mangles anything small (faces,
+ * people, cars).  So it never sees map positions: everything is handed over measured from a point by the camera. */
+static float org[3]; static int model_plain=1;
+static void load_model(const float*m){ float r[16]; memcpy(r,m,64); r[12]-=org[0]; r[13]-=org[1]; r[14]-=org[2]; sceGuSetMatrix(GU_MODEL,(const ScePspFMatrix4*)r); }
 void gfx_set_cam(const float*p,const float*v){
-  memcpy(curP,p,64); set_proj(0);
-  sceGuSetMatrix(GU_VIEW,(const ScePspFMatrix4*)v);
+  float r[16]; memcpy(r,v,64); memcpy(curP,p,64); set_proj(0);
+  for(int k=0;k<3;k++) org[k]=floorf(-(v[k*4]*v[12]+v[k*4+1]*v[13]+v[k*4+2]*v[14])+0.5f);   /* the eye */
+  for(int i=0;i<3;i++) r[12+i]=v[12+i]+v[i]*org[0]+v[4+i]*org[1]+v[8+i]*org[2];
+  sceGuSetMatrix(GU_VIEW,(const ScePspFMatrix4*)r);
 }
-void gfx_model(const float*m){ sceGuSetMatrix(GU_MODEL,(const ScePspFMatrix4*)m); }
+void gfx_model(const float*m){ model_plain=1; for(int i=0;i<16;i++) if(m[i]!=((i%5)==0?1.0f:0.0f)){ model_plain=0; break; } load_model(m); }
 void gfx_fog(float n,float f,uint32_t c){ if(f>0){ sceGuFog(n,f,c); sceGuEnable(GU_FOG);} else sceGuDisable(GU_FOG); }
 int gfx_tex_create(int w,int h,const uint32_t*px,int rep){
   if(ntx>=128||w<=0||h<=0||!px) return -1;
@@ -95,9 +102,13 @@ Vtx *gfx_alloc(int n){ if(n<=0||pn+n>POOL_N) return NULL; Vtx*r=&pool[pn]; pn+=n
 void gfx_tris(const Vtx*v,int n){
   if(!v||n<3) return; n-=n%3; gfx_frame_tris+=n/3;
   const Vtx *src=v; uintptr_t a=(uintptr_t)v,b0=(uintptr_t)&pool[0],b1=(uintptr_t)&pool[0]+sizeof(pool);
+  int shift=model_plain&&(org[0]!=0||org[1]!=0||org[2]!=0);   /* loose triangles in map positions: take the origin off here */
   if(a<b0||a>=b1||a+(uintptr_t)n*sizeof(Vtx)>b1){ Vtx*d=gfx_alloc(n); if(!d) return; memcpy(d,v,n*sizeof(Vtx)); src=d; }
+  if(shift){ Vtx*d=(Vtx*)src; for(int i=0;i<n;i++){ d[i].x-=org[0]; d[i].y-=org[1]; d[i].z-=org[2]; }   /* a pool triangle is drawn once */
+    static const float I[16]={1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}; sceGuSetMatrix(GU_MODEL,(const ScePspFMatrix4*)I); }
   sceKernelDcacheWritebackRange((void*)src,n*sizeof(Vtx));
   sceGuDrawArray(GU_TRIANGLES,GU_TEXTURE_32BITF|GU_COLOR_8888|GU_VERTEX_32BITF|GU_TRANSFORM_3D,n,0,src); gfx_frame_calls++;
+  if(shift){ static const float I[16]={1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}; load_model(I); }
 }
 
 void gfx_cull(int on){ if(on){ sceGuFrontFace(GU_CCW); sceGuEnable(GU_CULL_FACE); } else sceGuDisable(GU_CULL_FACE); }

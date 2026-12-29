@@ -84,7 +84,7 @@ static void scene_bony(float amb,float tr,float tg,float tb){
   float yaw=atan2f(sc_h.x,sc_h.z);
   draw_blob_shadow(sc_bony,0.65f,0.5f);
   if(!cine_hi){ draw_human(&bony,sc_bony,yaw,0,amb,tr,tg,tb,0); return; }
-  Pose p; const SceneLine*l=&SC1[sc_line]; cine_sample(&cine_bony,&p,l->who?CL_TALK:CL_IDLE,sc_all+1.3f);
+  Pose p; const SceneLine*l=&SC_LINES[sc_line]; cine_sample(&cine_bony,&p,l->who?CL_TALK:CL_IDLE,sc_all+1.3f);
   cine_level_head(&cine_bony,&p,0.85f); cine_draw(&cine_bony,&p,sc_bony,yaw,amb,tr,tg,tb); }
 static void scene_subtitle(const SceneLine*l){
   const char*who=l->who?"BONY":sc_ch==2?"DUTCH":"MOUSE"; draw_text(16,SCR_H-44,who,l->who?RGBA(120,190,255,255):RGBA(255,190,90,255),1);

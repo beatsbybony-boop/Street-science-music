@@ -1408,4 +1408,4 @@ void game_frame(const Pad*p,float dt){
   gfx_end(); }
 
 void game_debug_scene(void){ scene_start(); }
-void game_debug_scene2(void){ scene_play(2); }
+void game_debug_scene2(void){ scene_play(2); sc_line=2; }   /* the close-up */
