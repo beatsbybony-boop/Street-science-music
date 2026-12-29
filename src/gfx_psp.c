@@ -119,5 +119,5 @@ void gfx_static_tris(const Vtx*v,int n,float ox,float oz){
   if(!v||n<3) return; n-=n%3; gfx_frame_tris+=n/3;
   { float M[16]={1,0,0,0, 0,1,0,0, 0,0,1,0, ox,0,oz,1}; load_model(M); }
   while(n>0){ int k=n>65532?65532:n; sceGuDrawArray(GU_TRIANGLES,GU_TEXTURE_32BITF|GU_COLOR_8888|GU_VERTEX_32BITF|GU_TRANSFORM_3D,k,0,v); gfx_frame_calls++; v+=k; n-=k; }
-  { static const float I[16]={1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}; load_model(I); model_plain=1; }
+  model_plain=1;   /* whoever draws next loads its own matrix: one fewer per block */
 }

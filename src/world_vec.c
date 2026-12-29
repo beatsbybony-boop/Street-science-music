@@ -1380,14 +1380,14 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empt
   while(!(dst->buf=malloc(bytes))){ if(!drop_oldest(dst)){ world_fail++; world_fi[0]=3; world_fi[1]=bytes; world_fi[2]=cache_bytes; return; } }
   dst->total=bytes; cache_bytes+=bytes;
   if(lod==0&&n_ob){ dst->ob=malloc(n_ob*sizeof(Ob)); if(dst->ob){ memcpy(dst->ob,ob_new,n_ob*sizeof(Ob)); dst->nob=n_ob; } }
-  int at=0; for(int i=0;i<NBK;i++){ const Bk*k=i<G_N?&c->g[i]:&c->s[i-G_N]; dst->off[i]=at; dst->cnt[i]=k->n; if(k->n) memcpy(dst->buf+at,k->v,k->n*sizeof(Vtx)); at+=k->n; }
-  /* The graphics chip keeps only 24 bits of a float: store each block from its own middle, and the texture
-   * positions from the nearest whole tile, so walls and roads do not wobble far from the corner of the map. */
-  { float x0=1e9f,x1=-1e9f,z0=1e9f,z1=-1e9f; for(int i=0;i<total;i++){ Vtx*v=&dst->buf[i]; x0=fminf(x0,v->x); x1=fmaxf(x1,v->x); z0=fminf(z0,v->z); z1=fmaxf(z1,v->z); }
-    dst->ox=floorf((x0+x1)*0.5f); dst->oz=floorf((z0+z1)*0.5f);
-    for(int i=0;i<total;i++){ dst->buf[i].x-=dst->ox; dst->buf[i].z-=dst->oz; }
-    for(int b=0;b<NBK;b++){ Vtx*v=dst->buf+dst->off[b]; int n=dst->cnt[b]; if(!n) continue; float u0=1e9f,w0=1e9f; for(int i=0;i<n;i++){ u0=fminf(u0,v[i].u); w0=fminf(w0,v[i].v); }
-      u0=floorf(u0); w0=floorf(w0); if(fabsf(u0)<8) u0=0; if(fabsf(w0)<8) w0=0; if(u0||w0) for(int i=0;i<n;i++){ v[i].u-=u0; v[i].v-=w0; } } }
+  /* The graphics chip keeps only 24 bits of a float: store each block from a point inside it, and the texture
+   * positions from a nearby whole tile, so walls and roads do not wobble far from the corner of the map.
+   * Done during the copy, so it costs no second trip through the block. */
+  int at=0,placed=0; for(int i=0;i<NBK;i++){ const Bk*k=i<G_N?&c->g[i]:&c->s[i-G_N]; dst->off[i]=at; dst->cnt[i]=k->n; if(!k->n) continue;
+    if(!placed){ dst->ox=floorf(k->v[0].x); dst->oz=floorf(k->v[0].z); placed=1; }
+    float u0=floorf(k->v[0].u),w0=floorf(k->v[0].v); if(fabsf(u0)<8) u0=0; if(fabsf(w0)<8) w0=0;
+    Vtx*d=dst->buf+at; float ox=dst->ox,oz=dst->oz; for(int q=0;q<k->n;q++){ Vtx t=k->v[q]; t.u-=u0; t.v-=w0; t.x-=ox; t.z-=oz; d[q]=t; }
+    at+=k->n; }
   build_far=0; gfx_static_ready(dst->buf,total);
 }
 /* the working buffers grow to fit the busiest square ever built; hand that memory back afterwards */

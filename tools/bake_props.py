@@ -19,6 +19,13 @@ for name, c in (('hoagie', 'hoagie'), ('sunflower-seed-box', 'seedbox')):
         elif p[:1] == ['f']:
             f = [int(x.split('/')[0]) - 1 for x in p[1:]]
             for k in range(1, len(f) - 1): tris.append((f[0], f[k], f[k + 1], m))
+    # thin it out: snap corners to a 9 mm grid (4 mm for the small box) and drop what collapses
+    g = 0.009 if c == 'hoagie' else 0.004; keys = [tuple(np.round(np.array(q) / g).astype(int)) for q in V]
+    seen = set(); kept = []
+    for t in tris:
+        k3 = frozenset(keys[i] for i in t[:3])
+        if len(k3) == 3 and (k3, t[3]) not in seen: seen.add((k3, t[3])); kept.append(t)
+    V = [list(np.array(k) * g) for k in keys]; tris = kept
     rows = []
     for a, b, d, m in tris:
         P = [np.array(V[i]) for i in (a, b, d)]; n = np.cross(P[1] - P[0], P[2] - P[0]); n /= np.linalg.norm(n) + 1e-12
