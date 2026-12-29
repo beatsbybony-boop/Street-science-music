@@ -58,6 +58,14 @@ static void sc_box(V3 c,V3 ax,V3 ay,V3 az,uint32_t col){   /* a small block: cen
   for(int f=0;f<6;f++){ int r=(int)((col&255)*K[f]),g=(int)(((col>>8)&255)*K[f]),b=(int)(((col>>16)&255)*K[f]); uint32_t cc=RGBA(r>255?255:r,g>255?255:g,b>255?255:b,255);
     static const int ix[6]={0,1,2,0,2,3}; for(int k=0;k<6;k++){ V3 q=p[F[f][ix[k]]]; v[n++]=(Vtx){0,0,cc,q.x,q.y,q.z}; } }
   gfx_tex(-1); gfx_tris(v,36); }
+#include "props.inc"
+/* a modelled thing in someone's hand: rt, up and fw are the holder's own directions, sx stretches it sideways */
+static void sc_prop(const PropV*m,int n,V3 c,V3 rt,V3 up,V3 fw,float sx,float s,float k){
+  Vtx*v=gfx_alloc(n); if(!v) return;
+  for(int i=0;i<n;i++){ float x=m[i].x*sx*s,y=m[i].y*s,z=m[i].z*s; uint32_t col=m[i].col; int r=(int)((col&255)*k),g=(int)(((col>>8)&255)*k),b=(int)(((col>>16)&255)*k);
+    v[i]=(Vtx){0,0,RGBA(r>255?255:r,g>255?255:g,b>255?255:b,255),c.x+rt.x*x+up.x*y+fw.x*z,c.y+rt.y*x+up.y*y+fw.y*z,c.z+rt.z*x+up.z*y+fw.z*z}; }
+  gfx_tex(-1); gfx_tris(v,n); }
+#define PROP_N(a) ((int)(sizeof a/sizeof a[0]))
 static void scene_mouse(float amb,float tr,float tg,float tb){
   const SceneLine*l=&SC_LINES[sc_line]; const CineModel*cm=sc_ch==2?&cine_dutch:&cine_mouse; float yaw=atan2f(-sc_h.x,-sc_h.z);
   draw_blob_shadow(sc_mouse,0.8f,0.5f);
@@ -75,11 +83,9 @@ static void scene_mouse(float amb,float tr,float tg,float tb){
   /* the hoagie, in his right hand */
   V3 h=cine_joint(cm,&p,10), e=cine_joint(cm,&p,9), d=v3norm(v3sub(h,e)); h=v3add(h,v3mul(d,0.09f));
   float s=sinf(yaw), c=cosf(yaw); V3 w=v3(sc_mouse.x+h.x*c+h.z*s,sc_mouse.y+h.y,sc_mouse.z-h.x*s+h.z*c), rt=v3(c,0,-s), fw=v3(s,0,c), up=v3(0,1,0);
-  if(sc_ch==2){ if(sc_line==8) sc_box(v3add(w,v3mul(up,0.03f)),v3mul(rt,0.05f),v3mul(up,0.065f),v3mul(fw,0.03f),RGBA(214,188,96,255)); return; }   /* the seed bag, held out */
-  float len=sc_line>=5?0.24f:0.16f;   /* it gets longer */
-  sc_box(w,v3mul(rt,len),v3mul(up,0.028f),v3mul(fw,0.048f),RGBA(206,156,92,255));
-  sc_box(v3add(w,v3mul(up,0.036f)),v3mul(rt,len*1.02f),v3mul(up,0.010f),v3mul(fw,0.055f),RGBA(96,150,60,255));
-  sc_box(v3add(w,v3mul(up,0.066f)),v3mul(rt,len),v3mul(up,0.022f),v3mul(fw,0.048f),RGBA(218,170,104,255)); }
+  float lit=amb+0.3f;
+  if(sc_ch==2){ if(sc_line==8) sc_prop(seedbox_v,PROP_N(seedbox_v),v3add(w,v3mul(up,0.03f)),rt,up,fw,1,1.35f,lit); return; }   /* the seed box, held out */
+  sc_prop(hoagie_v,PROP_N(hoagie_v),v3add(w,v3mul(up,0.02f)),rt,up,fw,sc_line>=5?1.55f:1.0f,1.25f,lit); }   /* it gets longer */
 static void scene_bony(float amb,float tr,float tg,float tb){
   float yaw=atan2f(sc_h.x,sc_h.z);
   draw_blob_shadow(sc_bony,0.65f,0.5f);

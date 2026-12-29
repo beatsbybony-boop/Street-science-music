@@ -535,7 +535,7 @@ enum { G_GRASS, G_PAVE, G_ROCK, G_WATER, G_WALK, G_ROAD, G_DIRT, G_PAINT, G_RAIL
 enum { S_FLAT=36, S_WMETAL, S_RSHINGLE, S_RMETAL, S_RCLAY, S_WALLPHOTO, S_SIGNPHOTO, S_MWALL, S_MSIGN, S_OWALL, S_OSIGN, S_OAWN, S_CWALL, S_CSIGN, S_GLYPH, S_FOUND, S_STEP, S_N };   /* 0..35 facade (style*2+groundfloor), then untextured, metal wall, and three roof materials */
 #define NBK (G_N+S_N+1)
 typedef struct { Bk g[G_N], s[S_N+1]; } Scratch;
-typedef struct { int key, lod, tintk, used, total; Vtx *buf; int off[NBK], cnt[NBK]; Ob *ob; int nob; } Chunk;
+typedef struct { int key, lod, tintk, used, total; Vtx *buf; int off[NBK], cnt[NBK]; Ob *ob; int nob; float ox, oz; } Chunk;
 #define NCACHE 160
 /* a PSP-2000 or later (and an emulator) keeps far more of the town in memory than an original PSP can */
 extern int cine_hi;
@@ -1381,6 +1381,13 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empt
   dst->total=bytes; cache_bytes+=bytes;
   if(lod==0&&n_ob){ dst->ob=malloc(n_ob*sizeof(Ob)); if(dst->ob){ memcpy(dst->ob,ob_new,n_ob*sizeof(Ob)); dst->nob=n_ob; } }
   int at=0; for(int i=0;i<NBK;i++){ const Bk*k=i<G_N?&c->g[i]:&c->s[i-G_N]; dst->off[i]=at; dst->cnt[i]=k->n; if(k->n) memcpy(dst->buf+at,k->v,k->n*sizeof(Vtx)); at+=k->n; }
+  /* The graphics chip keeps only 24 bits of a float: store each block from its own middle, and the texture
+   * positions from the nearest whole tile, so walls and roads do not wobble far from the corner of the map. */
+  { float x0=1e9f,x1=-1e9f,z0=1e9f,z1=-1e9f; for(int i=0;i<total;i++){ Vtx*v=&dst->buf[i]; x0=fminf(x0,v->x); x1=fmaxf(x1,v->x); z0=fminf(z0,v->z); z1=fmaxf(z1,v->z); }
+    dst->ox=floorf((x0+x1)*0.5f); dst->oz=floorf((z0+z1)*0.5f);
+    for(int i=0;i<total;i++){ dst->buf[i].x-=dst->ox; dst->buf[i].z-=dst->oz; }
+    for(int b=0;b<NBK;b++){ Vtx*v=dst->buf+dst->off[b]; int n=dst->cnt[b]; if(!n) continue; float u0=1e9f,w0=1e9f; for(int i=0;i<n;i++){ u0=fminf(u0,v[i].u); w0=fminf(w0,v[i].v); }
+      u0=floorf(u0); w0=floorf(w0); if(fabsf(u0)<8) u0=0; if(fabsf(w0)<8) w0=0; if(u0||w0) for(int i=0;i<n;i++){ v[i].u-=u0; v[i].v-=w0; } } }
   build_far=0; gfx_static_ready(dst->buf,total);
 }
 /* the working buffers grow to fit the busiest square ever built; hand that memory back afterwards */
@@ -1494,17 +1501,17 @@ void world_draw(V3 eye,V3 fwd,float tm){
   /* flat ground is painted back-to-front by layer, without writing depth, so nothing flickers */
   static const int gtex[G_N]={2,0,4,3,1,0,4,8,-1};
   gfx_depth_write(1);   /* the bare terrain (grass, paving) writes depth so hills hide what is behind them */
-  for(int g=G_GRASS;g<=G_ROCK;g++){ SKIPG_CHECK(g) gfx_tex(tex_ground[gtex[g]]); for(int i=0;i<nv;i++) if(vis[i]->cnt[g]) gfx_static_tris(vis[i]->buf+vis[i]->off[g],vis[i]->cnt[g]); }
+  for(int g=G_GRASS;g<=G_ROCK;g++){ SKIPG_CHECK(g) gfx_tex(tex_ground[gtex[g]]); for(int i=0;i<nv;i++) if(vis[i]->cnt[g]) gfx_static_tris(vis[i]->buf+vis[i]->off[g],vis[i]->cnt[g],vis[i]->ox,vis[i]->oz); }
   gfx_depth_ro(0.0004f); /* everything painted on it is depth-tested against it but never writes */
   for(int g=G_WATER;g<G_N;g++){ SKIPG_CHECK(g) gfx_tex(gtex[g]<0?-1:tex_ground[gtex[g]]);
     if(g==G_WATER&&nwtri){ for(int i=0;i+2<nwtri;i+=3){ V3 m=wtri[i]; float wy=fminf(gnd0(wtri[i].x,wtri[i].z),fminf(gnd0(wtri[i+1].x,wtri[i+1].z),gnd0(wtri[i+2].x,wtri[i+2].z)))+0.12f; float dx=m.x-eye.x,dz=m.z-eye.z; if(dx*dx+dz*dz>300.0f*300.0f) continue; Vtx*v=gfx_alloc(3); if(!v) continue; for(int k=0;k<3;k++)v[k]=(Vtx){wtri[i+k].x*0.08f,wtri[i+k].z*0.08f,lit(255,255,255,1),wtri[i+k].x,wy,wtri[i+k].z}; gfx_tris(v,3); } }
-    for(int i=0;i<nv;i++) if(vis[i]->cnt[g]) gfx_static_tris(vis[i]->buf+vis[i]->off[g],vis[i]->cnt[g]); }
+    for(int i=0;i<nv;i++) if(vis[i]->cnt[g]) gfx_static_tris(vis[i]->buf+vis[i]->off[g],vis[i]->cnt[g],vis[i]->ox,vis[i]->oz); }
   gfx_depth_write(1);
   for(int s=0;s<=S_N;s++){ int any=0; for(int i=0;i<nv;i++) any|=vis[i]->cnt[G_N+s]; if(!any) continue;
     { static int*const roofs[]={0}; (void)roofs; }
     gfx_cull(s<S_FLAT);
     gfx_tex(s<S_FLAT?tex_fac[s/2][night][s&1]: s==S_WMETAL?tex_wall_metal: s==S_RSHINGLE?tex_roof: s==S_RMETAL?tex_roof_metal: s==S_RCLAY?tex_roof_clay: s==S_GLYPH?tex_font: s==S_FOUND?tex_found: s==S_STEP?tex_step: s==S_WALLPHOTO?tex_photo[0]: s==S_SIGNPHOTO?tex_photo[1]: s==S_MWALL?tex_photo[2]: s==S_MSIGN?tex_photo[3]: s==S_OWALL?tex_photo[4]: s==S_OSIGN?tex_photo[5]: s==S_OAWN?tex_photo[6]: s==S_CWALL?tex_photo[7]: s==S_CSIGN?tex_photo[8]: -1);
-    for(int i=0;i<nv;i++) if(vis[i]->cnt[G_N+s]) gfx_static_tris(vis[i]->buf+vis[i]->off[G_N+s],vis[i]->cnt[G_N+s]); }
+    for(int i=0;i<nv;i++) if(vis[i]->cnt[G_N+s]) gfx_static_tris(vis[i]->buf+vis[i]->off[G_N+s],vis[i]->cnt[G_N+s],vis[i]->ox,vis[i]->oz); }
   gfx_cull(0);
 }
 

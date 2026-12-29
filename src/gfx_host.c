@@ -80,4 +80,5 @@ void host_save_ppm(const char*fn){ if(!fb) return; FILE*f=fopen(fn,"wb"); if(!f)
 void gfx_depth_write(int on){ zoff=!on; zro=0; zbias=0; }
 void gfx_depth_ro(float bias){ zoff=0; zro=1; zbias=bias; }
 void gfx_static_ready(const Vtx*v,int n){ (void)v; (void)n; }
-void gfx_static_tris(const Vtx*v,int n){ gfx_tris(v,n); }
+void gfx_static_tris(const Vtx*v,int n,float ox,float oz){ static Vtx t[3000];
+  for(int a=0;a+2<n;a+=3000){ int k=n-a>3000?3000:n-a; for(int i=0;i<k;i++){ t[i]=v[a+i]; t[i].x+=ox; t[i].z+=oz; } gfx_tris(t,k); } }

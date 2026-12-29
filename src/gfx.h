@@ -25,7 +25,7 @@ void gfx_depth_write(int on);
 void gfx_cull(int on);                                  /* drop back faces (walls are wound to face outward) */
 void gfx_depth_ro(float bias);                          /* depth test without writing; bias (NDC) pulls toward the camera. gfx_depth_write() ends it */
 void gfx_static_ready(const Vtx *v, int n);             /* call once after filling a long-lived buffer */
-void gfx_static_tris(const Vtx *v, int n);              /* draw it without copying */
+void gfx_static_tris(const Vtx *v, int n, float ox, float oz);   /* draw it without copying; positions are from (ox,0,oz) */
 extern int gfx_frame_tris;
 extern int gfx_frame_calls;
 extern int gfx_heap_kb;

@@ -115,7 +115,9 @@ void gfx_cull(int on){ if(on){ sceGuFrontFace(GU_CCW); sceGuEnable(GU_CULL_FACE)
 void gfx_depth_ro(float bias){ sceGuEnable(GU_DEPTH_TEST); sceGuDepthMask(1); set_proj(bias); }
 void gfx_depth_write(int on){ set_proj(0); sceGuDepthMask(on?0:1); if(on) sceGuEnable(GU_DEPTH_TEST); else sceGuDisable(GU_DEPTH_TEST); }
 void gfx_static_ready(const Vtx*v,int n){ if(v&&n>0) sceKernelDcacheWritebackRange((void*)v,n*sizeof(Vtx)); }
-void gfx_static_tris(const Vtx*v,int n){
+void gfx_static_tris(const Vtx*v,int n,float ox,float oz){
   if(!v||n<3) return; n-=n%3; gfx_frame_tris+=n/3;
+  { float M[16]={1,0,0,0, 0,1,0,0, 0,0,1,0, ox,0,oz,1}; load_model(M); }
   while(n>0){ int k=n>65532?65532:n; sceGuDrawArray(GU_TRIANGLES,GU_TEXTURE_32BITF|GU_COLOR_8888|GU_VERTEX_32BITF|GU_TRANSFORM_3D,k,0,v); gfx_frame_calls++; v+=k; n-=k; }
+  { static const float I[16]={1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}; load_model(I); model_plain=1; }
 }
