@@ -21,12 +21,6 @@ jobs:
           rm -f src/*.o *.elf EBOOT.PBP
           make -j2 MUSIC=1 XCF="-DAUTOTEST=6" >/dev/null
           mkdir -p out/t6 && cp EBOOT.PBP out/t6/
-          for v in 0 1 2 3 4 5; do
-            rm -f src/*.o *.elf EBOOT.PBP
-            make -j2 XCF="-DAUTOTEST=11 -DCINEVAR=$v" >/dev/null
-            mkdir -p out/v$v && cp EBOOT.PBP out/v$v/
-          done
-          rm -f src/*.o *.elf EBOOT.PBP
           for k in 0 1 2 3 4 5 6 7 8 9 10 11; do
             rm -f src/main_psp.o *.elf EBOOT.PBP
             make -j2 XCF="-DAUTOTEST=5 -DSPOT=$k" >/dev/null
@@ -59,9 +53,6 @@ jobs:
           mkdir -p res
           for n in 1 2 3 7 8 11; do
             ./ppsspp-build/PPSSPPHeadless --graphics=software --timeout=300 --screenshot-save=res/shot$n.png out/t$n/EBOOT.PBP > res/log$n.txt 2>&1 || echo "exit $?" >> res/log$n.txt
-          done
-          for v in 0 1 2 3 4 5; do
-            ./ppsspp-build/PPSSPPHeadless --graphics=software --timeout=300 --screenshot-save=res/var$v.png out/v$v/EBOOT.PBP > res/logvar$v.txt 2>&1 || true
           done
           mkdir -p fat/.config/ppsspp/PSP/SYSTEM && printf '[SystemParam]\nPSPModel = 0\n' > fat/.config/ppsspp/PSP/SYSTEM/ppsspp.ini
           HOME=$PWD/fat XDG_CONFIG_HOME=$PWD/fat/.config ./ppsspp-build/PPSSPPHeadless --graphics=software --timeout=300 --screenshot-save=res/fat1.png out/t1/EBOOT.PBP > res/logfat1.txt 2>&1 || echo "exit $?" >> res/logfat1.txt

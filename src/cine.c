@@ -1,6 +1,3 @@
-#ifdef CINEVAR
-#include <pspgu.h>
-#endif
 /* Detailed cut-scene person: a skinned body driven by recorded movement (tools/bake_cine_human.py). */
 #include <math.h>
 #include <string.h>
@@ -75,11 +72,4 @@ void cine_draw(const CineModel *m, const Pose *p, V3 pos, float yaw, float amb, 
     C[i]=RGBA(r>255?255:r,g>255?255:g,bl>255?255:bl,255); }
   Vtx *out=gfx_alloc(m->nt*3); if(!out) return;
   for(int i=0;i<m->nt*3;i++){ int k=m->tri[i]; out[i].u=m->uv[i*2]/32767.0f; out[i].v=m->uv[i*2+1]/32767.0f; out[i].col=C[k]; out[i].x=P[k][0]; out[i].y=P[k][1]; out[i].z=P[k][2]; }
-  float I[16]={1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}; gfx_model(I); gfx_tex(tex);
-#if defined(CINEVAR) && CINEVAR==2
-  gfx_tex(-1);
-#endif
-#if defined(CINEVAR) && CINEVAR==3
-  sceGuDisable(GU_ALPHA_TEST); sceGuTexFlush(); sceGuTexSync();
-#endif
-  gfx_tris(out,m->nt*3); gfx_tex(-1); }
+  float I[16]={1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}; gfx_model(I); gfx_tex(tex); gfx_tris(out,m->nt*3); gfx_tex(-1); }
