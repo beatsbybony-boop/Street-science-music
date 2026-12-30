@@ -1100,18 +1100,22 @@ static const float MAP_SPAN[3]={MAP_W*TS,1700.0f,520.0f};
 static int map_class(int x,int y){ if(x<0||y<0||x>=MAP_W||y>=MAP_H) return 0; if(MAP_HT(x,y)) return 4; if(tile_road(x,y)) return 6; if(tile_water(x,y)) return 5; int gg=MAP_GROUND(x,y); if(gg==T_GRASS||gg==T_PARK||gg==T_TURF_A||gg==T_TURF_B) return 2; if(gg==T_RAIL) return 3; return 1; }
 static void map_paint(float x0,float z0,float span,int j0,int j1){   /* each pixel takes the most telling thing under it: road, water, rail, building, grass */
   float px=span/MAP_TEX; int n=(int)(px/TS+0.5f); if(n<1) n=1; if(n>4) n=4;
-  for(int j=j0;j<j1;j++)for(int i=0;i<MAP_TEX;i++){ int best=0; for(int b=0;b<n;b++)for(int a=0;a<n;a++){ int c=map_class((int)((x0+(i+(a+0.5f)/n)*px)/TS),(int)((z0+(j+(b+0.5f)/n)*px)/TS)); if(c>best) best=c; } map_px[j*MAP_TEX+i]=(uint8_t)best; } }
+  for(int j=j0;j<j1;j++)for(int i=0;i<MAP_TEX;i++){ int best=0; for(int b=0;b<n&&best<6;b++)for(int a=0;a<n&&best<6;a++){ int c=map_class((int)((x0+(i+(a+0.5f)/n)*px)/TS),(int)((z0+(j+(b+0.5f)/n)*px)/TS)); if(c>best) best=c; } map_px[j*MAP_TEX+i]=(uint8_t)best; } }
 /* the view, kept inside the world */
 static void map_view(float*x0,float*z0,float*span){ float s=MAP_SPAN[map_zoom], lim=MAP_W*TS-s; float a=map_cx-s*0.5f,b=map_cz-s*0.5f; if(a<0)a=0; if(a>lim)a=lim; if(b<0)b=0; if(b>lim)b=lim; *x0=a; *z0=b; *span=s; }
 static void map_close(void){ free(map_px); map_px=NULL; state=0; }
 /* the whole town is a million squares to look at: paint it a few rows a frame so nothing freezes */
-#define MAP_ROWS 8
+#define MAP_ROWS 3
 static int map_row;
+static uint8_t map_town[MAP_TEX*MAP_TEX]; static int map_town_done;   /* the whole-town view never changes: paint it once */
 static void map_refresh(void){ float x0,z0,s; map_view(&x0,&z0,&s); int moved=!map_px||x0!=map_hx||z0!=map_hz||s!=map_hs;
   if(!map_px){ while(!(map_px=memalign(16,MAP_TEX*MAP_TEX))) if(!world_drop_chunk()) return; }
-  if(moved){ map_hx=x0; map_hz=z0; map_hs=s; map_row=0; memset(map_px,0,MAP_TEX*MAP_TEX); }
+  int whole=map_zoom==0;
+  if(moved){ map_hx=x0; map_hz=z0; map_hs=s; map_row=0;
+    if(whole&&map_town_done){ memcpy(map_px,map_town,sizeof map_town); map_row=MAP_TEX; } else memset(map_px,0,MAP_TEX*MAP_TEX); }
   else if(map_row>=MAP_TEX) return;
-  int j1=map_row+MAP_ROWS; if(j1>MAP_TEX) j1=MAP_TEX; map_paint(x0,z0,s,map_row,j1); map_row=j1;
+  if(map_row<MAP_TEX){ int j1=map_row+MAP_ROWS; if(j1>MAP_TEX) j1=MAP_TEX; map_paint(x0,z0,s,map_row,j1); map_row=j1;
+    if(whole&&map_row>=MAP_TEX){ memcpy(map_town,map_px,sizeof map_town); map_town_done=1; } }
   if(map_tex<0) map_tex=gfx_tex_static8(MAP_TEX,MAP_TEX,map_px,map_pal); else gfx_tex_update8(map_tex,map_px,map_pal); }
 typedef struct { const char*name; V3 p; uint32_t col; } MapMark;
 static int map_marks(MapMark*m){
@@ -1308,6 +1312,7 @@ void game_frame(const Pad*p,float dt){
   { static int fr; if(++fr%10==0) fprintf(stderr,"f%d car=%d p=(%.1f,%.1f) hp=%.0f carhp=%.0f v=%.1f heat=%.1f\n",fr,pl.car,ppos.x/TS,ppos.z/TS,pl.hp,pl.car>=0?cars[pl.car].hp:0,pl.car>=0?cars[pl.car].v:0,heat); }
 #endif
   /* ---------- render ---------- */
+  if(state==7){ static float mt; mt+=1.0f/60.0f; PROF(PR_UPDATE); gfx_begin(RGBA(10,10,20,255)); gfx_mode2d(1); draw_map(mt); gfx_mode2d(0); PROF(PR_HUD); gfx_end(); return; }   /* the map covers the screen: no town behind it */
   ppos=pl.car>=0?cars[pl.car].p:pl.p; uint32_t top,hor; sky_color(&top,&hor); { uint32_t gr=((hor&255)*40/100)|((((hor>>8)&255)*52/100)<<8)|((((hor>>16)&255)*30/100)<<16)|0xFF000000u; PROF(PR_UPDATE); gfx_begin(gr); }  /* clear to dark grass so any hairline gap between ground triangles shows green, not bright haze */
   float P[16],V[16],I[16]; mat_persp(P,0.95f,(float)SCR_W/SCR_H,0.4f,600); float yawv=cam_yaw+look_off;
   /* Smooth the speed-based chase-camera pullback so acceleration and
@@ -1435,7 +1440,6 @@ void game_frame(const Pad*p,float dt){
   if(state==6) draw_opts();
   if(state==5) draw_menu();
   if(state==8) draw_season();
-  if(state==7){ static float mt; mt+=1.0f/60.0f; draw_map(mt); }
   gfx_mode2d(0);
   gfx_end(); }
 
