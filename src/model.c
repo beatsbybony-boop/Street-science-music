@@ -1,3 +1,4 @@
+#include "gait_data.h"
 #include <string.h>
 #include "model.h"
 #include <stdlib.h>
@@ -193,27 +194,29 @@ void humanoid_skin(Humanoid*h,int tex){
         m->uv[(i+j)*2]=u/1536.0f; m->uv[(i+j)*2+1]=v/1024.0f; } } } }
 /* rotate about a horizontal axis through (0,y,z) of the parent frame */
 static void joint(float*out,const float*parent,float y,float z,float ang){ float A[16],R[16],B[16],T1[16]; mat_trans(A,0,y,z); mat_rotx(R,ang); mat_trans(B,0,-y,-z); mat_mul(T1,parent,A); mat_mul(T1,T1,R); mat_mul(out,T1,B); }
-/* pose: hip/shoulder swing sw (positive = left leg back), knee and elbow bends */
-static void human_pose(const Humanoid*h,const float*M0,float sw,const float*knee,const float*elbow,float lean_a,float amb,float tr,float tg,float tb){
+/* pose from joint angles: hip[] and arm[] swing (positive = behind), knee[] and elbow[] bends */
+static void human_pose(const Humanoid*h,const float*M0,const float*hip,const float*knee,const float*arm,const float*elbow,float lean_a,float amb,float tr,float tg,float tb){
   float hipm[16],T[16],lean[16],torso[16],P[16],R[16],U[16],V[16],big[16];
   mat_id(big); big[0]=big[5]=big[10]=1.1f; mat_mul(T,M0,big); memcpy(big,T,sizeof big); M0=big;   /* chunkier people, as on the PSP games */
   mat_trans(T,0,0.92f,0); mat_mul(hipm,M0,T); mat_rotx(lean,lean_a); mat_mul(torso,hipm,lean);
   mesh_draw(&h->part[BONY_TORSO],torso,amb,tr,tg,tb);
   for(int s=0;s<2;s++){ float side=s?1.0f:-1.0f;
-    mat_rotx(R,s?-sw:sw); mat_mul(U,hipm,R); mesh_draw(&h->part[BONY_LEG_L+s],U,amb,tr,tg,tb);
+    mat_rotx(R,hip[s]); mat_mul(U,hipm,R); mesh_draw(&h->part[BONY_LEG_L+s],U,amb,tr,tg,tb);
     joint(V,U,-0.41f,0.050f,knee[s]); mesh_draw(&h->part[BONY_SHIN_L+s],V,amb,tr,tg,tb);
-    mat_trans(P,side*0.215f,1.47f-0.92f,0); mat_mul(U,torso,P); mat_rotx(R,s?sw*0.9f:-sw*0.9f); mat_mul(U,U,R); mesh_draw(&h->part[BONY_ARM_L+s],U,amb,tr,tg,tb);
+    mat_trans(P,side*0.215f,1.47f-0.92f,0); mat_mul(U,torso,P); mat_rotx(R,arm[s]); mat_mul(U,U,R); mesh_draw(&h->part[BONY_ARM_L+s],U,amb,tr,tg,tb);
     joint(V,U,-0.285f,-0.035f,-elbow[s]); mesh_draw(&h->part[BONY_FORE_L+s],V,amb,tr,tg,tb); } }
 /* lying on the ground: the same joints, limbs straight */
-void draw_human_down(const Humanoid*h,const float*M,float amb,float tr,float tg,float tb){ static const float kn[2]={0.15f,0.5f},el[2]={0.2f,0.6f}; human_pose(h,M,0.12f,kn,el,0.0f,amb,tr,tg,tb); }
+void draw_human_down(const Humanoid*h,const float*M,float amb,float tr,float tg,float tb){ static const float hp[2]={0.12f,-0.12f},kn[2]={0.15f,0.5f},ar[2]={-0.11f,0.11f},el[2]={0.2f,0.6f}; human_pose(h,M,hp,kn,ar,el,0.0f,amb,tr,tg,tb); }
+/* walk: stride phase in radians (one cycle = 2 pi); 0 = standing, and the swing grows in over the first radian */
 void draw_human(const Humanoid*h,V3 pos,float yaw,float walk,float amb,float tr,float tg,float tb,int run){
-  float M0[16],R[16],T[16]; float sn=sinf(walk),cs=cosf(walk); float gait=fabsf(walk); if(gait>1) gait=1; /* the player's phase eases to 0 when standing */
-  float sw=sn*(run?0.9f:0.52f); float bob=fabsf(cs)*0.03f*(run?1.5f:1)*gait;
-  float knee[2],elbow[2];
-  for(int s=0;s<2;s++){ float lift=s?cs:-cs; if(lift<0) lift=0; float fwd=s?-sn:sn; if(fwd<0) fwd=0;
-    knee[s]=0.04f+gait*lift*(run?1.6f:0.95f); elbow[s]=run?0.12f+gait*(1.15f+0.3f*fwd):0.12f+gait*(0.12f+0.35f*fwd); }
+  float M0[16],R[16],T[16]; float gait=fabsf(walk); if(gait>1) gait=1;
+  float f=walk/6.2831853f; f=(f-floorf(f))*GAIT_KEYS; int i=(int)f%GAIT_KEYS,j=(i+1)%GAIT_KEYS; float k=f-(int)f;
+  float v[9]; for(int n=0;n<9;n++) v[n]=(gait_data[run?1:0][i][n]*(1-k)+gait_data[run?1:0][j][n]*k)*gait;
+  float hip[2]={v[0],v[1]},knee[2]={v[2]+0.04f,v[3]+0.04f},arm[2]={v[4],v[5]},elbow[2]={v[6]+0.12f,v[7]+0.12f};
+  float drop=0; for(int s=0;s<2;s++){ float d=0.41f*cosf(hip[s])+0.41f*cosf(hip[s]+knee[s]); if(d>drop) drop=d; }
+  float bob=(drop-0.82f)*1.1f; if(run) bob+=0.06f*fabsf(sinf(walk))*gait;      /* the lower foot stays on the ground; a run also leaves it */
   mat_trans(T,pos.x,pos.y+bob,pos.z); mat_roty(R,yaw); mat_mul(M0,T,R);
-  human_pose(h,M0,sw,knee,elbow,run?0.12f:0.03f,amb,tr,tg,tb); }
+  human_pose(h,M0,hip,knee,arm,elbow,v[8]+0.03f,amb,tr,tg,tb); }
 /* ---------------- vehicles (rear -z, nose +z, wheels y=r) ---------------- */
 void build_car(CarModel*c,int kind,uint32_t col,uint32_t trim){
   memset(c,0,sizeof*c); uint32_t glass=RGBA(24,32,62,255), dk=shadec(col,0.7f), chrome=RGBA(200,204,214,255);

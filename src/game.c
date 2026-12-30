@@ -26,7 +26,7 @@ typedef struct { int kind, ai, used; V3 p; float yaw, v, steer, spin, hp, roll, 
 #ifndef NPC_USE
 #define NPC_USE 18
 #endif
-typedef struct { int used; V3 p; float yaw, walk, hp, turn, down, speed; int look; int cloth; int flee; int keep; } Ped;
+typedef struct { int used; V3 p; float yaw, walk, hp, turn, down, speed; int look; int cloth; int flee; int keep; float face; } Ped;   /* face: the way he is drawn, turning smoothly toward yaw */
 static const char *good_name[N_GOODS]={"COKE","SPEED","ACID","SHROOMS","WEED","LUDES","HEROIN"};
 static const int glo[N_GOODS]={15000,1500,1000,600,300,10,5000}, ghi[N_GOODS]={29000,4400,4400,1500,900,60,14000};
 static const uint8_t gbias[6][N_GOODS]={{100,100,100,100,100,100,100},{105,135,90,100,95,100,115},{95,100,100,110,125,90,90},{125,90,130,100,100,100,105},{80,95,95,90,85,130,125},{100,85,90,75,80,80,80}};
@@ -636,7 +636,8 @@ static void ped_update(Ped*p,float dt){
   if(p->down>0){ p->down-=dt; if(p->down<=0) p->used=0; return; }
   p->turn-=dt; if(p->turn<=0){ p->turn=1+RF()*4; if(p->flee<=0) p->yaw+=(RF()-0.5f)*2.4f; }
   float sp=p->flee>0?4.2f:p->speed; if(p->flee>0)p->flee-=dt; float nx=p->p.x+sinf(p->yaw)*sp*dt,nz=p->p.z+cosf(p->yaw)*sp*dt; int tx=(int)(nx/TS),ty=(int)(nz/TS);
-  int okt=0; if(tx>=0&&ty>=0&&tx<MAP_W&&ty<MAP_H){ int tg=MAP_GROUND(tx,ty); okt=tile_walk(tx,ty)||(tile_road(tx,ty)&&(tg==T_XWALK_H||tg==T_XWALK_V))||(tg==T_GRASS&&!MAP_HT(tx,ty)); } world_probe(p->p.y); int no=!okt||solid_at(nx,nz); world_probe(1.0e9f); if(no){ p->yaw+=2.0f+RF(); } else { p->p.x=nx;p->p.z=nz; p->p.y=surf_y(nx,nz,p->p.y);} p->walk+=sp*dt*3.2f;
+  int okt=0; if(tx>=0&&ty>=0&&tx<MAP_W&&ty<MAP_H){ int tg=MAP_GROUND(tx,ty); okt=tile_walk(tx,ty)||(tile_road(tx,ty)&&(tg==T_XWALK_H||tg==T_XWALK_V))||(tg==T_GRASS&&!MAP_HT(tx,ty)); } world_probe(p->p.y); int no=!okt||solid_at(nx,nz); world_probe(1.0e9f); if(no){ p->yaw+=2.0f+RF(); } else { p->p.x=nx;p->p.z=nz; p->p.y=surf_y(nx,nz,p->p.y);} p->walk+=sp*dt*6.2832f/(p->flee>0?2.6f:1.7f);   /* one captured cycle per stride */
+  { float d=p->yaw-p->face; while(d>3.14159f)d-=6.2831853f; while(d<-3.14159f)d+=6.2831853f; p->face+=d*fminf(1.0f,dt*7.0f); }
   if(!p->keep&&v3len(v3sub(p->p,pl.p))>90) p->used=0; }
 /* ---------- player ---------- */
 static const uint16_t dutch_at[2]={1204,1309}; static uint16_t dutchm[2];   /* Dutch's place, by the garages just up from Bony's (about 80 m) */
@@ -818,7 +819,7 @@ void game_debug_host_car_at(float tx,float ty,float yaw){ if(pl.car>=0&&pl.car<N
 #ifdef HOSTDBG
 void game_debug_lineup(int first,int n,int peds_flag){ V3 f=v3(sinf(pl.yaw),0,cosf(pl.yaw)),r=v3(f.z,0,-f.x);
   for(int i=0;i<n;i++){ float off=(i-(n-1)*0.5f)*2.5f; V3 p=v3add(pl.p,v3add(v3mul(f,peds_flag?4.5f:10.0f),v3mul(r,off*(peds_flag?0.5f:2.1f))));
-    if(peds_flag){ for(int k=0;k<N_PEDS;k++) if(!peds[k].used){ memset(&peds[k],0,sizeof peds[k]); peds[k].used=1; peds[k].p=p; peds[k].yaw=pl.yaw+3.14159f; peds[k].hp=100; peds[k].cloth=first+i; break; } }
+    if(peds_flag){ for(int k=0;k<N_PEDS;k++) if(!peds[k].used){ memset(&peds[k],0,sizeof peds[k]); peds[k].used=1; peds[k].p=p; peds[k].yaw=peds[k].face=pl.yaw+(first<0?1.5708f:3.14159f); peds[k].speed=first<0?1.3f:0; peds[k].hp=100; peds[k].cloth=first<0?i:first+i; peds[k].turn=99; break; } }
     else { Car*c=car_new(CK_SEDAN,AI_PARKED,p,pl.yaw+1.5708f,0); if(c){ c->mdl=first+i; } } } }
 #endif
 void game_debug_open_trade(void){ open_trade(0); }
@@ -1387,8 +1388,8 @@ void game_frame(const Pad*p,float dt){
       if(c->ai==AI_COP){ int ph=((int)(tm*8))&1; V3 lb=v3(c->p.x,cg+1.9f,c->p.z); glow_quad(v3(lb.x+co*0.4f*(ph?1:-1),lb.y,lb.z-s*0.4f*(ph?1:-1)),1.6f,ph?RGBA(255,40,40,230):RGBA(70,110,255,230)); }
       gfx_blend(0); } }
   PROF(PR_CARS); /* peds */ for(int i=0;i<N_PEDS;i++){ Ped*pd=&peds[i]; if(!pd->used) continue; float dx=pd->p.x-eye.x,dz=pd->p.z-eye.z; float d2=dx*dx+dz*dz; if(d2>50*50) continue; if(!in_view(dx,dz,fw,2)) continue; const Humanoid*hm=d2<15*15?&npc[pd->cloth]:&npc_far[pd->cloth]; draw_blob_shadow(pd->p,0.55f,0.4f);
-    if(pd->down>0){ float M[16],T[16],Rr[16],Rx[16]; mat_trans(T,pd->p.x,pd->p.y+0.12f,pd->p.z); mat_roty(Rr,pd->yaw); mat_rotx(Rx,-1.5f); mat_mul(M,T,Rr); mat_mul(M,M,Rx); draw_human_down(hm,M,amb,tr,tg,tb); }
-    else draw_human(hm,pd->p,pd->yaw,pd->walk,amb,tr,tg,tb,pd->flee>0); }
+    if(pd->down>0){ float M[16],T[16],Rr[16],Rx[16]; mat_trans(T,pd->p.x,pd->p.y+0.12f,pd->p.z); mat_roty(Rr,pd->face); mat_rotx(Rx,-1.5f); mat_mul(M,T,Rr); mat_mul(M,M,Rx); draw_human_down(hm,M,amb,tr,tg,tb); }
+    else draw_human(hm,pd->p,pd->face,pd->walk,amb,tr,tg,tb,pd->flee>0); }
   PROF(PR_PEDS); /* player */ if(pl.car<0&&!pl.dead){ draw_blob_shadow(pl.p,0.6f,0.5f); int run=(p->held&B_CROSS)&&!aim_on&&(fabsf(p->lx)+fabsf(p->ly)>0.2f); if(cine_hi) draw_bony(amb,tr,tg,tb,paused?0.0f:dt); else draw_human(&bony,v3(pl.p.x,pl.p.y+jump_h,pl.p.z),pl.yaw,pl.walk,amb,tr,tg,tb,run); 
     if(cur_w!=W_FIST){ float T[16],R_[16],L[16],M0[16],M[16],Sw[16]; mat_trans(T,pl.p.x,pl.p.y,pl.p.z); mat_roty(R_,pl.yaw); mat_mul(M0,T,R_); int w=cur_w; float side=cine_hi?-1.0f:1.0f; mat_trans(L,side*(w==W_ROCKET?0.16f:0.27f),w==W_ROCKET?1.38f:1.0f,w==W_ROCKET?0.05f:0.30f); mat_mul(M,M0,L);
       if(w==W_BAT){ float a=bat_t>0?(0.3f-bat_t)/0.3f*2.4f-1.2f:-0.9f; mat_roty(Sw,a); mat_mul(M,M,Sw); } mesh_draw(&wmesh[w],M,amb,tr,tg,tb); } }
