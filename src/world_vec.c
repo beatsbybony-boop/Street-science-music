@@ -1258,7 +1258,12 @@ static void build_steps(Scratch*c,float base){
   float sx=x+nx*land,sz=z+nz*land; int n=step_count(sx,sz,nx,nz,top,&foot); float run=n*0.28f;
   int straight=walk_clear(sx+nx*run,sz+nz*run)>=0&&walk_clear(sx+nx*run+tx*0.7f,sz+nz*run+tz*0.7f)>=0&&walk_clear(sx+nx*run-tx*0.7f,sz+nz*run-tz*0.7f)>=0;
   float side=gnd0(x+tx*3,z+tz*3)<gnd0(x-tx*3,z-tz*3)?1.0f:-1.0f, off=stoop.porch>0?-0.55f:0.45f;   /* no room in front: run down along the wall, toward the low side */
-  if(!straight){ float half=stoop.porch>0?1.9f:0.65f; sx=x+nx*off+tx*side*half; sz=z+nz*off+tz*side*half; n=step_count(sx,sz,tx*side,tz*side,top,&foot); }
+  if(!straight){ float half=stoop.porch>0?1.9f:0.65f; int ok=0;
+    for(int t=0;t<2&&!ok;t++,side=ok?side:-side){ sx=x+nx*off+tx*side*half; sz=z+nz*off+tz*side*half; n=step_count(sx,sz,tx*side,tz*side,top,&foot); float len=(n-1)*0.28f+0.1f;
+      ok=walk_clear(sx+nx*0.45f,sz+nz*0.45f)>=-0.3f&&walk_clear(sx+tx*side*len+nx*0.45f,sz+tz*side*len+nz*0.45f)>=-0.3f; }
+    if(!ok) return; }                                                       /* nowhere for steps that keeps off the sidewalk */
+  else if(walk_clear(sx+nx*run,sz+nz*run)<-0.3f) return;
+  if(land>0&&walk_clear(x+nx*(straight?land:0.9f),z+nz*(straight?land:0.9f))<-0.4f) return;
   if(land>0){ Bk*B=&c->s[S_STEP]; float w=0.65f,d=straight?land:0.9f; uint32_t flat=lit(232,228,220,1),face=lit(150,146,140,1);   /* the stoop outside the door */
     V3 a=v3(x-tx*w,top,z-tz*w),e=v3(x+tx*w,top,z+tz*w),f=v3(e.x+nx*d,top,e.z+nz*d),g=v3(a.x+nx*d,top,a.z+nz*d);
     flat_quad(B,a,e,f,g,flat);
@@ -1482,6 +1487,17 @@ int world_prop_hit(float x,float z,float fx,float fz,float hl,float hw){
 float world_view_range(void){ float view=world_R*5.5f; if(view<150) view=150; if(view>220) view=220; return view; }
 int world_missing,world_missing_near;   /* squares in view with nothing to show this frame; near = within 120 m */
 #include "far.inc"
+#ifdef HOSTDBG
+/* every building in town, built in full: what reaches onto a sidewalk below head height? */
+void world_debug_overhang(void){
+  int hit=0,total=0,by[S_N+1]={0},shown=0;
+  for(int cz=0;cz<NCH;cz++)for(int cx=0;cx<NCH;cx++) for(int bi=ch_bld[cz][cx];bi>=0;bi=bld_next[bi]){ const VBld*vb=&vbld[bi]; int n0[S_N+1]; for(int i=0;i<=S_N;i++){ sc.s[i].n=0; n0[i]=0; }
+    stoop.on=0; stoop_score=0; build_building(&sc,vb,1); seat_building(&sc,vb,n0,1); total++;
+    float worst=0; int wk=-1; V3 at=v3(0,0,0);
+    for(int i=0;i<=S_N;i++) for(int k=0;k<sc.s[i].n;k++){ Vtx v=sc.s[i].v[k]; float h=v.y-gnd0(v.x,v.z); if(h>2.3f||h<-1.0f) continue; float d=walk_clear(v.x,v.z); if(d<worst){ worst=d; wk=i; at=v3(v.x,h,v.z); } }
+    if(worst<-0.5f){ hit++; by[wk]++; if(shown<12){ shown++; fprintf(stderr,"  over %.1f m bucket %d at tile %.0f,%.0f h=%.1f kind %d\n",-worst,wk,at.x/2.5,at.z/2.5,at.y,vb->kind); } } }
+  fprintf(stderr,"overhang: %d of %d buildings; by bucket:",hit,total); for(int i=0;i<=S_N;i++) if(by[i]) fprintf(stderr," %d:%d",i,by[i]); fprintf(stderr,"\n"); }
+#endif
 void world_draw(V3 eye,V3 fwd,float tm){
   (void)tm; frame_no++;
   float dl=daylight; int tk=(int)(dl*12+0.5f); if(tk<0)tk=0; if(tk>12)tk=12; int night=tk<=5; float q=tk/12.0f;
