@@ -44,10 +44,10 @@ static void scene_play(int ch){
 static void scene_start(void){ scene_play(1); }
 /* scene1.dat holds the last chapter finished */
 static int story_done;
-static int scene_seen(void){ FILE*f=fopen("scene1.dat","rb"); story_done=0; if(f){ int c=fgetc(f); story_done=c==2?2:1; fclose(f); } return story_done; }
+static int scene_seen(void){ FILE*f=fopen("scene1.dat","rb"); story_done=0; if(f){ int c=fgetc(f); story_done=c==2||c==3?c:1; fclose(f); } return story_done; }
 static void story_reset(void){ story_done=0; remove("scene1.dat"); }
 static void scene_end(void){ state=0; if(sc_ch>story_done){ story_done=sc_ch; FILE*f=fopen("scene1.dat","wb"); if(f){ fputc(sc_ch,f); fclose(f); } }
-  if(sc_ch==2) say_lines("CHAPTER 2: DUTCH","DUTCH IS IN. NOBODY CALLS IT AN ACCIDENT.",NULL);
+  if(sc_ch==2) say_lines("CHAPTER 2: DUTCH","DUTCH IS IN. NOBODY CALLS IT AN ACCIDENT.",story_done==2?"TALK TO HIM AGAIN FOR CHAPTER 3.":NULL);
   else say_lines("CHAPTER 1: HOME","BONY OWES $5500. 30 DAYS TO MAKE IT.",story_done<2?"GO SEE DUTCH ABOUT A CAR. HE'S ON YOUR MAP.":NULL); }
 /* Dutch is waiting once chapter 1 is over, in story mode, when you walk up */
 static int dutch_waiting(void){ return !freeroam&&story_done==1; }
