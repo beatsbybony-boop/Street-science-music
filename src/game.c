@@ -236,7 +236,7 @@ static void spawn_traffic(V3 around){
     int k=R()%10<2?CK_PICKUP:R()%10<2?CK_LOWRIDER:CK_SEDAN; uint32_t col=k==CK_LOWRIDER?RGBA(122,52,170,255):carcol[R()%8];
     Car*c=car_new(k,AI_TRAFFIC,pos,yaw,col); if(!c) return; c->na=n; c->nb=nb; c->t=t; c->v=8; return; } }
 static Car* spawn_near(V3 around,int kind,int ai,uint32_t col,int armed){ /* pick among nodes 50-95 m away; sampling the whole 4500-node map at random almost never hit the ring */
-  int pick=-1,seen=0; node_bins_init(); int bx0,bz0,bx1,bz1; if(!node_bin_range(around.x,around.z,95.0f,&bx0,&bz0,&bx1,&bz1)) return;
+  int pick=-1,seen=0; node_bins_init(); int bx0,bz0,bx1,bz1; if(!node_bin_range(around.x,around.z,95.0f,&bx0,&bz0,&bx1,&bz1)) return NULL;
   for(int bz=bz0;bz<=bz1;bz++)for(int bx=bx0;bx<=bx1;bx++)for(int n=node_bin_head[bz*NODE_BIN_N+bx];n>=0;n=node_bin_next[n]){ float dx=node_pos[n][0]/NODE_SUB*TS-around.x,dz=node_pos[n][1]/NODE_SUB*TS-around.z; float d2=dx*dx+dz*dz; if(d2<50*50||d2>95*95) continue; seen++; if(R()%seen==0) pick=n; }
   if(pick<0) return NULL; V3 np=tilev(node_pos[pick][0]/NODE_SUB,node_pos[pick][1]/NODE_SUB); Car*c=car_new(kind,ai,np,0,col); if(c){ if(armed) c->mdl=MDL_POLICE; c->v=10; } return c; }
 static void spawn_cop(V3 around){ spawn_near(around,CK_POLICE,AI_COP,RGBA(24,26,34,255),1); }
