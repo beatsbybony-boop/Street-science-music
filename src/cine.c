@@ -24,6 +24,15 @@ void cine_sample(const CineModel *m, Pose *p, int clip, float seconds){
   for(int b=0;b<CINE_BONES;b++){ const short *a=m->anim+((start+i)*CINE_BONES+b)*7, *c=m->anim+((start+j)*CINE_BONES+b)*7; float d[4];
     for(int q=0;q<4;q++){ p->q[b][q]=a[q]/32767.0f; d[q]=c[q]/32767.0f; } mixq(p->q[b],d,k);
     for(int q=0;q<3;q++) p->t[b][q]=(a[4+q]+(c[4+q]-a[4+q])*k)/8192.0f; } }
+static void pose_mix(const CineModel *m, Pose *p, int fi, int fj, float k){
+  for(int b=0;b<CINE_BONES;b++){ const short *a=m->anim+(fi*CINE_BONES+b)*7, *c=m->anim+(fj*CINE_BONES+b)*7; float d[4];
+    for(int q=0;q<4;q++){ p->q[b][q]=a[q]/32767.0f; d[q]=c[q]/32767.0f; } mixq(p->q[b],d,k);
+    for(int q=0;q<3;q++) p->t[b][q]=(a[4+q]+(c[4+q]-a[4+q])*k)/8192.0f; } }
+void cine_sample_loop(const CineModel *m, Pose *p, int clip, float phase){
+  int n=m->clip_len[clip], start=m->clip_start[clip]; float f=(phase-floorf(phase))*n; int i=(int)f%n; pose_mix(m,p,start+i,start+(i+1)%n,f-(int)f); }
+void cine_lie(Pose *p){
+  const float h=-0.70710678f; float qx[4]={h,0,0,0.70710678f};      /* a quarter turn about the sideways axis */
+  for(int b=0;b<CINE_BONES;b++){ float r[4],t[3]; qmul(qx,p->q[b],r); memcpy(p->q[b],r,sizeof r); qrot(qx,p->t[b],t); t[1]+=0.14f; memcpy(p->t[b],t,sizeof t); } }
 void cine_blend(Pose *p, const Pose *from, float k){
   if(k>=1) return;
   for(int b=0;b<CINE_BONES;b++){ float q[4]; memcpy(q,from->q[b],sizeof q); mixq(q,p->q[b],k); memcpy(p->q[b],q,sizeof q); for(int i=0;i<3;i++) p->t[b][i]=from->t[b][i]+(p->t[b][i]-from->t[b][i])*k; } }

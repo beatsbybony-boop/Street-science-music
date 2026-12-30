@@ -87,6 +87,7 @@ int main(int argc, char **argv) {
     float rx = 0, ry = 0; int rs = (pad.Rsrv[0] | pad.Rsrv[1]) != 0; if (rs) { rx = ((int)pad.Rsrv[0] - 128) / 128.0f; ry = ((int)pad.Rsrv[1] - 128) / 128.0f; if (rx > -0.25f && rx < 0.25f) rx = 0; if (ry > -0.25f && ry < 0.25f) ry = 0; }
     Pad p = { lx, ly, b, b & ~prev, rx, ry, rs }; prev = b;
     u64 now = sceKernelGetSystemTimeWide(); float dt = (now - last) / 1000000.0f; last = now;
+    { int vf = (int)(dt * 60.0f + 0.5f); if (vf < 1) vf = 1; dt = vf / 60.0f; }   /* whole video frames: raw timer noise made walking judder */
 #ifdef AUTOTEST
     if (frame > 31) { if (dt > worst) worst = dt; if (dt > 0.025f) slow++; } /* slow = missed a 60 Hz refresh */
     if (AUTOTEST == 10) {   /* which part of the frame the late ones spent their time in */

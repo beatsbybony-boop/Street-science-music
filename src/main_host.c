@@ -32,6 +32,7 @@ int main(int argc,char**argv){
     else if(!strcmp(cmd,"time")){ float h; sscanf(line,"time %f",&h); game_debug_set_time(h); }
     else if(!strcmp(cmd,"heat")){ float h; sscanf(line,"heat %f",&h); game_debug_heat(h); }
     else if(!strcmp(cmd,"cop-status")){ float nr; int n=game_debug_cop_status(&nr); fprintf(stderr,"cops=%d nearest=%.1f\n",n,nr); }
+    else if(!strcmp(cmd,"wpn")){ extern void game_debug_wpn(int); int w=1; sscanf(line,"wpn %d",&w); game_debug_wpn(w); }
     else if(!strcmp(cmd,"overhang")){ void world_debug_overhang(void); world_debug_overhang(); }
     else if(!strcmp(cmd,"bridges")){ void world_debug_bridge_test(void); world_debug_bridge_test(); }
     else if(!strcmp(cmd,"jobs")) game_debug_jobs();

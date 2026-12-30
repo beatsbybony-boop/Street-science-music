@@ -356,6 +356,56 @@ def quat(R):
     x = np.copysign(x, R[2, 1] - R[1, 2]); y = np.copysign(y, R[0, 2] - R[2, 0]); z = np.copysign(z, R[1, 0] - R[0, 1])
     q = np.array([x, y, z, w]); return q / np.linalg.norm(q)
 CLIPS = [('IDLE', clip('18_08.bvh', 4, 'calm')), ('TALK', clip('18_08.bvh', 5, 0.7)), ('BIG', clip('18_10.bvh', 5, 0.75)), ('LISTEN', clip('19_08.bvh', 5, 0.35))]
+# the in-game walk and run (Bony only): one whole stride cycle each, cut from the capture so that it loops
+STRIDE = []
+def gait(file, keys=24):
+    names, off, par, ch, data, ft = load_bvh(BV + '/' + file)
+    G = []; hips = []; swing = []
+    for row in data[1:]:
+        k = 0; R = [None] * len(names); pos = None
+        for j in range(len(names)):
+            L = np.eye(3); t = {}
+            for c in ch[j]:
+                if c.endswith('position'): t[c[0]] = row[k]
+                else: L = L @ rot(c[0], row[k])
+                k += 1
+            R[j] = L if par[j] < 0 else R[par[j]] @ L
+            if par[j] < 0: pos = np.array([t['X'], t['Y'], t['Z']])
+        G.append([R[names.index(n)] for n in SRC]); hips.append(pos)
+    hips = np.array(hips)
+    yaw = np.arctan2(np.mean([g[0][0, 2] for g in G]), np.mean([g[0][2, 2] for g in G])); Y = rot('Y', -np.degrees(yaw))
+    knee = off[names.index('LeftLeg')]
+    for g in G: swing.append((Y @ g[11] @ off[names.index('LeftLeg')])[2] / np.linalg.norm(knee))   # left thigh, forward
+    swing = np.convolve(swing, np.ones(7) / 7, 'same')
+    peaks = []
+    for f in range(8, len(swing) - 8):
+        if swing[f] == swing[f - 8:f + 9].max() and (not peaks or f - peaks[-1] > 45): peaks.append(f)
+    assert len(peaks) >= 2, (file, peaks)
+    f0, f1 = peaks[0], peaks[1]
+    leg_src = np.linalg.norm(off[names.index('LeftLeg')]) + np.linalg.norm(off[names.index('LeftFoot')])
+    leg = np.linalg.norm(REST[12] - REST[11]) + np.linalg.norm(REST[13] - REST[12])
+    d = hips[f1] - hips[f0]; STRIDE.append(float(np.hypot(d[0], d[2]) * leg / leg_src))
+    C = [np.eye(3)] * len(NAMES)
+    for b, child in CHILD.items(): C[b] = arc(REST[b + 1] - REST[b], off[names.index(child)])
+    C[7] = C[6]; C[10] = C[9]
+    out = []; bob = []
+    for i in range(keys):
+        f = int(round(f0 + (f1 - f0) * i / keys))
+        R = [Y @ G[f][b] @ C[b] for b in range(len(NAMES))]
+        for b, sgn in ((5, 1), (6, 1), (7, 1), (8, -1), (9, -1), (10, -1)): R[b] = rot('Z', sgn * 9) @ R[b]
+        J2 = [REST[0].copy()]
+        for b in range(1, len(NAMES)): J2.append(J2[PAR[b]] + R[PAR[b]] @ (REST[b] - REST[PAR[b]]))
+        J2 = np.array(J2)
+        bob.append((hips[f][1] * leg / leg_src, min(J2[13, 1], J2[16, 1])))
+        out.append((R, J2))
+    # keep the hips' own rise and fall (that is what makes it smooth) and set the lowest footfall on the floor
+    h = np.array([b[0] for b in bob]); h -= h.mean(); lift = REST[13][1] - min(b[1] + h[i] for i, b in enumerate(bob))
+    res = []
+    for i, (R, J2) in enumerate(out):
+        J2 = J2 + np.array([0, h[i] + lift, 0]); res.append((R, [J2[b] - R[b] @ REST[b] for b in range(len(NAMES))]))
+    print(file, 'cycle', f0, f1, 'stride %.2f m' % STRIDE[-1])
+    return res
+if WHO == 'bony': CLIPS += [('WALK', gait('07_01.bvh')), ('RUN', gait('35_17.bvh'))]
 # a painted replacement (same layout, any square size) takes over when present
 import os
 if DUTCH:   # the flat paint as it stands, for whoever draws the real texture
@@ -391,4 +441,5 @@ with open('src/cine_%s.c' % WHO, 'w') as f:
     f.write('static ' + arr('%s_rest' % WHO, 'short', [int(round(v * 8192)) for j in REST for v in j]))
     f.write('static ' + arr('%s_clip_start' % WHO, 'short', start)); f.write('static ' + arr('%s_clip_len' % WHO, 'short', ln))
     f.write('const CineModel cine_%s = { %d, %d, %s };\n' % (WHO, len(ids), len(tri), ', '.join(WHO + '_' + n for n in ['pos','nrm','bw','tri','uv','pal','tex','anim','clip_start','clip_len','rest'])))
+    if STRIDE: f.write('const float cine_%s_stride[2] = { %.3ff, %.3ff };\n' % (WHO, STRIDE[0], STRIDE[1]))
 print('verts', len(ids), 'bytes about', len(ids) * 12 + len(tri) * 18 + len(data) * 2 + 66304)

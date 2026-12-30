@@ -1064,6 +1064,20 @@ static void new_run(int free_){
   freeroam=free_; ms.act=0; ms_next=0; G.day=1; G.cash=free_?5000:2000; G.debt=free_?0:5500; G.ended=0; memset(G.inv,0,sizeof G.inv); memset(G.wh,0,sizeof G.wh); memset(G.wa,0,sizeof G.wa); cur_w=W_FIST; G.last_spot=-1;
   roll_prices(); respawn(house_pos()); pl.yaw=cam_yaw=3.14159f; msg_t=0; banner_t=0; busted_t=0; paused=0; menu_story=0; state=0;
   if(free_) say_lines("FREE ROAM","NO DEBT. NO CLOCK. THE TOWN IS YOURS.",NULL); else { story_reset(); scene_start(); } }
+/* The player as the detailed, textured Bony: a captured walk and run, matched to how fast he is really moving
+   and blended into each other and into standing, so nothing snaps. */
+static float bony_y;
+static void draw_bony(float amb,float tr,float tg,float tb,float dt){
+  static V3 last; static float speed, ph, idle_t;
+  if(dt>0){ float mx=pl.p.x-last.x,mz=pl.p.z-last.z,d=sqrtf(mx*mx+mz*mz); last=pl.p; if(d>3.0f){ d=0; speed=0; }   /* a jump across town is not a sprint */
+    speed+=(d/dt-speed)*fminf(1.0f,dt*10.0f); idle_t+=dt;
+    if(fabsf(pl.p.y-bony_y)>1.5f) bony_y=pl.p.y; bony_y+=(pl.p.y-bony_y)*fminf(1.0f,dt*16.0f); }          /* ease over kerbs and steps */
+  float run=fminf(1.0f,fmaxf(0.0f,(speed-1.8f)/1.2f)), move=fminf(1.0f,speed/1.1f);
+  if(speed>0.15f) ph+=fminf(2.3f,fmaxf(0.55f,speed/(cine_bony_stride[0]+(cine_bony_stride[1]-cine_bony_stride[0])*run)))*dt; else ph=0;
+  Pose stand,walk,p; cine_sample(&cine_bony,&stand,CL_IDLE,idle_t); cine_sample_loop(&cine_bony,&walk,CL_WALK,ph); cine_sample_loop(&cine_bony,&p,CL_RUN,ph);
+  cine_blend(&p,&walk,run); cine_blend(&p,&stand,move); cine_level_head(&cine_bony,&p,0.6f);
+  if(cur_w!=W_FIST) cine_reach(&cine_bony,&p,1,v3(-0.27f,1.0f,0.27f),1.0f);
+  cine_draw(&cine_bony,&p,v3(pl.p.x,bony_y+jump_h,pl.p.z),pl.yaw,amb,tr,tg,tb); }
 static void do_menu_input(const Pad*p,float dt){ cam_yaw+=dt*0.12f;
   if(menu_story){ /* STORY MODE with a save on the card: carry on, or start over */
     if(p->pressed&(B_UP|B_DOWN)) menu_sel^=1;
@@ -1305,7 +1319,8 @@ void game_frame(const Pad*p,float dt){
   V3 tgt=v3(ppos.x,cam_y+(pl.car>=0?1.1f:1.35f),ppos.z); V3 fw=v3(sinf(yawv),0,cosf(yawv)); V3 eye=v3sub(tgt,v3add(v3mul(fw,cd),v3(0,-ch,0))); if(shake>0){ eye.x+=(RF()-0.5f)*shake*0.6f; eye.y+=(RF()-0.5f)*shake*0.4f; }
   /* keep camera out of buildings and above the ground; fall back close to the target if fully blocked */
   { world_probe(ppos.y); V3 want=eye; int found=0;
-    for(int i=0;i<=10;i++){ float t=1.0f-0.09f*i; V3 q=v3add(tgt,v3mul(v3sub(want,tgt),t)); float gy=surf_y(q.x,q.z,ppos.y)+0.8f; if(q.y<gy) q.y=gy; if(!solid_at(q.x,q.z)){ eye=q; found=1; break; } }
+    static float cam_t=1.0f;
+    for(int i=0;i<=20;i++){ float t=1.0f-0.045f*i; V3 q=v3add(tgt,v3mul(v3sub(want,tgt),t)); if(!solid_at(q.x,q.z)){ cam_t+=(t-cam_t)*fminf(1.0f,dt*(t<cam_t?16.0f:3.0f)); eye=v3add(tgt,v3mul(v3sub(want,tgt),cam_t)); float gy=surf_y(eye.x,eye.z,ppos.y)+0.8f; if(eye.y<gy) eye.y=gy; found=1; break; } }
     if(!found){ eye=v3sub(v3add(tgt,v3(0,1.8f,0)),v3mul(fw,1.2f)); float gy=surf_y(eye.x,eye.z,ppos.y)+0.8f; if(eye.y<gy) eye.y=gy; }
     float floor_y=surf_y(eye.x,eye.z,ppos.y)+0.8f; if(eye.y<floor_y) eye.y=floor_y; } world_probe(1.0e9f);
   mat_lookat(V,eye,v3add(v3add(tgt,v3mul(fw,4.5f)),v3(0,cam_tilt,0)),v3(0,1,0)); cam_r[0]=V[0];cam_r[1]=V[4];cam_r[2]=V[8]; cam_u[0]=V[1];cam_u[1]=V[5];cam_u[2]=V[9];
@@ -1369,10 +1384,10 @@ void game_frame(const Pad*p,float dt){
   PROF(PR_CARS); /* peds */ for(int i=0;i<N_PEDS;i++){ Ped*pd=&peds[i]; if(!pd->used) continue; float dx=pd->p.x-eye.x,dz=pd->p.z-eye.z; float d2=dx*dx+dz*dz; if(d2>50*50) continue; if(!in_view(dx,dz,fw,2)) continue; const Humanoid*hm=d2<15*15?&npc[pd->cloth]:&npc_far[pd->cloth]; draw_blob_shadow(pd->p,0.55f,0.4f);
     if(pd->down>0){ float M[16],T[16],Rr[16],Rx[16]; mat_trans(T,pd->p.x,pd->p.y+0.12f,pd->p.z); mat_roty(Rr,pd->yaw); mat_rotx(Rx,-1.5f); mat_mul(M,T,Rr); mat_mul(M,M,Rx); draw_human_down(hm,M,amb,tr,tg,tb); }
     else draw_human(hm,pd->p,pd->yaw,pd->walk,amb,tr,tg,tb,pd->flee>0); }
-  PROF(PR_PEDS); /* player */ if(pl.car<0&&!pl.dead){ draw_blob_shadow(pl.p,0.6f,0.5f); int run=(p->held&B_CROSS)&&!aim_on&&(fabsf(p->lx)+fabsf(p->ly)>0.2f); draw_human(&bony,v3(pl.p.x,pl.p.y+jump_h,pl.p.z),pl.yaw,pl.walk,amb,tr,tg,tb,run); 
-    if(cur_w!=W_FIST){ float T[16],R_[16],L[16],M0[16],M[16],Sw[16]; mat_trans(T,pl.p.x,pl.p.y,pl.p.z); mat_roty(R_,pl.yaw); mat_mul(M0,T,R_); int w=cur_w; mat_trans(L,w==W_ROCKET?0.16f:0.27f,w==W_ROCKET?1.38f:1.0f,w==W_ROCKET?0.05f:0.30f); mat_mul(M,M0,L);
+  PROF(PR_PEDS); /* player */ if(pl.car<0&&!pl.dead){ draw_blob_shadow(pl.p,0.6f,0.5f); int run=(p->held&B_CROSS)&&!aim_on&&(fabsf(p->lx)+fabsf(p->ly)>0.2f); if(cine_hi) draw_bony(amb,tr,tg,tb,paused?0.0f:dt); else draw_human(&bony,v3(pl.p.x,pl.p.y+jump_h,pl.p.z),pl.yaw,pl.walk,amb,tr,tg,tb,run); 
+    if(cur_w!=W_FIST){ float T[16],R_[16],L[16],M0[16],M[16],Sw[16]; mat_trans(T,pl.p.x,pl.p.y,pl.p.z); mat_roty(R_,pl.yaw); mat_mul(M0,T,R_); int w=cur_w; float side=cine_hi?-1.0f:1.0f; mat_trans(L,side*(w==W_ROCKET?0.16f:0.27f),w==W_ROCKET?1.38f:1.0f,w==W_ROCKET?0.05f:0.30f); mat_mul(M,M0,L);
       if(w==W_BAT){ float a=bat_t>0?(0.3f-bat_t)/0.3f*2.4f-1.2f:-0.9f; mat_roty(Sw,a); mat_mul(M,M,Sw); } mesh_draw(&wmesh[w],M,amb,tr,tg,tb); } }
-  else if(pl.dead){ float M[16],T[16],Rr[16],Rx[16]; mat_trans(T,pl.p.x,pl.p.y+0.12f,pl.p.z); mat_roty(Rr,pl.yaw); mat_rotx(Rx,-1.55f); mat_mul(M,T,Rr); mat_mul(M,M,Rx); draw_human_down(&bony,M,amb,tr,tg,tb); }
+  else if(pl.dead){ float M[16],T[16],Rr[16],Rx[16]; mat_trans(T,pl.p.x,pl.p.y+0.12f,pl.p.z); mat_roty(Rr,pl.yaw); mat_rotx(Rx,-1.55f); mat_mul(M,T,Rr); mat_mul(M,M,Rx); if(cine_hi){ Pose q; cine_sample(&cine_bony,&q,CL_IDLE,0.0f); cine_lie(&q); cine_draw(&cine_bony,&q,pl.p,pl.yaw,amb,tr,tg,tb); } else draw_human_down(&bony,M,amb,tr,tg,tb); }
   { int any=flash_t>0||fl_n>0||ctr_t[0]>0||ctr_t[1]>0||ctr_t[2]>0||ctr_t[3]>0||rk[0].on||rk[1].on||ex[0].t>0||ex[1].t>0||ex[2].t>0; if(any){ gfx_blend(1);
     if(flash_t>0&&cur_w!=W_FIST&&cur_w!=W_BAT&&pl.car<0){ V3 mz=v3(pl.p.x+sinf(pl.yaw)*0.75f,pl.p.y+1.05f,pl.p.z+cosf(pl.yaw)*0.75f); glow_quad(mz,cur_w==W_SHOTGUN?0.6f:0.4f,RGBA(255,210,90,255)); }
     for(int t=0;t<ntr;t++) for(int k=1;k<=8;k++){ float f=k/8.0f; glow_quad(v3(tr_o[t].x+(tr_e[t].x-tr_o[t].x)*f,tr_o[t].y+(tr_e[t].y-tr_o[t].y)*f,tr_o[t].z+(tr_e[t].z-tr_o[t].z)*f),0.08f,RGBA(255,240,170,255)); }
@@ -1432,3 +1447,5 @@ void game_debug_ch3(int step){
   else if(step==1&&ms.story){ if(pl.car>=0) cars[pl.car].ai=AI_PARKED; pl.car=ms.tgt; cars[pl.car].ai=AI_PLAYER; pl.p=cars[pl.car].p; }
   else if(step==2&&ms.story&&pl.car>=0){ for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_CHASER) cars[i].used=0; V3 d=dutch_pos(); cars[pl.car].p=d; cars[pl.car].v=0; pl.p=d; }
   int s=ms.story?ms.stage:-1; fprintf(stderr,"ch3 step %d: msg=%.1f %s act=%d stage=%d done=%d chasers=%d sedan=%d hp=%.0f at %.0f,%.0f\n",step,(double)msg_t,msg[0],ms.act,s,story_done,chasers(),ms.tgt>=0&&cars[ms.tgt].used,pl.hp,(double)pl.p.x/2.5,(double)pl.p.z/2.5); }
+/* host test: hold a weapon */
+void game_debug_wpn(int w){ G.wh[w]=1; G.wa[w]=99; cur_w=w; }
