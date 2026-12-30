@@ -1073,11 +1073,11 @@ static void draw_bony(float amb,float tr,float tg,float tb,float dt){
     speed+=(d/dt-speed)*fminf(1.0f,dt*10.0f); idle_t+=dt;
     if(fabsf(pl.p.y-bony_y)>1.5f) bony_y=pl.p.y; bony_y+=(pl.p.y-bony_y)*fminf(1.0f,dt*16.0f); }          /* ease over kerbs and steps */
   float run=fminf(1.0f,fmaxf(0.0f,(speed-1.8f)/1.2f)), move=fminf(1.0f,speed/1.1f);
-  if(speed>0.15f) ph+=fminf(2.3f,fmaxf(0.55f,speed/(cine_bony_stride[0]+(cine_bony_stride[1]-cine_bony_stride[0])*run)))*dt; else ph=0;
-  Pose stand,walk,p; cine_sample(&cine_bony,&stand,CL_IDLE,idle_t); cine_sample_loop(&cine_bony,&walk,CL_WALK,ph); cine_sample_loop(&cine_bony,&p,CL_RUN,ph);
-  cine_blend(&p,&walk,run); cine_blend(&p,&stand,move); cine_level_head(&cine_bony,&p,0.6f);
-  if(cur_w!=W_FIST) cine_reach(&cine_bony,&p,1,v3(-0.27f,1.0f,0.27f),1.0f);
-  cine_draw(&cine_bony,&p,v3(pl.p.x,bony_y+jump_h,pl.p.z),pl.yaw,amb,tr,tg,tb); }
+  if(speed>0.15f) ph+=fminf(2.3f,fmaxf(0.55f,speed/(cine_bonylo_stride[0]+(cine_bonylo_stride[1]-cine_bonylo_stride[0])*run)))*dt; else ph=0;
+  Pose stand,walk,p; cine_sample(&cine_bonylo,&stand,CL_IDLE,idle_t); cine_sample_loop(&cine_bonylo,&walk,CL_WALK,ph); cine_sample_loop(&cine_bonylo,&p,CL_RUN,ph);
+  cine_blend(&p,&walk,run); cine_blend(&p,&stand,move); cine_level_head(&cine_bonylo,&p,0.6f);
+  if(cur_w!=W_FIST) cine_reach(&cine_bonylo,&p,1,v3(-0.27f,1.0f,0.27f),1.0f);
+  cine_draw(&cine_bonylo,&p,v3(pl.p.x,bony_y+jump_h,pl.p.z),pl.yaw,amb,tr,tg,tb); }
 static void do_menu_input(const Pad*p,float dt){ cam_yaw+=dt*0.12f;
   if(menu_story){ /* STORY MODE with a save on the card: carry on, or start over */
     if(p->pressed&(B_UP|B_DOWN)) menu_sel^=1;
@@ -1387,7 +1387,7 @@ void game_frame(const Pad*p,float dt){
   PROF(PR_PEDS); /* player */ if(pl.car<0&&!pl.dead){ draw_blob_shadow(pl.p,0.6f,0.5f); int run=(p->held&B_CROSS)&&!aim_on&&(fabsf(p->lx)+fabsf(p->ly)>0.2f); if(cine_hi) draw_bony(amb,tr,tg,tb,paused?0.0f:dt); else draw_human(&bony,v3(pl.p.x,pl.p.y+jump_h,pl.p.z),pl.yaw,pl.walk,amb,tr,tg,tb,run); 
     if(cur_w!=W_FIST){ float T[16],R_[16],L[16],M0[16],M[16],Sw[16]; mat_trans(T,pl.p.x,pl.p.y,pl.p.z); mat_roty(R_,pl.yaw); mat_mul(M0,T,R_); int w=cur_w; float side=cine_hi?-1.0f:1.0f; mat_trans(L,side*(w==W_ROCKET?0.16f:0.27f),w==W_ROCKET?1.38f:1.0f,w==W_ROCKET?0.05f:0.30f); mat_mul(M,M0,L);
       if(w==W_BAT){ float a=bat_t>0?(0.3f-bat_t)/0.3f*2.4f-1.2f:-0.9f; mat_roty(Sw,a); mat_mul(M,M,Sw); } mesh_draw(&wmesh[w],M,amb,tr,tg,tb); } }
-  else if(pl.dead){ float M[16],T[16],Rr[16],Rx[16]; mat_trans(T,pl.p.x,pl.p.y+0.12f,pl.p.z); mat_roty(Rr,pl.yaw); mat_rotx(Rx,-1.55f); mat_mul(M,T,Rr); mat_mul(M,M,Rx); if(cine_hi){ Pose q; cine_sample(&cine_bony,&q,CL_IDLE,0.0f); cine_lie(&q); cine_draw(&cine_bony,&q,pl.p,pl.yaw,amb,tr,tg,tb); } else draw_human_down(&bony,M,amb,tr,tg,tb); }
+  else if(pl.dead){ float M[16],T[16],Rr[16],Rx[16]; mat_trans(T,pl.p.x,pl.p.y+0.12f,pl.p.z); mat_roty(Rr,pl.yaw); mat_rotx(Rx,-1.55f); mat_mul(M,T,Rr); mat_mul(M,M,Rx); if(cine_hi){ Pose q; cine_sample(&cine_bonylo,&q,CL_IDLE,0.0f); cine_lie(&q); cine_draw(&cine_bonylo,&q,pl.p,pl.yaw,amb,tr,tg,tb); } else draw_human_down(&bony,M,amb,tr,tg,tb); }
   { int any=flash_t>0||fl_n>0||ctr_t[0]>0||ctr_t[1]>0||ctr_t[2]>0||ctr_t[3]>0||rk[0].on||rk[1].on||ex[0].t>0||ex[1].t>0||ex[2].t>0; if(any){ gfx_blend(1);
     if(flash_t>0&&cur_w!=W_FIST&&cur_w!=W_BAT&&pl.car<0){ V3 mz=v3(pl.p.x+sinf(pl.yaw)*0.75f,pl.p.y+1.05f,pl.p.z+cosf(pl.yaw)*0.75f); glow_quad(mz,cur_w==W_SHOTGUN?0.6f:0.4f,RGBA(255,210,90,255)); }
     for(int t=0;t<ntr;t++) for(int k=1;k<=8;k++){ float f=k/8.0f; glow_quad(v3(tr_o[t].x+(tr_e[t].x-tr_o[t].x)*f,tr_o[t].y+(tr_e[t].y-tr_o[t].y)*f,tr_o[t].z+(tr_e[t].z-tr_o[t].z)*f),0.08f,RGBA(255,240,170,255)); }

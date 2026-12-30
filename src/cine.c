@@ -62,7 +62,7 @@ void cine_reach(const CineModel *m, Pose *p, int right, V3 target, float k){
     p->t[hand][0]=e.x+o[0]-h2[0]; p->t[hand][1]=e.y+o[1]-h2[1]; p->t[hand][2]=e.z+o[2]-h2[2]; } }
 void cine_draw(const CineModel *m, const Pose *p, V3 pos, float yaw, float amb, float tr, float tg, float tb){
   static float P[MAXV][3]; static uint32_t C[MAXV]; if(m->nv>MAXV) return;
-  static const CineModel *had[3]; static int ids[3]; int k0=m==&cine_bony?0:m==&cine_dutch?2:1;   /* one texture slot each */
+  static const CineModel *had[4]; static int ids[4]; int k0=m==&cine_bony?0:m==&cine_dutch?2:m==&cine_bonylo?3:1;   /* one texture slot each */
   if(had[k0]!=m){ had[k0]=m; ids[k0]=gfx_tex_static8(256,256,m->tex,(const uint32_t*)m->pal); }
   int tex=ids[k0];
   float M[CINE_BONES][12], sy=sinf(yaw), cy=cosf(yaw);
