@@ -192,6 +192,24 @@ void humanoid_skin(Humanoid*h,int tex){
         if(pack){ u=1320-x*S*1.5f; v=512-(y-1.30f)*S*1.5f; }
         else { u=nz>=0?300+x*S:860-x*S; v=970-(y-y0)*S; }
         m->uv[(i+j)*2]=u/1536.0f; m->uv[(i+j)*2+1]=v/1024.0f; } } } }
+/* A photo atlas (1254 px square: face, back of head, shirt front and back, trousers front and back, an arm, a boot)
+   projected onto the everyday body from the front and the back. */
+static float within(float v,float a,float b){ return v<a?a:v>b?b:v; }
+void humanoid_atlas(Humanoid*h,int tex,const AtlasFit*f){
+  if(tex<0) return;
+  for(int k=0;k<BONY_N;k++){ Mesh*m=&h->part[k]; if(!m->n) continue; free(m->uv); m->uv=malloc(m->n*2*sizeof(float)); if(!m->uv) continue; m->tex=tex+1;
+    int arm=k==BONY_ARM_L||k==BONY_ARM_R||k==BONY_FORE_L||k==BONY_FORE_R, torso=k==BONY_TORSO;
+    for(int i=0;i+2<m->n;i+=3){ float cy=0,nz=0; for(int j=0;j<3;j++){ cy+=m->p[i+j].y/3; nz+=m->nm[(i+j)*4+2]; }
+      int front=nz>=0;
+      for(int j=0;j<3;j++){ float x=m->p[i+j].x,y=m->p[i+j].y,z=m->p[i+j].z,u,v;
+        if(arm){ if(f->sleeves&&cy>-0.285f){ u=within(1090+x*700,950,1232); v=within(560-y*500,520,745); }   /* cloth from the back of the jacket */
+                 else { u=within(628+(0.05f-y)*865,620,1236); v=within(846+z*850,800,895); } }
+        else if(torso&&cy>0.648f){ if(front){ u=within(305+x*f->face_s,14,594); v=within(f->eye_v+(0.801f-y)*f->face_s,10,604); }
+                                   else { u=within(906-x*2900,626,1186); v=within(9+(0.95f-y)*1560,10,452); } }
+        else if(torso&&cy>0.075f){ u=front?within(770+x*690,620,918):within(1090-x*690,944,1238); v=within(f->shirt_top+(0.66f-y)*490,f->shirt_top,756); }
+        else if(!torso&&cy<-0.83f){ u=within(690+z*920,618,816); v=within(1086+(-0.835f-y)*1600,1084,1222); }   /* boot, seen from the side */
+        else { u=front?within(162+x*780,16,308):within(462-x*720,330,595); v=within(630+(0.075f-y)*660,630,1234); }
+        m->uv[(i+j)*2]=u/1254.0f; m->uv[(i+j)*2+1]=v/1254.0f; } } } }
 /* rotate about a horizontal axis through (0,y,z) of the parent frame */
 static void joint(float*out,const float*parent,float y,float z,float ang){ float A[16],R[16],B[16],T1[16]; mat_trans(A,0,y,z); mat_rotx(R,ang); mat_trans(B,0,-y,-z); mat_mul(T1,parent,A); mat_mul(T1,T1,R); mat_mul(out,T1,B); }
 /* pose from joint angles: hip[] and arm[] swing (positive = behind), knee[] and elbow[] bends */

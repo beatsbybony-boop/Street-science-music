@@ -69,7 +69,7 @@ static void sc_prop(const PropV*m,int n,V3 c,V3 rt,V3 up,V3 fw,float sx,float s,
 static void scene_mouse(float amb,float tr,float tg,float tb){
   const SceneLine*l=&SC_LINES[sc_line]; const CineModel*cm=sc_ch==2?&cine_dutch:&cine_mouse; float yaw=atan2f(-sc_h.x,-sc_h.z);
   draw_blob_shadow(sc_mouse,0.8f,0.5f);
-  if(!cine_hi){ draw_human(&npc[0],sc_mouse,yaw,0,amb,tr,tg,tb,0); return; }   /* original PSP: the everyday model */
+  if(!cine_hi){ draw_human(&npc[2],sc_mouse,yaw,0,amb,tr,tg,tb,0); return; }   /* original PSP: the everyday model */
   Pose p; cine_sample(cm,&p,l->clip,sc_all);
   int eating=sc_ch==1&&(sc_line==0||sc_line==8), offering=sc_ch==1?(sc_line==4||sc_line==5):sc_line==8;
   int seeds=sc_ch==2&&(sc_line==0||sc_line==6||sc_line==10);   /* Dutch works on his sunflower seeds */

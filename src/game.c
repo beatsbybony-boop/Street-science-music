@@ -26,6 +26,8 @@ typedef struct { int kind, ai, used; V3 p; float yaw, v, steer, spin, hp, roll, 
 #ifndef NPC_USE
 #define NPC_USE 18
 #endif
+/* three townsmen wear photo textures; they take these outfit slots and turn up a little more often */
+static const int npc_photo[3]={0,4,5};
 typedef struct { int used; V3 p; float yaw, walk, hp, turn, down, speed; int look; int cloth; int flee; int keep; float face; } Ped;   /* face: the way he is drawn, turning smoothly toward yaw */
 static const char *good_name[N_GOODS]={"COKE","SPEED","ACID","SHROOMS","WEED","LUDES","HEROIN"};
 static const int glo[N_GOODS]={15000,1500,1000,600,300,10,5000}, ghi[N_GOODS]={29000,4400,4400,1500,900,60,14000};
@@ -631,7 +633,7 @@ static void cops_shoot(void*cv,float dt,float dist){ Car*c=(Car*)cv; /* police o
   if(heat<2.0f||dist>30.0f||dist<2.0f) return; c->shoot-=dt; if(c->shoot>0) return; c->shoot=0.9f+(R()%60)*0.01f;
   V3 tp=pl.car>=0?cars[pl.car].p:pl.p; for(float t=2.0f;t<dist;t+=1.5f){ V3 q=v3(c->p.x+(tp.x-c->p.x)*t/dist,0,c->p.z+(tp.z-c->p.z)*t/dist); if(solid_at(q.x,q.z)) return; }
   for(int i=0;i<4;i++) if(ctr_t[i]<=0){ ctr_o[i]=v3(c->p.x,c->p.y+1.4f,c->p.z); ctr_e[i]=v3(tp.x,tp.y+1.1f,tp.z); ctr_t[i]=0.12f; break; }
-  sfx_play(SFX_PISTOL,fmaxf(0.15f,0.6f-dist/60.0f)); if(R()%100<38){ if(pl.car<0) pl.hp-=6; else cars[pl.car].hp-=5; shake=fmaxf(shake,0.1f); } }static void spawn_ped(V3 around){ for(int i=0;i<N_PEDS;i++) if(!peds[i].used){ for(int t=0;t<20;t++){ float a=RF()*6.28f,d=18+RF()*45; float x=around.x+cosf(a)*d,z=around.z+sinf(a)*d; int tx=(int)floorf(x/TS),ty=(int)floorf(z/TS); if(tx<0||ty<0||tx>=MAP_W||ty>=MAP_H) continue; int tg=MAP_GROUND(tx,ty); if(!tile_walk(tx,ty)&&!(tg==T_GRASS&&!MAP_HT(tx,ty)&&(R()&3)==0)) continue; Ped*p=&peds[i]; memset(p,0,sizeof*p); p->used=1; p->p=v3(x,ground_y(x,z),z); p->yaw=RF()*6.28f; p->cloth=R()%NPC_USE; p->hp=20; p->speed=1.0f+RF()*0.6f; return; } return; } }
+  sfx_play(SFX_PISTOL,fmaxf(0.15f,0.6f-dist/60.0f)); if(R()%100<38){ if(pl.car<0) pl.hp-=6; else cars[pl.car].hp-=5; shake=fmaxf(shake,0.1f); } }static void spawn_ped(V3 around){ for(int i=0;i<N_PEDS;i++) if(!peds[i].used){ for(int t=0;t<20;t++){ float a=RF()*6.28f,d=18+RF()*45; float x=around.x+cosf(a)*d,z=around.z+sinf(a)*d; int tx=(int)floorf(x/TS),ty=(int)floorf(z/TS); if(tx<0||ty<0||tx>=MAP_W||ty>=MAP_H) continue; int tg=MAP_GROUND(tx,ty); if(!tile_walk(tx,ty)&&!(tg==T_GRASS&&!MAP_HT(tx,ty)&&(R()&3)==0)) continue; Ped*p=&peds[i]; memset(p,0,sizeof*p); p->used=1; p->p=v3(x,ground_y(x,z),z); p->yaw=RF()*6.28f; p->cloth=R()%NPC_USE; if(R()%8==0) p->cloth=npc_photo[R()%3]; p->hp=20; p->speed=1.0f+RF()*0.6f; return; } return; } }
 static void ped_update(Ped*p,float dt){
   if(p->down>0){ p->down-=dt; if(p->down<=0) p->used=0; return; }
   p->turn-=dt; if(p->turn<=0){ p->turn=1+RF()*4; if(p->flee<=0) p->yaw+=(RF()-0.5f)*2.4f; }
@@ -715,6 +717,12 @@ hst[i]
 ; { static const uint32_t accc[6]={C3(150,40,40),C3(40,60,110),C3(60,64,72),C3(120,84,50),C3(40,90,70),C3(190,160,60)}, shoec[5]={C3(238,238,240),C3(34,34,38),C3(120,84,56),C3(200,60,50),C3(70,74,84)};
     int af=0; if(i%4==1||i==9) af|=HS_GLASSES; if(i%5==2) af|=HS_HAT; if(i%6==3) af|=HS_BAG; if(i%5==4||i==11) af|=HS_PACK; if(af&HS_HAT) af&=~HS_LONG_HAIR; if(i%3==0&&!(hum_style&(HS_SHORT_SLEEVES|HS_HOODIE|HS_SHORTS))) af|=HS_TIE; hum_style=(hum_style|af); hum_acc=accc[(i*5+1)%6]; hum_shoe=shoec[(i*3)%5]; }
   build_human(&set[i],jk[i],jk[i]&0xFF7F7F7F,pn[i],sk[i],hr[i],0,0); } } hum_style=0; hum_acc=0; hum_shoe=0;
+  { extern const uint8_t npc_tex1[],npc_tex2[],npc_tex3[]; extern const uint32_t npc_tex1_pal[],npc_tex2_pal[],npc_tex3_pal[];
+    static const uint8_t*const tp[3]={npc_tex1,npc_tex2,npc_tex3}; static const uint32_t*const pp[3]={npc_tex1_pal,npc_tex2_pal,npc_tex3_pal};
+    static const AtlasFit fit[3]={{2900,213,474,1},{2920,215,468,0},{2720,197,468,0}};
+    for(int i=0;i<3;i++){ int t=gfx_tex_static8(256,256,tp[i],pp[i]); for(int d=0;d<2;d++){ Humanoid*h=&(d?npc_far:npc)[npc_photo[i]];
+        for(int k=0;k<BONY_N;k++) mesh_free(&h->part[k]);
+        mdl_detail=d?NPC_FAR_D:NPC_NEAR_D; hum_style=fit[i].sleeves?0:HS_SHORT_SLEEVES; build_human(h,jk[0],jk[0]&0xFF7F7F7F,pn[0],sk[6],hr[0],0,0); humanoid_atlas(h,t,&fit[i]); } } hum_style=0; }
   for(int d=0;d<2;d++){ mdl_detail=d?0:1; CarModel*set=d?models_far:models;
   for(int i=0;i<N_MODELS;i++) build_car(&set[i],mspec[i].style,mspec[i].col,i==MDL_LOW?RGBA(226,200,90,255):0); }
   { static const uint8_t*const tp[SPRINT_N]={sprint_tex0,sprint_tex1,sprint_tex2,sprint_tex3,sprint_tex4,sprint_tex5,sprint_tex6,sprint_tex7,sprint_tex8};
