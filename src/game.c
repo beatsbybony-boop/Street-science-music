@@ -645,7 +645,7 @@ static void ped_update(Ped*p,float dt){
 static const uint16_t dutch_at[2]={1204,1309}; static uint16_t dutchm[2];   /* Dutch's place, by the garages just up from Bony's (about 80 m) */
 static uint16_t spotm[6][2], svcm[5][2]; /* marker/interaction points moved off the roadway onto the nearest sidewalk */
 static int dutch_waiting(void);
-static int ch3_ready(void); static int ch4_ready(void); static void ch4_start(void);
+static int ch3_ready(void); static int story_ready(void); static const char*story_prompt(void); static void story_start(int); static void story_draw(float); static int ch4_ready(void); static void ch4_start(void);
 static int story_done; static void ch3_start(void);
 static void scene_play(int ch);
 static V3 dutch_pos(void);
@@ -792,7 +792,7 @@ static void draw_radar(float cx,float cy,float rad,float yaw){
   if(!ms.act) for(int j=0;j<MT_N-MT_SHOP;j++){ V3 p=job_pos(job_at[j]); BLIP(p.x,p.z,RGBA(255,130,30,255),5) }
   if(ms.act&&ms.type==MT_OVAL) for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_RACER) BLIP(cars[i].p.x,cars[i].p.z,RGBA(255,90,90,255),4)
   if(ms.act&&ms.type!=MT_EVADE&&ms.type!=MT_OVAL){ V3 mt_=ms.type==MT_KILL||(ms.type==MT_FARE&&ms.stage==0)?peds[ms.tgt].p:ms.type==MT_CAR&&ms.stage==0?cars[ms.tgt].p:ms.pt[ms.stage<ms.n?ms.stage:ms.n-1]; BLIP(mt_.x,mt_.z,RGBA(60,230,255,255),6) }
-  if(dutch_waiting()||ch3_ready()||ch4_ready()) BLIP(dutchm[0]*TS+TS/2,dutchm[1]*TS+TS/2,RGBA(230,90,230,255),5)
+  if(dutch_waiting()||ch3_ready()||ch4_ready()||story_ready()) BLIP(dutchm[0]*TS+TS/2,dutchm[1]*TS+TS/2,RGBA(230,90,230,255),5)
   for(int s=0;s<5;s++) if(s==3||s==4||s==2) BLIP(svcm[s][0]*TS+TS/2,svcm[s][1]*TS+TS/2,s==2?RGBA(240,240,240,255):RGBA(90,230,120,255),4)
   for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_CHASER) BLIP(cars[i].p.x,cars[i].p.z,RGBA(255,60,60,255),5)
   for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_COP) BLIP(cars[i].p.x,cars[i].p.z,(((int)(gtime*60))&2)?RGBA(70,110,255,255):RGBA(255,50,50,255),4)
@@ -853,6 +853,7 @@ static void do_cheat_input(const Pad*p){
     else if(!strcmp(cheat_buf,"DUTCH")){ scene_play(2); return; }
     else if(!strcmp(cheat_buf,"SEDAN")){ if(!freeroam){ ms.act=0; if(story_done<2) story_done=2; ch3_start(); state=0; paused=0; return; } }
     else if(!strcmp(cheat_buf,"GREEN")){ if(!freeroam){ ms.act=0; if(story_done<3) story_done=3; ch4_heard=0; ch4_start(); state=0; paused=0; return; } }
+    else if(!strcmp(cheat_buf,"FIRE")||!strcmp(cheat_buf,"TAPE")||!strcmp(cheat_buf,"FINAL")){ if(!freeroam){ int ch=cheat_buf[0]=='T'?6:cheat_buf[1]=='I'&&cheat_buf[2]=='N'?7:5; ms.act=0; story_done=ch-1; story_start(ch); state=0; paused=0; return; } }
     else if(!strcmp(cheat_buf,"TIMMY")){ cheat_god=!cheat_god; say(cheat_god?"CHEAT: UNLIMITED LIVES ON":"CHEAT: UNLIMITED LIVES OFF"); }
     else say("UNKNOWN CODE"); } }
 static void draw_cheat(void){ draw_rect(0,0,SCR_W,SCR_H,RGBA(8,10,24,200)); draw_rect(60,50,360,160,RGBA(22,26,52,240)); draw_rect(60,50,360,22,RGBA(190,150,30,255));
@@ -950,7 +951,7 @@ static void fare_next(void){
 #define HEAT_LAPS 3
 #define FEAT_LAPS 6
 static int race_cars(void){ return ms.stage==2?9:5; }
-static int race_laps(void){ return ms.stage==2?FEAT_LAPS:HEAT_LAPS; }
+static int race_laps(void){ return ms.story==7?10:ms.stage==2?FEAT_LAPS:HEAT_LAPS; }
 /* line the field up two abreast with the player in the given spot (0 = pole) */
 static void race_line(int mine){
   static const float heat_top[4]={26.6f,25.4f,24.2f,23.0f}, feat_top[8]={27.2f,26.5f,25.8f,25.1f,24.4f,23.7f,23.0f,22.3f};
@@ -990,9 +991,10 @@ static void ms_start(void){
 static int story_done;
 #include "chapter3.inc"
 #include "chapter4.inc"
+#include "chapter567.inc"
 static void mission_update(float dt){
   if(!ms.act){ return; }
-  if(ms.story==3){ ch3_update(dt); return; }
+  if(ms.story==3||ms.story==5||ms.story==6){ story_update(dt); return; }
   ms.t-=dt; if(ms.t<=0){ ms_fail("OUT OF TIME."); return; }
   if(cheat_nowanted&&ms.type==MT_EVADE){ ms_end(1); return; }
   Car*pc=pl.car>=0?&cars[pl.car]:NULL;
@@ -1005,10 +1007,13 @@ static void mission_update(float dt){
     case MT_EVADE: { if(ms.t0-ms.t>15.0f&&heat<0.25f) ms_end(1); break; }
     case MT_RACE: { if(!pc){ break; } if(v3len(v3sub(pl.p,ms.pt[ms.stage]))<9.0f){ ms.stage++; sfx_play(SFX_CLICK,1); if(ms.stage>=ms.n) ms_end(1); else say("CHECKPOINT!"); } break; }
     case MT_OVAL: { Car*me=&cars[ms.car];
+      if(ms.story==7&&ms.stage==3){ final_ending(dt); break; }
       if(pl.car!=ms.car){ ms_fail("YOU LEFT YOUR CAR."); break; }
       if(me->hp<40) me->hp=40;   /* race cars take the knocks */
       if(ms.stage==1){ ms.t=ms.t0; ms.cd-=dt; if(ms.cd<=0){ ms.stage=2; race_line(ms.n); if(ms.act) say("FEATURE TIME!"); } break; }
       if(ms.story==4&&!race_go&&ch4_talking(dt)){ ms.t=ms.t0; me->v=0; break; }
+      if(ms.story==7){ ms.t=ms.t0; radio_tick(dt); if(!race_go&&!radio_done()){ me->v=0; break; }
+        if(race_go&&!white_said&&ms.prog>=(FINAL_LAPS-1)*6.2831853f){ white_said=1; RAD(RAD_WHITE); } }
       if(!race_go){ ms.cd-=dt; ms.t=ms.t0; me->v=0; if(ms.cd<=0){ race_go=1; say("GREEN FLAG!"); sfx_play(SFX_GO,1); sfx_play(SFX_CHEER,1); } break; }
       oval_track(me->p,&ms.ang,&ms.prog);
       season_lap(dt);
@@ -1016,6 +1021,7 @@ static void mission_update(float dt){
       if(ms.prog>=race_laps()*6.2831853f){ sfx_play(SFX_FLAG,1); sfx_play(SFX_CHEER,1); int p=race_place(); static const char*const nth[9]={"1ST","2ND","3RD","4TH","5TH","6TH","7TH","8TH","9TH"}; char b[96];
         if(ms.stage==0){ static const int slot[5]={0,2,4,6,7}; heat_bonus=0; { float top=ms.prog; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_RACER&&cars[i].t>top){ top=cars[i].t; heat_bonus=driver_of(&cars[i]); } } ms.n=slot[p-1]; ms.stage=1; ms.cd=5.0f; ms.ang=0; if(p==1){ G.cash+=250; sfx_play(SFX_CASH,1); }
           snprintf(b,96,p==1?"YOU WON THE HEAT +$250 - POLE FOR THE FEATURE":"HEAT: %s - YOU START %s IN THE FEATURE",nth[p-1],nth[slot[p-1]]); say(b); }
+        else if(ms.story==7) final_finish(p);
         else { static const int prize[9]={2000,1200,800,500,300,200,100,0,0}; ms.pay=prize[p-1]; snprintf(b,96,"YOU CAME IN %s.",nth[p-1]); season_score(0);
           if(ms.story==4){ ms_end(1); say(b); ch4_done(); }
           else { if(ms.pay) ms_end(1); else ms_fail(b); if(p>1&&ms.pay) say(b); } paused=1; season_open(0); } }
@@ -1054,21 +1060,24 @@ static void mission_markers(float tm){
 static void mission_hud(void){
   if(ms.act&&ms.story&&!paused&&state==0) radio_hud();
   if(state==0&&ch4_ready()&&pl.car<0&&v3len(v3sub(pl.p,dutch_pos()))<5.0f){ const char*b="CHAPTER 4: FIRST NIGHT OUT - TRIANGLE TO RACE"; int w=text_w(b,1); draw_rect(SCR_W/2-w/2-6,SCR_H-112,w+12,16,RGBA(8,10,18,170)); draw_text(SCR_W/2-w/2,SCR_H-109,b,RGBA(255,230,90,255),1); }
+  if(state==0&&story_ready()&&pl.car<0&&v3len(v3sub(pl.p,dutch_pos()))<5.0f){ const char*b=story_prompt(); int w=text_w(b,1); draw_rect(SCR_W/2-w/2-6,SCR_H-112,w+12,16,RGBA(8,10,18,170)); draw_text(SCR_W/2-w/2,SCR_H-109,b,RGBA(255,230,90,255),1); }
   if(state==0&&ch3_ready()&&pl.car<0&&v3len(v3sub(pl.p,dutch_pos()))<5.0f){ const char*b="CHAPTER 3: THE CAR - TRIANGLE TO START"; int w=text_w(b,1); draw_rect(SCR_W/2-w/2-6,SCR_H-112,w+12,16,RGBA(8,10,18,170)); draw_text(SCR_W/2-w/2,SCR_H-109,b,RGBA(230,120,230,255),1); }
   if(!ms.act){ V3 s=ms_shop(); int j=state==0&&pl.car<0?job_here():-1; if(j>=0){ char b[64]; snprintf(b,64,"%s - TRIANGLE TO START",mt_name[j]); int w=text_w(b,1); draw_rect(SCR_W/2-w/2-6,SCR_H-96,w+12,16,RGBA(8,10,18,170)); draw_text(SCR_W/2-w/2,SCR_H-93,b,RGBA(255,160,60,255),1); } if(state==0&&v3len(v3sub(pl.p,s))<5.0f&&pl.car<0){ char b[64]; snprintf(b,64,"%s - TRIANGLE TO START",mt_name[ms_next%MT_SHOP]); int w=text_w(b,1); draw_rect(SCR_W/2-w/2-6,SCR_H-96,w+12,16,RGBA(8,10,18,170)); draw_text(SCR_W/2-w/2,SCR_H-93,b,RGBA(120,190,255,255),1); } return; }
   static const char*obj[MT_N][3]={{"GO TO THE PICKUP (EMBASSY THEATRE)","DELIVER TO THE TRAIN STATION",""},{"FIND THE GOLD SEDAN AT MITCHELL FIELD","DRIVE IT TO BONY'S GARAGE",""},{"FIND AND TAKE OUT THE TARGET (STONE ARCH BRIDGE)","",""},{"LOSE THE COPS!","",""},{"GET IN A CAR - RACE THE CHECKPOINTS","",""},{"","",""},{"","",""},{"","",""},{"","",""}};
   char b[96]; const char*o=obj[ms.type][ms.stage<2?ms.stage:0]; if(ms.type==MT_RACE) snprintf(b,96,"CHECKPOINT %d/%d",ms.stage+1,ms.n); else if(ms.type==MT_FARE){ if(ms.stage==0) snprintf(b,96,pl.car<0?"GET A CAR - FARE AT %s":"PICK UP YOUR FARE AT %s",jplace[ms.at[0]].name); else snprintf(b,96,"TAKE THEM TO %s",jplace[ms.at[1]].name); }
   else if(ms.type==MT_LUNCH) snprintf(b,96,"%d/%d  LUNCH FOR %s",ms.stage+1,ms.n,jplace[ms.at[ms.stage<ms.n?ms.stage:0]].name);
   else if(ms.type==MT_HAUL) snprintf(b,96,pl.car<0?"GET A CAR - LOAD FOR %s":"%s  DAMAGE %d%%",jplace[ms.at[0]].name,(int)(ms.dmg*2.5f));
-  else if(ms.type==MT_OVAL){ if(ms.story==4&&!race_go&&rad&&rad_i<rad_n) return;   /* the talk has the top of the screen */
+  else if(ms.type==MT_OVAL){ if((ms.story==4&&!race_go&&rad&&rad_i<rad_n)||(ms.story==7&&(ms.stage==3||(!race_go&&rad&&rad_i<rad_n)))) return;   /* the talk has the top of the screen */
     if(ms.stage!=1&&state==0){ char c[64]; snprintf(c,64,"SEASON %d  NIGHT %d/%d",sn.season,sn.night<SEASON_NIGHTS?sn.night+1:1,SEASON_NIGHTS); draw_rect(SCR_W/2-110,78,220,sn.record>0?30:17,RGBA(8,10,18,170)); draw_text(SCR_W/2-text_w(c,1)/2,81,c,RGBA(255,255,255,255),1);
       if(sn.record>0){ if(last_lap>0) snprintf(c,64,"LAST %.2f  RECORD %.2f",last_lap,sn.record); else snprintf(c,64,"TRACK RECORD %.2f",sn.record); draw_text(SCR_W/2-text_w(c,1)/2,94,c,RGBA(255,230,90,255),1); } }
     const char*nm=ms.stage==2?"FEATURE":"HEAT"; if(ms.stage==1) snprintf(b,96,"HEAT OVER - FEATURE IN %d",(int)ms.cd+1); else if(!race_go) snprintf(b,96,"%s - GET READY... %d",nm,(int)ms.cd+1>3?3:(int)ms.cd+1);
     else { int lap=(int)(ms.prog/6.2831853f)+1; snprintf(b,96,"%s LAP %d/%d   POSITION %d/%d",nm,lap<1?1:lap>race_laps()?race_laps():lap,race_laps(),race_place(),race_cars()); } }
   else snprintf(b,96,"%s",o);
   if(ms.story==3){ int n=chasers(); if(ms.stage==0) snprintf(b,96,"TAKE THE GOLD SEDAN AT MITCHELL FIELD"); else if(n) snprintf(b,96,"SHAKE SLADE'S BOYS - %d ON YOU",n); else snprintf(b,96,"GET IT TO DUTCH'S GARAGES"); }
+  if(ms.story==5) snprintf(b,96,ms.stage==0?"BREAKFAST WITH SLADE":ms.stage==1?"GET #42 AWAY FROM THE FIRE":"RAM THE PICKUP - %d OF 4",hunt_hits);
+  if(ms.story==6){ if(ms.stage==0) snprintf(b,96,"HEAR THE TAPE"); else snprintf(b,96,"GET THE TAPE TO %s",tape_to); }
   int w=text_w(b,1); draw_rect(SCR_W/2-w/2-6,42,w+12,16,RGBA(8,10,18,170)); draw_text(SCR_W/2-w/2,45,b,RGBA(255,255,255,255),1);
-  if(ms.story==3) return;
+  if(ms.story==3||ms.story==5||ms.story==6||ms.story==7) return;
   char tb[24]; int sec=(int)ms.t; snprintf(tb,24,"%d:%02d",sec/60,sec%60); int tw=text_w(tb,2); draw_rect(SCR_W/2-tw/2-6,60,tw+12,22,RGBA(8,10,18,170)); draw_text(SCR_W/2-tw/2,63,tb,ms.t<20?RGBA(255,80,80,255):RGBA(255,230,100,255),2); }
 void game_open_menu(void){ state=5; menu_sel=0; menu_story=0; menu_pw=0; }
 static void scene_start(void);
@@ -1141,7 +1150,7 @@ static int map_marks(MapMark*m){
   for(int s=0;s<6;s++) if(strcmp(spot_name[s],"MIDDLE ROAD SPEEDWAY")) MARK(spot_name[s],TILE(spotm[s]),deal)
   MARK("BODY SHOP JOBS",TILE(svcm[1]),RGBA(80,160,255,255))
   for(int j=0;j<MT_N-MT_SHOP;j++){ static const char*const jn[MT_N-MT_SHOP]={"TAXI FARES","LUNCH RUN","HANDLE WITH CARE","SPEEDWAY RACES"}; MARK(jn[j],job_pos(job_at[j]),job) }
-  if(dutch_waiting()||ch3_ready()||ch4_ready()) MARK("DUTCH'S PLACE",TILE(dutchm),RGBA(230,90,230,255))
+  if(dutch_waiting()||ch3_ready()||ch4_ready()||story_ready()) MARK("DUTCH'S PLACE",TILE(dutchm),RGBA(230,90,230,255))
   MARK("BONY'S HOUSE",TILE(svcm[3]),safe)
   MARK("BONY'S GARAGE",TILE(svcm[4]),safe)
   MARK("HOSPITAL",TILE(svcm[2]),RGBA(240,240,240,255))
@@ -1279,6 +1288,7 @@ void game_frame(const Pad*p,float dt){
     if(dutch_waiting()&&!ms.act&&pl.car<0&&heat<1&&v3len(v3sub(pl.p,dutch_pos()))<3.0f){ scene_play(2); return; }
     int took=0; if(ch3_ready()&&pl.car<0&&(p->pressed&B_TRI)&&v3len(v3sub(pl.p,dutch_pos()))<5.0f){ ch3_start(); took=1; }
     else if(ch4_ready()&&pl.car<0&&(p->pressed&B_TRI)&&v3len(v3sub(pl.p,dutch_pos()))<5.0f){ ch4_start(); took=1; }
+    else if(story_ready()&&pl.car<0&&(p->pressed&B_TRI)&&v3len(v3sub(pl.p,dutch_pos()))<5.0f){ story_start(story_done+1); took=1; }
     if(!took&&!ms.act&&pl.car<0&&(p->pressed&B_TRI)){ int j=job_here(); if(v3len(v3sub(pl.p,ms_shop()))<5.0f){ ms_start(); took=1; } else if(j>=0){ job_start(j); took=1; } }
     spot_near=-1; for(int s=0;s<6;s++){ float dx=(spotm[s][0]+0.5f)*TS-ppos.x,dz=(spotm[s][1]+0.5f)*TS-ppos.z; if(dx*dx+dz*dz<5.0f*5.0f) spot_near=s; }
     if(!pc){ /* on foot */ float mx=p->lx,my=-p->ly; float mag=sqrtf(mx*mx+my*my); if(mag>1)mag=1; if(look){ mx=0; mag=fabsf(my); if(mag>1)mag=1; } aim_update(p);   /* with L held the stick steers the camera, and you can keep running */ V3 f=v3(sinf(cam_yaw),0,cosf(cam_yaw)),rt=v3(-cosf(cam_yaw),0,sinf(cam_yaw));
@@ -1395,7 +1405,8 @@ void game_frame(const Pad*p,float dt){
   gfx_model(I);   /* the prop loops above leave their own transform behind */
   /* markers */ for(int s=0;s<6;s++){ float mx=(spotm[s][0]+0.5f)*TS,mz=(spotm[s][1]+0.5f)*TS; V3 mp=v3(mx,ground_y(mx,mz)+0.1f,mz); if(v3len(v3sub(mp,eye))<200) draw_marker(mp,tm,RGBA(255,210,40,255)); }
   float hx=(svcm[3][0]+0.5f)*TS,hz=(svcm[3][1]+0.5f)*TS; V3 hp_=v3(hx,ground_y(hx,hz)+0.1f,hz); draw_marker(hp_,tm,RGBA(60,230,120,255)); mission_markers(tm);
-  if(dutch_waiting()||ch3_ready()||ch4_ready()){ V3 d=dutch_pos(); if(v3len(v3sub(d,eye))<200) draw_marker(v3(d.x,d.y+0.1f,d.z),tm,RGBA(230,90,230,255)); }
+  story_draw(tm);
+  if(dutch_waiting()||ch3_ready()||ch4_ready()||story_ready()){ V3 d=dutch_pos(); if(v3len(v3sub(d,eye))<200) draw_marker(v3(d.x,d.y+0.1f,d.z),tm,RGBA(230,90,230,255)); }
   PROF(PR_ENT); /* cars */ for(int i=0;i<N_CARS;i++){ Car*c=&cars[i]; if(!c->used) continue; float dx=c->p.x-eye.x,dz=c->p.z-eye.z; float d2=dx*dx+dz*dz; if(d2>130*130) continue; if(!in_view(dx,dz,fw,6)) continue;
     float car_ground=surf_y(c->p.x,c->p.z,c->p.y); draw_blob_shadow(v3(c->p.x,car_ground,c->p.z),3.1f,0.45f); V3 pp=c->p; pp.y=car_ground; draw_car(c->mdl>=MDL_SPRINT?((c->ai==AI_PLAYER||d2<13*13)?&spr[c->mdl-MDL_SPRINT]:&spr_far[c->mdl-MDL_SPRINT]):d2<24*24?&models[c->mdl]:&models_far[c->mdl],pp,c->yaw,c->roll,c->pitch,c->spin,c->steer,amb,0,0);
     if(daylight<0.5f||c->ai==AI_COP){ float k=c->ai==AI_COP?1:(0.5f-daylight)*2; float s=sinf(c->yaw),co=cosf(c->yaw),cg=surf_y(c->p.x,c->p.z,c->p.y); gfx_blend(1); for(int sx=-1;sx<=1;sx+=2){ float hx=c->p.x+s*2.3f+co*sx*0.62f,hz=c->p.z+co*2.3f-s*sx*0.62f; V3 hl=v3(hx,surf_y(hx,hz,c->p.y)+0.65f,hz); if(daylight<0.5f) glow_quad(hl,0.7f,RGBA(255,246,200,(int)(200*k))); float tx=c->p.x-s*2.34f+co*sx*0.68f,tz=c->p.z-co*2.34f-s*sx*0.68f; V3 tl=v3(tx,ground_y(tx,tz)+0.65f,tz); glow_quad(tl,0.5f,RGBA(255,40,40,(int)(170*(c->ai==AI_PLAYER&&p->held&B_SQUARE?1:0.5f)))); }
@@ -1471,5 +1482,16 @@ void game_debug_ch4(int step){
   if(step==0){ freeroam=0; if(story_done<3) story_done=3; ms.act=0; ch4_heard=0; ch4_start(); state=0; }
   if(step==2&&ms.act){ ms.stage=2; race_line(4); race_go=1; ms.prog=FEAT_LAPS*6.2831853f; }
   fprintf(stderr,"ch4 step %d: act=%d story=%d stage=%d go=%d line=%d/%d done=%d\n",step,ms.act,ms.story,ms.stage,race_go,rad_i,rad_n,story_done); }
+/* host test: chapters 5-7. 50+ch starts; 1 skips the talk; 2 finishes the current stage */
+void game_debug_story(int a){
+  if(a>=50){ freeroam=0; ms.act=0; story_done=a-51; story_start(a-50); state=0; }
+  else if(a==1){ rad_i=rad_n; }
+  else if(a==3&&ms.act){ V3 at=ms.stage==1?fire_at:cars[ms.tgt].p; V3 d=v3sub(at,pl.p); pl.yaw=cam_yaw=atan2f(d.x,d.z); fprintf(stderr,"aim: target %.1f,%.1f you %.1f,%.1f dist %.1f hp %.0f\n",at.x,at.z,pl.p.x,pl.p.z,v3len(d),cars[ms.tgt].hp); }
+  else if(a==2&&ms.act){
+    if(ms.story==5&&ms.stage==1){ pl.car=ms.tgt; cars[pl.car].ai=AI_PLAYER; cars[pl.car].p=v3add(fire_at,v3(60,0,0)); pl.p=cars[pl.car].p; }
+    else if(ms.story==5&&ms.stage==2) hunt_hits=4;
+    else if(ms.story==6&&ms.stage==1){ if(pl.car>=0) cars[pl.car].p=ms.pt[1]; pl.p=ms.pt[1]; }
+    else if(ms.story==7){ race_go=1; ms.prog=10*6.2831853f; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_RACER) cars[i].t=0; } }
+  fprintf(stderr,"story %d: act=%d ch=%d stage=%d line=%d/%d done=%d chasers=%d car=%d %s\n",a,ms.act,ms.story,ms.stage,rad_i,rad_n,story_done,chasers(),pl.car,msg[0]); }
 /* host test: hold a weapon */
 void game_debug_wpn(int w){ G.wh[w]=1; G.wa[w]=99; cur_w=w; }
