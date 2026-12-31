@@ -954,6 +954,13 @@ static void build_junctions(void){
   for(int i=0;i<nje;){ int j=i; while(j<nje&&je[j].key==je[i].key) j++;
     if(j-i>=2&&j-i<=8){ int cx=(int)(je[i].x/CH),cz=(int)(je[i].z/CH); if(cx>=0&&cz>=0&&cx<NCH&&cz<NCH){ jct[njct]=(Junc){i,j-i,jhead[cz][cx]}; jhead[cz][cx]=njct++; } }
     i=j; } }
+/* is (x,z) well out in the lanes of some street? A corner curb built for one junction must not lie across another. */
+static int in_lanes(float x,float z,int own){
+  for(int pz_=(int)(z/CH)-1;pz_<=(int)(z/CH)+1;pz_++)for(int px_=(int)(x/CH)-1;px_<=(int)(x/CH)+1;px_++){ if(px_<0||pz_<0||px_>=NCH||pz_>=NCH) continue;
+    for(int q=ch_piece[pz_][px_];q>=0;q=pc[q].next){ const Piece*p=&pc[q]; const VLine*l=&vline[p->line]; if(l->kind!=0||p->line==own) continue;
+      float ux=p->bx-p->ax,uz=p->bz-p->az,t=((x-p->ax)*ux+(z-p->az)*uz)/(ux*ux+uz*uz+1e-6f); t=t<0?0:t>1?1:t;
+      if(hypotf(x-p->ax-ux*t,z-p->az-uz*t)<l->w_dm*0.05f-0.25f) return 1; } }
+  return 0; }
 static void build_fillets(Scratch*c,int cx,int cz){
   if(!jbuilt) build_junctions();
   for(int q=jhead[cz][cx];q>=0;q=jct[q].next){ JE e[8]; int n=jct[q].n; for(int i=0;i<n;i++) e[i]=je[jct[q].s+i];
@@ -981,7 +988,7 @@ static void build_fillets(Scratch*c,int cx,int cz){
       if(a0<0) a0+=6.2831853f; a0=a1-(3.14159265f-acosf(cs)); float sweep=a1-a0; const int M=6;
       V3 K=FW(Kx,Ky); uint32_t col=lit(245,245,250,1),cb=lit(255,252,244,1); V3 pr=FW(cxl+rho*cosf(a0),cyl+rho*sinf(a0)),prr=FW(cxl+(rho+0.3f)*cosf(a0),cyl+(rho+0.3f)*sinf(a0));
       for(int m=1;m<=M;m++){ float a=a0+sweep*m/M; V3 pa=FW(cxl+rho*cosf(a),cyl+rho*sinf(a)),pb=FW(cxl+(rho+0.3f)*cosf(a),cyl+(rho+0.3f)*sinf(a));
-        tri(&c->g[G_ROAD],K,pr,pa,col,0.22f); tri(&c->g[G_PAINT],pr,prr,pb,cb,0.3f); tri(&c->g[G_PAINT],pr,pb,pa,cb,0.3f); pr=pa; prr=pb; }
+        tri(&c->g[G_ROAD],K,pr,pa,col,0.22f); if(!in_lanes((pr.x+pa.x+prr.x+pb.x)*0.25f,(pr.z+pa.z+prr.z+pb.z)*0.25f,-1)){ tri(&c->g[G_PAINT],pr,prr,pb,cb,0.3f); tri(&c->g[G_PAINT],pr,pb,pa,cb,0.3f); } pr=pa; prr=pb; }
       #undef FW
     } } }
 #ifdef SKIPG
@@ -1083,9 +1090,10 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empt
       if(l->kind==0){ uint32_t s=lit(232,228,218,1); strip(&c->g[G_WALK],p,-w-1.2f,1.3f,s,0.3f,step,0,len); strip(&c->g[G_WALK],p,w+1.2f,1.3f,s,0.3f,step,0,len);   /* side bands only: nothing under the road to poke through it */
       }
       if(l->oneway){ uint32_t wh=lit(222,222,214,1);
-        if(near){ if(l->w_dm>=94) for(float t=fmodf(6.0f-fmodf(p->d0,6.0f),6.0f);t<len;t+=6.0f) strip(&c->g[G_PAINT],p,0,0.07f,wh,1,5.0f,t,t+2.0f);
+        if(near){ if(l->w_dm>=94) for(float t=fmodf(6.0f-fmodf(p->d0,6.0f),6.0f);t<len;t+=6.0f){ float m=(t+1.0f)/len; if(!in_lanes(p->ax+(p->bx-p->ax)*m,p->az+(p->bz-p->az)*m,p->line)) strip(&c->g[G_PAINT],p,0,0.1f,wh,1,5.0f,t,t+2.0f); }
           for(float t=fmodf(28.0f-fmodf(p->d0+17.0f,28.0f),28.0f);t+3.2f<len;t+=28.0f){ float ux=(p->bx-p->ax)/len,uz=(p->bz-p->az)/len;
             for(int side=-1;side<=1;side+=2){ float o=side*w*0.5f, bx0=p->ax+ux*t-uz*o, bz0=p->az+uz*t+ux*o;
+              if(in_lanes(bx0+ux*1.5f,bz0+uz*1.5f,p->line)) continue;
               Piece a={0}; a.ax=bx0; a.az=bz0; a.bx=bx0+ux*2.0f; a.bz=bz0+uz*2.0f; strip(&c->g[G_PAINT],&a,0,0.1f,wh,1,4.0f,0,2.0f);
               tri(&c->g[G_PAINT],v3(a.bx-uz*0.42f,0,a.bz+ux*0.42f),v3(a.bx+uz*0.42f,0,a.bz-ux*0.42f),v3(a.bx+ux*1.1f,0,a.bz+uz*1.1f),wh,1); } } } }
       else if(l->w_dm>=94&&l->kind!=2){ uint32_t y=lit(236,192,44,1);
