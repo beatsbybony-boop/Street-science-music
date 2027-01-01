@@ -1433,9 +1433,11 @@ static void job_step(unsigned us){ (void)us; job_run(); }
 #endif
 /* called once a frame with the time left over before the screen refreshes */
 static void world_build_slice(unsigned spare_us){
-  if(!job.dst) return;
+  static int passed; if(!job.dst) return;
   if(job_urgent&&spare_us<12000) spare_us=12000;
-  { extern int world_missing_near; if(world_missing_near&&spare_us<4000) spare_us=4000; }
+  { extern int world_missing_near; if(world_missing_near&&spare_us<2500) spare_us=2500; }   /* a gap close by: worth a little */
+  if(spare_us<800){ if(++passed<4) return; spare_us=800; }   /* a busy frame is left alone, but building never stalls */
+  passed=0;
   job_step(spare_us);
   if(!job.done) return;
   Chunk*c=job.dst; int cell=job.cz*NCH+job.cx; job.dst=NULL;

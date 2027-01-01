@@ -1322,9 +1322,10 @@ void game_frame(const Pad*p,float dt){
     /* world sim */ weapon_update(p,dt,pl.car<0);
     PROF(PR_UPDATE); for(int i=0;i<N_CARS;i++){ if(!cars[i].used) continue; if(cars[i].ai==AI_WRECK){ cars[i].wreck_t+=dt; if(cars[i].wreck_t>15.0f){ cars[i].used=0; continue; } } if(cars[i].ai==AI_PLAYER) continue;
       /* traffic well away from the player takes its turn every other frame, with a double step */
-      if(cars[i].ai==AI_TRAFFIC){ float dx=cars[i].p.x-pl.p.x,dz=cars[i].p.z-pl.p.z; if(dx*dx+dz*dz>60.0f*60.0f){ if((i+ai_turn)&1) continue; car_ai(&cars[i],dt*2.0f); continue; } }
+      if(cars[i].ai==AI_TRAFFIC){ float dx=cars[i].p.x-pl.p.x,dz=cars[i].p.z-pl.p.z; int every=dx*dx+dz*dz>90.0f*90.0f?4:dx*dx+dz*dz>40.0f*40.0f?2:1; if(every>1){ if((i+ai_turn)%every) continue; car_ai(&cars[i],dt*(float)every); continue; } }
       car_ai(&cars[i],dt); } ai_turn++; car_collisions(dt); PROF(PR_AI);
-    for(int i=0;i<N_PEDS;i++) if(peds[i].used) ped_update(&peds[i],dt); PROF(PR_WALK);
+    for(int i=0;i<N_PEDS;i++) if(peds[i].used){ float dx=peds[i].p.x-pl.p.x,dz=peds[i].p.z-pl.p.z; if(dx*dx+dz*dz>28.0f*28.0f){ if(!((i+ai_turn)&1)) ped_update(&peds[i],dt*2.0f); } else ped_update(&peds[i],dt); }   /* far walkers take turns */
+    PROF(PR_WALK);
     int tc=0,pcnt=0; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_TRAFFIC) tc++; for(int i=0;i<N_PEDS;i++) if(peds[i].used)pcnt++; float dens=0.4f+0.6f*(daylight>0.3f?1:0.4f); static unsigned turn; turn++; if(tc<(int)(11*dens)&&(turn&7)==0) spawn_traffic(ppos); if(pcnt<(int)(16*dens)&&(turn&3)==1) spawn_ped(ppos);
     PROF(PR_SPAWN);
     /* heat and cops */ int stars=heat>=5?5:(int)heat; int copn=0; float near_cop=999; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_COP){ copn++; float d=v3len(v3sub(cars[i].p,ppos)); if(d<near_cop)near_cop=d; }

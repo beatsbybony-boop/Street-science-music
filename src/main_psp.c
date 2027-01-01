@@ -90,11 +90,11 @@ int main(int argc, char **argv) {
     { int vf = (int)(dt * 60.0f + 0.5f); if (vf < 1) vf = 1; dt = vf / 60.0f; }   /* whole video frames: raw timer noise made walking judder */
 #ifdef AUTOTEST
     if (frame > 31) { if (dt > worst) worst = dt; if (dt > 0.025f) slow++; } /* slow = missed a 60 Hz refresh */
-    if (AUTOTEST == 10) {   /* which part of the frame the late ones spent their time in */
+    if (AUTOTEST == 10 || AUTOTEST == 5) {   /* which part of the frame the late ones spent their time in */
       static unsigned snap[PR_N], sum[PR_N]; static int n;
       if (frame > 61 && dt > 0.025f) { for (int i = 0; i < PR_N; i++) sum[i] += prof_us[i] - snap[i]; n++; }
       for (int i = 0; i < PR_N; i++) snap[i] = prof_us[i];
-      if (frame == 3599 && n) { static const char *nm[PR_N] = {"update","sky","world","build","ent","hud","gpu","vblank","trees","lamps","cars","peds","cam","ai","walk","spawn"}; printf("LATE FRAMES %d ms:", n); for (int i = 0; i < PR_N; i++) printf(" %s %.1f", nm[i], sum[i] / 1000.0f / n); printf("\n"); }
+      if (frame == (AUTOTEST == 5 ? 179 : 3599) && n) { static const char *nm[PR_N] = {"update","sky","world","build","ent","hud","gpu","vblank","trees","lamps","cars","peds","cam","ai","walk","spawn"}; printf("LATE FRAMES %d ms:", n); for (int i = 0; i < PR_N; i++) printf(" %s %.1f", nm[i], sum[i] / 1000.0f / n); printf("\n"); }
     }
     dt = 1.0f / 30.0f;
 #endif

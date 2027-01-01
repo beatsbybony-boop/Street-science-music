@@ -53,7 +53,7 @@ void gfx_begin(uint32_t c){
 void (*gfx_idle)(unsigned); static unsigned vbl_at;
 #define FRAME_US 16683u
 void gfx_end(void){ /* sceGuSync below must stay: pool[] is single-buffered */ sceGuFinish(); PROF(PR_HUD);
-  if(gfx_idle){ unsigned into=(sceKernelGetSystemTimeLow()-vbl_at)%FRAME_US,spare=into+3000<FRAME_US?FRAME_US-into-2500:0; gfx_idle(spare<1000?1000:spare); PROF(PR_BUILD); }
+  if(gfx_idle){ unsigned into=(sceKernelGetSystemTimeLow()-vbl_at)%FRAME_US,spare=into+3800<FRAME_US?FRAME_US-into-2800:0; gfx_idle(spare);   /* 0: this frame is already full */ PROF(PR_BUILD); }
   sceGuSync(0,0); PROF(PR_GPU); sceDisplayWaitVblankStart(); vbl_at=sceKernelGetSystemTimeLow(); sceGuSwapBuffers(); PROF(PR_VBL); }
 static float curP[16];
 static void set_proj(float bias){ float b[16]; memcpy(b,curP,64); if(bias!=0) for(int k=2;k<16;k+=4) b[k]-=bias*b[k+1]; sceGuSetMatrix(GU_PROJECTION,(const ScePspFMatrix4*)b); }
