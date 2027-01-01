@@ -12,7 +12,7 @@ d = root / "assets/vehicles/sprint-cars"
 # Rebuild all eight source atlases first, so a clean checkout is reproducible.
 subprocess.run([sys.executable, str(root / "tools/generate_driver_sprint_liveries.py")], cwd=root, check=True)
 
-subprocess.run([sys.executable, str(root / "tools/fit_bony_sprint.py")], cwd=root, check=True)
+subprocess.run([sys.executable, str(root / "tools/fit_sprint_wraps.py")], cwd=root, check=True)
 
 # Array order is intentional: player, then the seven AI driver liveries.
 NAMES = [
@@ -25,7 +25,7 @@ for i, name in enumerate(NAMES):
     if not path.is_file():
         raise FileNotFoundError("Missing sprint-car livery atlas: " + str(path))
     image = Image.open(path).convert("RGB")
-    if name != "bony-42":   # sprint.c reads the stripes from their own spot; the painted liveries keep them on the nose panel
+    if not (d / (name + "-wrap-source.jpg")).is_file():   # sprint.c reads the stripes from their own spot; the painted liveries keep them on the nose panel
         image.paste(image.crop((532, 660, 656, 900)).resize((140, 256)), (32, 272))
         image.paste(image.crop((526, 526, 990, 990)).resize((176, 158)), (192, 292))   # tail cap
         image.paste(image.crop((526, 526, 990, 990)).resize((440, 140)), (40, 870))       # right cockpit side
