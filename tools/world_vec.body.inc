@@ -1199,7 +1199,9 @@ static void job_step(unsigned us){ (void)us; job_run(); }
 /* called once a frame with the time left over before the screen refreshes */
 static void world_build_slice(unsigned spare_us){
   static int passed; if(!job.dst) return;
-  if(job_urgent&&spare_us<7000) spare_us=7000;   /* a blank square close by: fill it, but keep to 60 a second */
+  /* a blank square close by: with room in the frame, fill it and still keep 60 a second; if the frame is
+     going to be late anyway, get a lot done so the gap closes sooner */
+  if(job_urgent){ unsigned floor_us=spare_us>=3500?7000:12000; if(spare_us<floor_us) spare_us=floor_us; }
   { extern int world_missing_near; if(world_missing_near&&spare_us<2500) spare_us=2500; }   /* a gap close by: worth a little */
   if(spare_us<800){ if(++passed<4) return; spare_us=800; }   /* a busy frame is left alone, but building never stalls */
   passed=0;
