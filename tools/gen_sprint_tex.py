@@ -28,6 +28,7 @@ for i, name in enumerate(NAMES):
     if name != "bony-42":   # sprint.c reads the stripes from their own spot; the painted liveries keep them on the nose panel
         image.paste(image.crop((532, 660, 656, 900)).resize((140, 256)), (32, 272))
         image.paste(image.crop((526, 526, 990, 990)).resize((176, 158)), (192, 292))   # tail cap
+        image.paste(image.crop((526, 526, 990, 990)).resize((440, 140)), (40, 870))       # right cockpit side
     image = image.resize((256, 256), Image.Resampling.LANCZOS)
     out += emit("sprint_tex%d" % i, image)
 (root / "src/sprint_tex.c").write_text(out)

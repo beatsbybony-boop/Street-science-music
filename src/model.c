@@ -32,7 +32,7 @@ void m_box(Mesh*m,V3 c,V3 s,uint32_t col){ /* centred x/z, base at c.y */
 int mdl_round;
 void m_tube(Mesh*m,V3 p0,V3 p1,float r0,float r1,uint32_t col,int n,float sq){
   int caps=1; if(mdl_detail==1){ if(n>6)n=6; if(r0<0.05f){ n=3; caps=0; } } else if(mdl_detail==3){ if(n>NPC_SIDES)n=NPC_SIDES; if(r0<0.045f){ n=4; caps=0; } } else if(mdl_detail==0){ if(n>5)n=5; caps=0; }
-  if(mdl_round){ n=mdl_detail==0?8:12; caps=1; }
+  if(mdl_round){ n=mdl_detail==0?10:14; caps=1; }
   V3 ax=v3norm(v3sub(p1,p0)); V3 ref=fabsf(ax.z)<0.9f?v3(0,0,1):v3(1,0,0); V3 u=v3norm(v3cross(ax,ref)),w=v3cross(ax,u);
   for(int k=0;k<n;k++){ float t0=6.2831853f*k/n,t1=6.2831853f*(k+1)/n;
     V3 d0=v3add(v3mul(u,cosf(t0)),v3mul(w,sinf(t0)*sq)),d1=v3add(v3mul(u,cosf(t1)),v3mul(w,sinf(t1)*sq));
