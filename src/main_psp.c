@@ -92,7 +92,7 @@ int main(int argc, char **argv) {
     if (frame > 31) { if (dt > worst) worst = dt; if (dt > 0.025f) slow++; } /* slow = missed a 60 Hz refresh */
     if (AUTOTEST == 10 || AUTOTEST == 5) {   /* which part of the frame the late ones spent their time in */
       static unsigned snap[PR_N], sum[PR_N]; static int n;
-      if (frame > 61 && dt > 0.025f) { for (int i = 0; i < PR_N; i++) sum[i] += prof_us[i] - snap[i]; n++; }
+      if (frame > (AUTOTEST == 5 ? 31 : 61) && dt > 0.025f) { if (AUTOTEST == 5) printf("LATE AT frame %d: build %.1f ai %.1f world %.1f ent %.1f cars %.1f peds %.1f walk %.1f spawn %.1f vbl %.1f\n", frame, (prof_us[PR_BUILD]-snap[PR_BUILD])/1000.0f, (prof_us[PR_AI]-snap[PR_AI])/1000.0f, (prof_us[PR_WORLD]-snap[PR_WORLD])/1000.0f, (prof_us[PR_ENT]-snap[PR_ENT])/1000.0f, (prof_us[PR_CARS]-snap[PR_CARS])/1000.0f, (prof_us[PR_PEDS]-snap[PR_PEDS])/1000.0f, (prof_us[PR_WALK]-snap[PR_WALK])/1000.0f, (prof_us[PR_SPAWN]-snap[PR_SPAWN])/1000.0f, (prof_us[PR_VBL]-snap[PR_VBL])/1000.0f); for (int i = 0; i < PR_N; i++) sum[i] += prof_us[i] - snap[i]; n++; }
       for (int i = 0; i < PR_N; i++) snap[i] = prof_us[i];
       if (frame == (AUTOTEST == 5 ? 179 : 3599) && n) { static const char *nm[PR_N] = {"update","sky","world","build","ent","hud","gpu","vblank","trees","lamps","cars","peds","cam","ai","walk","spawn"}; printf("LATE FRAMES %d ms:", n); for (int i = 0; i < PR_N; i++) printf(" %s %.1f", nm[i], sum[i] / 1000.0f / n); printf("\n"); }
     }
