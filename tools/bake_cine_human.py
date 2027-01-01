@@ -218,30 +218,46 @@ d.rectangle([192, 236, 255, 255], fill=collar if DUTCH else (214, 200, 168))
 for box, a in [((0, 0, 128, 128), 6), ((128, 0, 256, 128), 5), ((0, 128, 128, 256), 9), ((128, 128, 192, 192), 7)]: speckle(box, a)
 ylo, yhi = J['pelvis'][1] + 0.02, J['neck'][1] + 0.02
 def above(p): return p[1] - (J['neck'][1] - 0.005 - 0.35 * (p[2] - J['neck'][2]))   # dips toward the front
-def near_neck(t): return all(NAMES[dom[i]] in ('neck', 'chest', 'head') and abs(P[i][0]) < 0.17 for i in t)
+def collar(i):
+    """A close neckline: positive is skin, negative is shirt - a ring round the neck, lower in front."""
+    p = P[i]; dy = p[1] - J['neck'][1]; z = p[2] - J['neck'][2]
+    h = dy - (0.002 - 0.3 * z)
+    if NAMES[dom[i]] == 'head' or dy > 0.04: return h
+    return min(h, 0.1 * (1 - np.hypot(p[0], z) / 0.105))
+def near_neck(t):
+    if WHO == 'bony': return all(NAMES[dom[i]] in ('neck', 'chest', 'head') and abs(P[i][0]) < 0.24 and P[i][1] > J['neck'][1] - 0.16 for i in t)
+    return all(NAMES[dom[i]] in ('neck', 'chest', 'head') and abs(P[i][0]) < 0.17 for i in t)
 cut = {}
-def between(i, j):
+def between(i, j, level, field):
     global P, W, MAT, dom
-    k = (min(i, j), max(i, j))
+    k = (min(i, j), max(i, j), level)
     if k not in cut:
-        a, b = above(P[i]), above(P[j]); f = a / (a - b)
+        a, b = field(i) - level, field(j) - level; f = a / (a - b)
         P = np.vstack([P, P[i] + (P[j] - P[i]) * f]); W = np.vstack([W, W[i] + (W[j] - W[i]) * f])
-        dom = np.append(dom, W[-1].argmax()); MAT = np.append(MAT, HEAD); cut[k] = len(P) - 1
+        dom = np.append(dom, dom[i] if f < 0.5 else dom[j]); MAT = np.append(MAT, HEAD); cut[k] = len(P) - 1
     return cut[k]
+def split(t, level, field):
+    """-> [(triangle, is_above)]"""
+    up = [field(i) > level for i in t]
+    if all(up): return [(t, True)]
+    if not any(up): return [(t, False)]
+    lone = up.index(True) if sum(up) == 1 else up.index(False)
+    a, b, c = t[lone], t[(lone + 1) % 3], t[(lone + 2) % 3]; ab, ac = between(a, b, level, field), between(a, c, level, field)
+    return [((a, ab, ac), up[lone]), ((ab, b, c), not up[lone]), ((ab, c, ac), not up[lone])]
+RIB = 'rib'
+field = collar if WHO == 'bony' else (lambda i: above(P[i]))
 done = []
 for t in tri:
     if MAT[t[0]] == EYE or not near_neck(t): done.append((t, None)); continue
-    up = [above(P[i]) > 0 for i in t]
-    if all(up): done.append((t, HEAD)); continue
-    if not any(up): done.append((t, SHIRT)); continue
-    lone = up.index(True) if sum(up) == 1 else up.index(False)
-    a, b, c = t[lone], t[(lone + 1) % 3], t[(lone + 2) % 3]; ab, ac = between(a, b), between(a, c)
-    one, two = (HEAD, SHIRT) if up[lone] else (SHIRT, HEAD)
-    done += [((a, ab, ac), one), ((ab, b, c), two), ((ab, c, ac), two)]
+    for u, skin in split(t, 0.0, field):
+        if skin: done.append((u, HEAD))
+        elif WHO != 'bony': done.append((u, SHIRT))           # only the tee has a ribbed band
+        else: done += [(v, RIB if top else SHIRT) for v, top in split(u, -0.012, field)]
 tri = [t for t, _ in done]; forced = [m for _, m in done]
 def uv_of(mat, i, t):
     p = P[i]
     if mat == HEAD: return huv(p)
+    if mat == 'rib': return [196, 208]                        # the ribbed collar band: a dark patch of the atlas
     if mat == SHIRT:
         arm = [NAMES[dom[j]][-1] for j in t if NAMES[dom[j]].startswith('uarm')]
         if len(arm) >= 2:

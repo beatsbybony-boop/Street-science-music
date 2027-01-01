@@ -36,5 +36,11 @@ box((505, 884, 668, 1008), (512, 768, 768, 1024))        # boot
 box((800, 420, 980, 600), (768, 768, 1024, 1024))        # sleeve: black tee...
 box((590, 665, 710, 715), (768, 940, 1024, 1024))        # ...and bare arm below it
 B = np.array(O).astype(float)
+# the tee's painted-on collar goes (the model has its own), and a dark patch for the ribbed band
+yy, xx = np.mgrid[0:512, 512:1024]
+m = np.clip((1.25 - np.hypot((xx - 768) / 170.0, yy / 112.0)) / 0.25, 0, 1)[..., None]
+cloth = B[120:150, 560:620].reshape(-1, 3).mean(0) + np.random.default_rng(5).integers(-5, 6, (512, 512, 1))
+B[0:512, 512:1024] = B[0:512, 512:1024] * (1 - m) + cloth * m
+B[776:930, 768:800] = (24, 23, 26)
 B[512:768, 512:768] *= np.clip(B[470:505, 140:370].reshape(-1, 3).mean(0) / B[512:768, 512:768].reshape(-1, 3).mean(0), 0.8, 1.2)
 Image.fromarray(np.clip(B + .5, 0, 255).astype(np.uint8)).save(D + '/bony_atlas.png')
