@@ -27,7 +27,8 @@ typedef struct { int kind, ai, used; V3 p; float yaw, v, steer, spin, hp, roll, 
 #define NPC_USE 18
 #endif
 /* three townsmen wear photo textures; they take these outfit slots and turn up a little more often */
-static const int npc_photo[3]={0,4,5};
+#define NPC_PHOTOS 12
+static const int npc_photo[NPC_PHOTOS]={0,4,5,1,2,3,6,7,8,9,10,11};   /* townsfolk whose looks come from photo sheets */
 typedef struct { int used; V3 p; float yaw, walk, hp, turn, down, speed; int look; int cloth; int flee; int keep; float face; } Ped;   /* face: the way he is drawn, turning smoothly toward yaw */
 static const char *good_name[N_GOODS]={"COKE","SPEED","ACID","SHROOMS","WEED","LUDES","HEROIN"};
 static const int glo[N_GOODS]={15000,1500,1000,600,300,10,5000}, ghi[N_GOODS]={29000,4400,4400,1500,900,60,14000};
@@ -633,7 +634,7 @@ static void cops_shoot(void*cv,float dt,float dist){ Car*c=(Car*)cv; /* police o
   if(heat<2.0f||dist>30.0f||dist<2.0f) return; c->shoot-=dt; if(c->shoot>0) return; c->shoot=0.9f+(R()%60)*0.01f;
   V3 tp=pl.car>=0?cars[pl.car].p:pl.p; for(float t=2.0f;t<dist;t+=1.5f){ V3 q=v3(c->p.x+(tp.x-c->p.x)*t/dist,0,c->p.z+(tp.z-c->p.z)*t/dist); if(solid_at(q.x,q.z)) return; }
   for(int i=0;i<4;i++) if(ctr_t[i]<=0){ ctr_o[i]=v3(c->p.x,c->p.y+1.4f,c->p.z); ctr_e[i]=v3(tp.x,tp.y+1.1f,tp.z); ctr_t[i]=0.12f; break; }
-  sfx_play(SFX_PISTOL,fmaxf(0.15f,0.6f-dist/60.0f)); if(R()%100<38){ if(pl.car<0) pl.hp-=6; else cars[pl.car].hp-=5; shake=fmaxf(shake,0.1f); } }static void spawn_ped(V3 around){ for(int i=0;i<N_PEDS;i++) if(!peds[i].used){ for(int t=0;t<20;t++){ float a=RF()*6.28f,d=18+RF()*45; float x=around.x+cosf(a)*d,z=around.z+sinf(a)*d; int tx=(int)floorf(x/TS),ty=(int)floorf(z/TS); if(tx<0||ty<0||tx>=MAP_W||ty>=MAP_H) continue; int tg=MAP_GROUND(tx,ty); if(!tile_walk(tx,ty)&&!(tg==T_GRASS&&!MAP_HT(tx,ty)&&(R()&3)==0)) continue; Ped*p=&peds[i]; memset(p,0,sizeof*p); p->used=1; p->p=v3(x,ground_y(x,z),z); p->yaw=RF()*6.28f; p->cloth=R()%NPC_USE; if(R()%8==0) p->cloth=npc_photo[R()%3]; p->hp=20; p->speed=1.0f+RF()*0.6f; return; } return; } }
+  sfx_play(SFX_PISTOL,fmaxf(0.15f,0.6f-dist/60.0f)); if(R()%100<38){ if(pl.car<0) pl.hp-=6; else cars[pl.car].hp-=5; shake=fmaxf(shake,0.1f); } }static void spawn_ped(V3 around){ for(int i=0;i<N_PEDS;i++) if(!peds[i].used){ for(int t=0;t<20;t++){ float a=RF()*6.28f,d=18+RF()*45; float x=around.x+cosf(a)*d,z=around.z+sinf(a)*d; int tx=(int)floorf(x/TS),ty=(int)floorf(z/TS); if(tx<0||ty<0||tx>=MAP_W||ty>=MAP_H) continue; int tg=MAP_GROUND(tx,ty); if(!tile_walk(tx,ty)&&!(tg==T_GRASS&&!MAP_HT(tx,ty)&&(R()&3)==0)) continue; Ped*p=&peds[i]; memset(p,0,sizeof*p); p->used=1; p->p=v3(x,ground_y(x,z),z); p->yaw=RF()*6.28f; p->cloth=R()%NPC_USE; p->hp=20; p->speed=1.0f+RF()*0.6f; return; } return; } }
 static void ped_update(Ped*p,float dt){
   if(p->down>0){ p->down-=dt; if(p->down<=0) p->used=0; return; }
   p->turn-=dt; if(p->turn<=0){ p->turn=1+RF()*4; if(p->flee<=0) p->yaw+=(RF()-0.5f)*2.4f; }
@@ -699,7 +700,7 @@ static int load_game(void){
 }
 void game_init(void){
   world_init(); build_props(); node_bins_init();
-  mdl_detail=2; hum_style=HS_HOODIE; build_human(&bony,RGBA(40,40,46,255),RGBA(28,28,32,255),RGBA(44,56,88,255),RGBA(170,124,96,255),RGBA(28,22,20,255),RGBA(22,22,26,255),1); { extern const uint8_t bony_tex[]; extern const uint32_t bony_tex_pal[]; humanoid_skin(&bony,gfx_tex_static8(512,256,bony_tex,bony_tex_pal)); } hum_style=0;
+  /* Bony himself is built below with the other photo people (original PSP and fallback only) */
   /* outfits taken from the Street Science NPC atlas: jacket, pants, skin, hair, style */
   #define C3(r,g,b) RGBA(r,g,b,255)
   static const uint32_t jk[NPC_N]={C3(32,40,76),C3(224,224,222),C3(52,56,78),C3(104,70,72),C3(60,110,64),C3(34,34,38),C3(176,178,184),C3(200,48,52),C3(36,36,40),C3(228,150,170),C3(236,236,238),C3(170,44,40),C3(30,30,34),C3(36,36,42),C3(196,180,150),C3(60,84,150),C3(230,230,232),C3(190,214,60),C3(40,38,38)},
@@ -717,12 +718,23 @@ hst[i]
 ; { static const uint32_t accc[6]={C3(150,40,40),C3(40,60,110),C3(60,64,72),C3(120,84,50),C3(40,90,70),C3(190,160,60)}, shoec[5]={C3(238,238,240),C3(34,34,38),C3(120,84,56),C3(200,60,50),C3(70,74,84)};
     int af=0; if(i%4==1||i==9) af|=HS_GLASSES; if(i%5==2) af|=HS_HAT; if(i%6==3) af|=HS_BAG; if(i%5==4||i==11) af|=HS_PACK; if(af&HS_HAT) af&=~HS_LONG_HAIR; if(i%3==0&&!(hum_style&(HS_SHORT_SLEEVES|HS_HOODIE|HS_SHORTS))) af|=HS_TIE; hum_style=(hum_style|af); hum_acc=accc[(i*5+1)%6]; hum_shoe=shoec[(i*3)%5]; }
   build_human(&set[i],jk[i],jk[i]&0xFF7F7F7F,pn[i],sk[i],hr[i],0,0); } } hum_style=0; hum_acc=0; hum_shoe=0;
-  { extern const uint8_t npc_tex1[],npc_tex2[],npc_tex3[]; extern const uint32_t npc_tex1_pal[],npc_tex2_pal[],npc_tex3_pal[];
-    static const uint8_t*const tp[3]={npc_tex1,npc_tex2,npc_tex3}; static const uint32_t*const pp[3]={npc_tex1_pal,npc_tex2_pal,npc_tex3_pal};
-    static const AtlasFit fit[3]={{2900,213,474,1},{2920,215,468,0},{2720,197,468,0}};
-    for(int i=0;i<3;i++){ int t=gfx_tex_static8(256,256,tp[i],pp[i]); for(int d=0;d<2;d++){ Humanoid*h=&(d?npc_far:npc)[npc_photo[i]];
+  { extern const uint8_t npc_tex1[], npc_tex2[], npc_tex3[], npc_tex4[], npc_tex5[], npc_tex6[], npc_tex7[], npc_tex8[], npc_tex9[], npc_tex10[], npc_tex11[], npc_tex12[], npc_tex13[];
+    extern const uint32_t npc_tex1_pal[], npc_tex2_pal[], npc_tex3_pal[], npc_tex4_pal[], npc_tex5_pal[], npc_tex6_pal[], npc_tex7_pal[], npc_tex8_pal[], npc_tex9_pal[], npc_tex10_pal[], npc_tex11_pal[], npc_tex12_pal[], npc_tex13_pal[];
+    static const uint8_t*const tp[13]={npc_tex1,npc_tex2,npc_tex3,npc_tex4,npc_tex5,npc_tex6,npc_tex7,npc_tex8,npc_tex9,npc_tex10,npc_tex11,npc_tex12,npc_tex13};
+    static const uint32_t*const pp[13]={npc_tex1_pal,npc_tex2_pal,npc_tex3_pal,npc_tex4_pal,npc_tex5_pal,npc_tex6_pal,npc_tex7_pal,npc_tex8_pal,npc_tex9_pal,npc_tex10_pal,npc_tex11_pal,npc_tex12_pal,npc_tex13_pal};
+    /* face scale, eye row, shirt top, sleeves (0 none, 1 long, 2 tee) and build; the last one is Bony */
+    static const struct { AtlasFit f; int style; } ph[13]={
+      {{2900,213,474,1},0},{{2920,215,468,0},HS_SHORT_SLEEVES},{{2720,197,468,0},HS_SHORT_SLEEVES},
+      {{2900,216,476,2},HS_LONG_HAIR|HS_SHORT_SLEEVES},{{2900,216,470,1},HS_FEM},{{2900,214,470,1},HS_LONG_HAIR},
+      {{2900,210,470,1},0},{{2900,216,483,2},HS_FEM|HS_SHORT_SLEEVES},{{2900,218,466,2},HS_SHORT_SLEEVES},
+      {{2900,212,476,2},HS_SHORT_SLEEVES},{{2900,208,481,2},HS_SHORT_SLEEVES},{{2900,210,469,0},HS_SHORT_SLEEVES},
+      {{2900,210,466,2},HS_SHORT_SLEEVES} };
+    for(int i=0;i<13;i++){ int t=gfx_tex_static8(256,256,tp[i],pp[i]), me=i==NPC_PHOTOS, wom=ph[i].style&(HS_FEM|HS_LONG_HAIR);
+      for(int d=0;d<(me?1:2);d++){ Humanoid*h=me?&bony:&(d?npc_far:npc)[npc_photo[i]];
         for(int k=0;k<BONY_N;k++) mesh_free(&h->part[k]);
-        mdl_detail=d?NPC_FAR_D:NPC_NEAR_D; hum_style=fit[i].sleeves?0:HS_SHORT_SLEEVES; build_human(h,jk[0],jk[0]&0xFF7F7F7F,pn[0],sk[6],hr[0],0,0); humanoid_atlas(h,t,&fit[i]); for(int k=0;k<BONY_N;k++) for(int q=0;q<h->part[k].n;q++){ h->part[k].p[q].x*=1.08f; h->part[k].p[q].z*=1.06f; } } }   /* broad like their pictures */ hum_style=0; }
+        mdl_detail=me?2:d?NPC_FAR_D:NPC_NEAR_D; hum_style=ph[i].style; build_human(h,jk[0],jk[0]&0xFF7F7F7F,pn[0],sk[6],hr[0],0,0); humanoid_atlas(h,t,&ph[i].f);
+        if(!wom) for(int k=0;k<BONY_N;k++) for(int q=0;q<h->part[k].n;q++){ h->part[k].p[q].x*=1.08f; h->part[k].p[q].z*=1.06f; } } }   /* the men are as broad as their pictures */
+    hum_style=0; }
   for(int d=0;d<2;d++){ mdl_detail=d?0:1; CarModel*set=d?models_far:models;
   for(int i=0;i<N_MODELS;i++) build_car(&set[i],mspec[i].style,mspec[i].col,i==MDL_LOW?RGBA(226,200,90,255):0); }
   { static const uint8_t*const tp[SPRINT_N]={sprint_tex0,sprint_tex1,sprint_tex2,sprint_tex3,sprint_tex4,sprint_tex5,sprint_tex6,sprint_tex7,sprint_tex8};

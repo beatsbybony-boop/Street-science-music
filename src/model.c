@@ -112,7 +112,7 @@ static void face_q(Mesh*m,float x,float y,float z,float w,float h,uint32_t col){
 void build_human(Humanoid*h,uint32_t jacket,uint32_t jd,uint32_t pants,uint32_t skin,uint32_t hair,uint32_t cap,int bony){
   memset(h,0,sizeof*h);
   uint32_t shoe=hum_shoe?hum_shoe:RGBA(238,238,240,255), sole=RGBA(40,40,46,255), belt=RGBA(30,28,30,255);
-  int fem=!bony&&(hum_style&HS_LONG_HAIR), shorts=hum_style&HS_SHORTS, slv=hum_style&HS_SHORT_SLEEVES;
+  int fem=!bony&&(hum_style&(HS_LONG_HAIR|HS_FEM)), shorts=hum_style&HS_SHORTS, slv=hum_style&HS_SHORT_SLEEVES;
   float wst=fem?0.88f:1.0f, hip=fem?1.07f:1.0f, shl=fem?0.88f:1.0f;
   int ls=mdl_detail==2?12:8;
   for(int s=0;s<2;s++){ float sg=s?1.0f:-1.0f, x=sg*0.088f*hip; Mesh*L=&h->part[s?BONY_LEG_R:BONY_LEG_L]; /* coords relative to hip */
@@ -142,7 +142,7 @@ void build_human(Humanoid*h,uint32_t jacket,uint32_t jd,uint32_t pants,uint32_t 
   face_q(T,0,0.744f,0.1055f,0.046f,0.011f,shadec(skin,0.6f));
   /* hair follows the skull; the front stays inside the head so the forehead shows */
   if(!(hum_style&HS_BALD)){ Ring hr[]={ {0.768f,0,-0.012f,0.060f,0.010f,0.095f,hair}, {0.808f,0,-0.010f,0.096f,0.040f,0.108f,hair}, {0.852f,0,-0.004f,0.101f,0.094f,0.112f,hair}, {0.884f,0,0.002f,0.096f,0.100f,0.108f,hair}, {0.918f,0,0,0.076f,0.084f,0.094f,hair}, {0.948f,0,-0.004f,0.038f,0.046f,0.054f,hair} }; BODY(T,hr,mdl_detail==2?14:12); }
-  if(fem){ Ring lh[]={ {0.56f,0,-0.095f,0.085f,0.022f,0.030f,hair}, {0.66f,0,-0.082f,0.108f,0.036f,0.046f,hair}, {0.76f,0,-0.062f,0.110f,0.050f,0.062f,hair}, {0.86f,0,-0.040f,0.098f,0.050f,0.072f,hair} }; BODY(T,lh,ls); }
+  if(fem&&(hum_style&HS_LONG_HAIR)){ Ring lh[]={ {0.56f,0,-0.095f,0.085f,0.022f,0.030f,hair}, {0.66f,0,-0.082f,0.108f,0.036f,0.046f,hair}, {0.76f,0,-0.062f,0.110f,0.050f,0.062f,hair}, {0.86f,0,-0.040f,0.098f,0.050f,0.072f,hair} }; BODY(T,lh,ls); }
   if(hum_style&HS_HOODIE){ Ring hood[]={ {0.50f,0,-0.108f,0.070f,0.020f,0.026f,jd}, {0.58f,0,-0.115f,0.118f,0.040f,0.046f,jacket}, {0.66f,0,-0.085f,0.108f,0.040f,0.048f,jacket}, {0.70f,0,-0.060f,0.070f,0.020f,0.030f,jacket} }; BODY(T,hood,ls);
     m_box(T,v3(0,0.14f,0.099f*wst),v3(0.19f,0.085f,0.016f),jd); }
   m_box(T,v3(0,0.040f,0.104f*hip),v3(0.044f,0.040f,0.012f),RGBA(206,176,84,255));
@@ -202,7 +202,7 @@ void humanoid_atlas(Humanoid*h,int tex,const AtlasFit*f){
     for(int i=0;i+2<m->n;i+=3){ float cy=0,nz=0; for(int j=0;j<3;j++){ cy+=m->p[i+j].y/3; nz+=m->nm[(i+j)*4+2]; }
       int front=nz>=0;
       for(int j=0;j<3;j++){ float x=m->p[i+j].x,y=m->p[i+j].y,z=m->p[i+j].z,u,v;
-        if(arm){ if(f->sleeves&&cy>-0.285f){ u=within(1090+x*700,950,1232); v=within(560-y*500,520,745); }   /* cloth from the back of the jacket */
+        if(arm){ if((f->sleeves==1&&cy>-0.285f)||(f->sleeves==2&&cy>-0.15f)){ u=within(1090+x*700,950,1232); v=within(560-y*500,520,745); }   /* cloth from the back of the jacket */
                  else { u=within(628+(0.05f-y)*865,620,1236); v=within(846+z*850,800,895); } }
         else if(torso&&cy>0.648f){ if(front){ u=within(305+x*f->face_s,14,594); v=within(f->eye_v+(0.801f-y)*f->face_s,10,604); }
                                    else { u=within(906-x*2900,626,1186); v=within(9+(0.95f-y)*1560,10,452); } }

@@ -1,35 +1,40 @@
 #!/usr/bin/env python3
-"""bony_atlas_chat.png (as delivered) -> bony_atlas.png (the layout the baker uses)."""
+"""bony_sheet.png (the townsperson-style photo sheet of Bony) -> bony_atlas.png (the layout the baker uses)."""
 import os, numpy as np
 from PIL import Image
+from scipy import ndimage
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'characters', 'bony')
-S = Image.open(D + '/bony_atlas_chat.png').convert('RGB')
+a = np.array(Image.open(D + '/bony_sheet.png').convert('RGB').resize((1024, 1024), Image.LANCZOS))
+r, g, b = [a[..., i].astype(int) for i in range(3)]
+bg = (r > 150) & (b > 150) & (g < 110)
+bg = ndimage.binary_dilation(bg | ((np.minimum(r, b) - g > 18) & ndimage.binary_dilation(bg, iterations=6)), iterations=2)
+iy, ix = ndimage.distance_transform_edt(bg, return_distances=False, return_indices=True)
+S = Image.fromarray(a[iy, ix]); A = np.array(S).astype(float)
 O = Image.new('RGB', (1024, 1024))
-def box(src, dst): O.paste(S.crop(src).resize((dst[2] - dst[0], dst[3] - dst[1]), Image.LANCZOS), dst[:2])
-# the other boxes are a few pixels off the grid: cut each out inside its own edges
-box((519, 0, 1001, 511), (512, 0, 1024, 512))          # shirt
-box((0, 517, 513, 1001), (0, 512, 512, 1024))          # jeans
-box((519, 519, 769, 767), (512, 512, 768, 768))        # skin
-box((775, 519, 1001, 767), (768, 512, 1024, 768))      # eye
-box((519, 774, 769, 1000), (512, 768, 768, 1024))      # shoe
-box((776, 774, 1001, 1000), (768, 768, 1024, 1024))    # sleeve
-# head: move cap edge, brows, eyes, nose, mouth, ears to where the head model has them
-A = np.array(S.crop((0, 0, 515, 515))).astype(float)
-def remap(A, X, Y):
-    x0 = np.clip(X.astype(int), 0, A.shape[1] - 2); y0 = np.clip(Y.astype(int), 0, A.shape[0] - 2)
+def box(src, dst, im=S): O.paste(im.crop(src).resize((dst[2] - dst[0], dst[3] - dst[1]), Image.LANCZOS), dst[:2])
+def sample(X, Y):
+    x0 = np.clip(X.astype(int), 0, 1022); y0 = np.clip(Y.astype(int), 0, 1022)
     fx = np.clip(X - x0, 0, 1)[None, :, None]; fy = np.clip(Y - y0, 0, 1)[:, None, None]
     return A[y0][:, x0] * (1 - fx) * (1 - fy) + A[y0][:, x0 + 1] * fx * (1 - fy) + A[y0 + 1][:, x0] * (1 - fx) * fy + A[y0 + 1][:, x0 + 1] * fx * fy
-X = np.interp(np.arange(512), [0, 64, 160, 235, 256, 277, 352, 448, 512], [0, 24, 93, 210, 258, 306, 421, 492, 514])
-Y = np.interp(np.arange(512), [0, 45, 150, 206, 238, 302, 358, 440, 512], [14, 45, 146, 178, 204, 263, 322, 432, 513])
-H = remap(A, X, Y)
-# the cap goes all the way round: cap cloth on the sides and back, rounded off at its lower edge
-cloth = A[30:90, 200:320].reshape(-1, 3).mean(0) + np.random.default_rng(3).integers(-5, 6, (232, 512, 1))
-a = np.abs(np.arange(512) - 256)
-edge = np.interp(a, [0, 80, 100, 150, 256], [0, 0, 160, 222, 230])      # nothing added over the painted cap in front
-m = (np.arange(232)[:, None] < edge[None, :])[..., None]
-H[:232] = np.where(m, cloth, H[:232])
-O.paste(Image.fromarray(np.clip(H + .5, 0, 255).astype(np.uint8)), (0, 0))
-# bare skin matches the neck
+# head: face in front (eyes, brows, mouth moved to where the head model has them), back-of-head photo round the rest
+x = np.arange(512.0); y = np.arange(512.0)
+face = sample(np.interp(x, [136, 160, 235, 256, 277, 352, 376], [12, 42, 185, 252, 318, 462, 490]),
+              np.interp(y, [0, 45, 150, 236, 300, 358, 440, 512], [8, 40, 115, 185, 265, 318, 410, 498]))
+d = np.where(x < 256, x - 64, x - 448)                   # distance from the back-of-head seam
+back = sample(741 + d * 2.3, np.interp(y, [0, 360, 440, 512], [8, 300, 350, 365]))
+w = np.clip((124 - np.abs(x - 256)) / 30, 0, 1)[None, :, None]
+O.paste(Image.fromarray(np.clip(face * w + back * (1 - w) + .5, 0, 255).astype(np.uint8)), (0, 0))
+box((506, 386, 754, 622), (512, 0, 1024, 512))           # the race-car tee
+# jeans, wrapped round the body: front in the middle, back split across the two ends
+box((10, 518, 253, 1006), (160, 512, 352, 1024))
+bk = S.crop((272, 518, 492, 1006)).resize((192, 512), Image.LANCZOS)
+O.paste(bk, (352, 512)); O.paste(bk.crop((32, 0, 192, 512)), (0, 512))
+box((590, 665, 710, 715), (512, 512, 768, 768))          # skin, off the forearm
+lens = tuple(int(v) for v in np.median(A[180:215, 140:200].reshape(-1, 3), 0))
+O.paste(lens, (768, 512, 1024, 768))                     # the eyes are behind sunglasses
+box((505, 884, 668, 1008), (512, 768, 768, 1024))        # boot
+box((800, 420, 980, 600), (768, 768, 1024, 1024))        # sleeve: black tee...
+box((590, 665, 710, 715), (768, 940, 1024, 1024))        # ...and bare arm below it
 B = np.array(O).astype(float)
-B[512:768, 512:768] *= B[470:505, 140:370].reshape(-1, 3).mean(0) / B[512:768, 512:768].reshape(-1, 3).mean(0)
+B[512:768, 512:768] *= np.clip(B[470:505, 140:370].reshape(-1, 3).mean(0) / B[512:768, 512:768].reshape(-1, 3).mean(0), 0.8, 1.2)
 Image.fromarray(np.clip(B + .5, 0, 255).astype(np.uint8)).save(D + '/bony_atlas.png')
