@@ -24,10 +24,12 @@ static void shell(CarModel*c,float z0,float w0,float b0,float t0,float z1,float 
   flat(&c->body,A,D,H,E,dark); }
 static void wheel(Mesh*m,float r,float w){
   uint32_t tyre=RGBA(30,30,32,255),wall=RGBA(46,46,48,255),rim=RGBA(196,200,206,255),hub=RGBA(214,170,40,255);
-  if(mdl_detail==0){ m_tube(m,v3(-w*0.5f,0,0),v3(w*0.5f,0,0),r,r,tyre,6,1.0f); m_quad(m,v3(w*0.5f+0.01f,-r*0.5f,0),v3(w*0.5f+0.01f,0,-r*0.5f),v3(w*0.5f+0.01f,r*0.5f,0),v3(w*0.5f+0.01f,0,r*0.5f),rim,0); return; }
-  tube(m,v3(-w*0.5f,0,0),v3(w*0.5f,0,0),r,r,tyre,10,1.0f);
-  tube(m,v3(w*0.5f,0,0),v3(w*0.5f+0.012f,0,0),r*0.82f,r*0.82f,wall,12,1.0f);
-  tube(m,v3(w*0.5f,0,0),v3(w*0.5f+0.03f,0,0),r*0.55f,r*0.55f,rim,8,1.0f);
+  mdl_round=1;   /* see-through hexagons otherwise */
+  m_tube(m,v3(-w*0.5f,0,0),v3(w*0.5f,0,0),r,r,tyre,12,1.0f);
+  if(mdl_detail==0){ m_tube(m,v3(w*0.5f,0,0),v3(w*0.5f+0.03f,0,0),r*0.5f,r*0.5f,rim,8,1.0f); mdl_round=0; return; }
+  m_tube(m,v3(w*0.5f,0,0),v3(w*0.5f+0.012f,0,0),r*0.82f,r*0.82f,wall,12,1.0f);
+  m_tube(m,v3(w*0.5f,0,0),v3(w*0.5f+0.03f,0,0),r*0.55f,r*0.55f,rim,12,1.0f);
+  mdl_round=0;
   tube(m,v3(w*0.5f+0.03f,0,0),v3(w*0.5f+0.10f,0,0),r*0.16f,r*0.10f,hub,6,1.0f);
   m_box(m,v3(w*0.5f+0.032f,-0.025f,0),v3(0.012f,0.05f,r*0.95f),RGBA(60,62,66,255)); }
 void build_sprint(CarModel*c,uint32_t trim){

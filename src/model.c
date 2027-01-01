@@ -29,8 +29,10 @@ void m_box(Mesh*m,V3 c,V3 s,uint32_t col){ /* centred x/z, base at c.y */
   if((mdl_detail==1||mdl_detail==3) && ((s.x<0.025f && s.y<0.05f) || (s.y<0.025f && s.z<0.025f))) return;
   float x=s.x/2,z=s.z/2,h=s.y; V3 P[8]={v3(c.x-x,c.y,c.z-z),v3(c.x+x,c.y,c.z-z),v3(c.x+x,c.y,c.z+z),v3(c.x-x,c.y,c.z+z),v3(c.x-x,c.y+h,c.z-z),v3(c.x+x,c.y+h,c.z-z),v3(c.x+x,c.y+h,c.z+z),v3(c.x-x,c.y+h,c.z+z)};
   m_quad(m,P[3],P[2],P[6],P[7],col,0); m_quad(m,P[1],P[0],P[4],P[5],col,0); m_quad(m,P[0],P[3],P[7],P[4],col,0); m_quad(m,P[2],P[1],P[5],P[6],col,0); m_quad(m,P[4],P[7],P[6],P[5],col,0); m_quad(m,P[0],P[1],P[2],P[3],col,0); }
+int mdl_round;
 void m_tube(Mesh*m,V3 p0,V3 p1,float r0,float r1,uint32_t col,int n,float sq){
   int caps=1; if(mdl_detail==1){ if(n>6)n=6; if(r0<0.05f){ n=3; caps=0; } } else if(mdl_detail==3){ if(n>NPC_SIDES)n=NPC_SIDES; if(r0<0.045f){ n=4; caps=0; } } else if(mdl_detail==0){ if(n>5)n=5; caps=0; }
+  if(mdl_round){ n=mdl_detail==0?8:12; caps=1; }
   V3 ax=v3norm(v3sub(p1,p0)); V3 ref=fabsf(ax.z)<0.9f?v3(0,0,1):v3(1,0,0); V3 u=v3norm(v3cross(ax,ref)),w=v3cross(ax,u);
   for(int k=0;k<n;k++){ float t0=6.2831853f*k/n,t1=6.2831853f*(k+1)/n;
     V3 d0=v3add(v3mul(u,cosf(t0)),v3mul(w,sinf(t0)*sq)),d1=v3add(v3mul(u,cosf(t1)),v3mul(w,sinf(t1)*sq));
@@ -308,7 +310,7 @@ void build_car(CarModel*c,int kind,uint32_t col,uint32_t trim){
   if(zsc!=1.0f){ for(int i=0;i<B->n;i++) B->p[i].z*=zsc; wz*=zsc; }
   c->wheel_x=wx; c->wheel_zf=wz; c->wheel_zr=-wz; c->wheel_r=wr; c->wid=2.0f;
   Mesh*W=&c->wheel; /* wheel axis along x, centred at origin */
-  m_tube(W,v3(-0.15f,0,0),v3(0.15f,0,0),wr,wr,RGBA(18,18,22,255),14,1); m_tube(W,v3(0.13f,0,0),v3(0.17f,0,0),wr*0.7f,wr*0.7f,RGBA(214,216,224,255),14,1); m_tube(W,v3(0.16f,0,0),v3(0.19f,0,0),wr*0.25f,wr*0.25f,RGBA(255,255,255,255),8,1);
+  mdl_round=1; m_tube(W,v3(-0.15f,0,0),v3(0.15f,0,0),wr,wr,RGBA(18,18,22,255),14,1); m_tube(W,v3(0.13f,0,0),v3(0.17f,0,0),wr*0.7f,wr*0.7f,RGBA(214,216,224,255),14,1); mdl_round=0; m_tube(W,v3(0.16f,0,0),v3(0.19f,0,0),wr*0.25f,wr*0.25f,RGBA(255,255,255,255),8,1);
   m_tube(W,v3(-0.17f,0,0),v3(-0.13f,0,0),wr*0.7f,wr*0.7f,RGBA(214,216,224,255),14,1); /* spokes */ for(int k=0;k<5 && mdl_detail>1;k++){ float a=k*6.2831853f/5; m_box(W,v3(0.175f,sinf(a)*wr*0.35f-0.01f,cosf(a)*wr*0.35f),v3(0.01f,0.02f,wr*0.5f),RGBA(120,124,134,255)); m_blob(W,v3(0.185f,sinf(a)*wr*0.23f,cosf(a)*wr*0.23f),v3(0.018f,0.025f,0.025f),RGBA(205,208,214,255),4,6); }
   /* Wheel-arch lips follow the tyre radius instead of leaving a hard,
    * rectangular body edge above each wheel. A thin dark inner return reads

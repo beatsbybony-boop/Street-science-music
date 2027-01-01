@@ -14,6 +14,7 @@ void mesh_draw(const Mesh*m,const float*model,float amb,float tint_r,float tint_
 extern V3 SUN;
 /* 2 = full, 1 = near (normal play), 0 = far. Set before calling a builder. */
 extern int mdl_detail;
+extern int mdl_round;   /* set around wheel parts: stays round and closed at every detail level */
 /* characters / vehicles */
 enum { BONY_LEG_L, BONY_LEG_R, BONY_TORSO, BONY_ARM_L, BONY_ARM_R, BONY_SHIN_L, BONY_SHIN_R, BONY_FORE_L, BONY_FORE_R, BONY_N };
 void mesh_trim(Mesh*m);
