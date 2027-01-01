@@ -5,7 +5,7 @@
 #define SKIN_MAX 420
 typedef struct { float x0,y0,x1,y1; } Rc;   /* pixels in the 1024 layout */
 static const Rc WING={480,34,990,460}, SIDE={34,600,490,850}, NOSE={526,526,990,990}, FWING={40,60,460,200},
-  STRIPE={532,660,656,900};   /* stripes only, no number: hood, nose and tail tank */
+  STRIPE={40,280,164,520}, TAIL={200,300,360,442};   /* stripes only, no number: hood, nose and tail tank */
 /* corners as seen from outside: top-left, top-right, bottom-right, bottom-left */
 static void panel(CarModel*c,V3 tl,V3 tr,V3 br,V3 bl,Rc r){
   Mesh*m=&c->skin; if(!m->uv||m->n+6>SKIN_MAX) return; int n=m->n;
@@ -58,7 +58,7 @@ void build_sprint(CarModel*c,uint32_t trim){
   flat(B,v3(-0.45f,0.34f,-0.85f),v3(0.45f,0.34f,-0.85f),v3(0.42f,0.34f,0.4f),v3(-0.42f,0.34f,0.4f),dark);
   shell(c,-1.72f,0.18f,0.66f,0.98f,-1.25f,0.36f,0.55f,1.18f,dark);
   shell(c,-1.25f,0.36f,0.55f,1.18f,-0.82f,0.40f,0.48f,1.02f,dark);
-  panel(c,v3(0.18f,0.98f,-1.72f),v3(-0.18f,0.98f,-1.72f),v3(-0.18f,0.66f,-1.72f),v3(0.18f,0.66f,-1.72f),NOSE);
+  panel(c,v3(0.18f,0.98f,-1.72f),v3(-0.18f,0.98f,-1.72f),v3(-0.18f,0.66f,-1.72f),v3(0.18f,0.66f,-1.72f),TAIL);   /* the number you follow */
   /* driver */
   m_box(B,v3(0,0.55f,-0.45f),v3(0.34f,0.55f,0.26f),dark);
   m_blob(B,v3(0,1.30f,-0.42f),v3(0.17f,0.18f,0.18f),white,5,8);
