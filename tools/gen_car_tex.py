@@ -16,6 +16,7 @@ CARS = [  # order matches CARTEX_* in car_tex.h
     ("trooper", 5.0, 1.96, 0.26, 128, 7), ("police", 4.7, 1.84, 0.24, 128, 7), ("suv", 4.7, 1.94, 0.30, 120, 8),
     ("beetle", 4.1, 1.76, 0.28, 108, 1), ("lowrider", 5.1, 2.00, 0.22, 113, 0), ("wagon", 4.7, 1.88, 0.32, 117, 2),
     ("riviera", 5.0, 1.86, 0.25, 122, 6),
+    ("van", 5.2, 2.04, 0.34, 127, 2), ("candy", 5.2, 2.04, 0.34, 110, 7),
 ]
 # police light bars: rectangle in the top view, and the roof row of the first side view under the bar
 BARS = {"trooper": ((455, 621, 493, 777), 62), "police": ((456, 679, 499, 850), 65)}
@@ -61,6 +62,8 @@ def simplify(cols, curves, tol):
             keep.add(at); rec(a, at); rec(at, b)
     rec(0, len(cols) - 1)
     return sorted(keep)
+
+BEVEL = 0.13   # m
 
 def car(name, L, W, clear, beltrow, wheel):
     a = load(name); H, Wd = a.shape[:2]
@@ -129,29 +132,35 @@ def car(name, L, W, clear, beltrow, wheel):
         low = rowsw[int(len(rowsw) * 0.62):int(len(rowsw) * 0.88)]
         bx0 = int(np.median([p for p, q in low])); bx1 = int(np.median([q for p, q in low]))
         roofrow = rowsw[int(len(rowsw) * (0.22 if name in BARS else 0.10))]
-        return (bx0, bx1, y0, y1), (roofrow[1] - roofrow[0]) / (bx1 - bx0)
-    front, rf = endview(halves[0]); rear, rr = endview(halves[1])
+        return (bx0, bx1, y0, y1), (roofrow[1] - roofrow[0]) / (bx1 - bx0), rowsw
+    front, rf, frows = endview(halves[0]); rear, rr, brows = endview(halves[1])
     roof_ratio = float(np.clip((rf + rr) / 2, 0.66, 0.86))
 
     # ---- the sheet: side, side, top, front, rear
-    def paste(box, dst, size, steps=12):
+    def paste(box, dst, size, steps=12, ends=0.0):
         px0, py0, px1, py1 = box
         crop = a[py0:py1, px0:px1]; m = mask[py0:py1, px0:px1]
+        if ends:   # the shadowed gaps behind the bumpers, seen from above, are painted over from the bodywork
+            lum = crop @ np.array([0.30, 0.55, 0.15])
+            w = crop.shape[1]; e = int(w * ends)
+            med = np.median(lum[:, int(w * 0.14):int(w * 0.24)][m[:, int(w * 0.14):int(w * 0.24)]])
+            zone = np.zeros(m.shape, bool); zone[:, :e] = zone[:, -e:] = True
+            m = m & ~(zone & (lum < med * 0.55))
         atlas.paste(Image.fromarray(bleed(crop, m, steps)).resize(size, Image.Resampling.LANCZOS), dst)
     ymax = float(yt.max())
     r0 = int(round(sill0 - (ymax - clear) * ppm)); r0b = int(round(sill0 + 0.10 * ppm))
     r1 = int(round(sill1 - (ymax - clear) * ppm)); r1b = int(round(sill1 + 0.10 * ppm))
-    paste((x0[0], r0, x0[1], r0b), (0, 0), (256, 72))
-    paste((x1[0], r1, x1[1], r1b), (0, 72), (256, 72))
+    paste((x0[0], r0, x0[1], r0b), (0, 0), (256, 72), 24, 0.06)
+    paste((x1[0], r1, x1[1], r1b), (0, 72), (256, 72), 24, 0.06)
     half = body_px / 2
     t0, t1 = int(mid - half), int(mid + half)
-    paste((tx[0], t0, tx[1], t1), (0, 144), (256, 68), 48)
+    paste((tx[0], t0, tx[1], t1), (0, 144), (256, 68), 60, 0.11)
     # the bumpers stand off the body with black between: the painted top starts inside that gap
     core = mask[int(mid - half * 0.5):int(mid + half * 0.5), tx[0]:tx[1]]
     holes = np.where((~core).mean(0) > 0.2)[0]; tl = core.shape[1]
     lead = holes[holes < tl * 0.12]; trail = holes[holes > tl * 0.88]
-    umin = max(0.045, (lead.max() + 4) / tl if len(lead) else 0)
-    umax = min(0.955, (trail.min() - 4) / tl if len(trail) else 1)
+    umin = max(0.02, (lead.max() + 4) / tl if len(lead) else 0)
+    umax = min(0.98, (trail.min() - 4) / tl if len(trail) else 1)
     fppm = (front[1] - front[0]) / W; rppm = (rear[1] - rear[0]) / W
     paste((front[0], front[2], front[1], front[3]), (0, 212), (128, 44))
     paste((rear[0], rear[2], rear[1], rear[3]), (128, 212), (128, 44))
@@ -160,7 +169,7 @@ def car(name, L, W, clear, beltrow, wheel):
 
     def uv_side(left, z, y):
         # the tips of the side view are only bumper with black round it: sample a little way in, inside the outline
-        f = float(np.clip((L / 2 - z) / L, 0.045, 0.955))   # 0 at the front
+        f = float(np.clip((L / 2 - z) / L, 0.02, 0.98))   # 0 at the front
         u = f if left else 1 - f
         i = int(f * (n - 1))
         y = float(np.clip(y, yb[i] + 0.03, max(yb[i] + 0.06, yt[i] - 0.025)))
@@ -175,6 +184,10 @@ def car(name, L, W, clear, beltrow, wheel):
         cx = (box[0] + box[1]) / 2
         px = cx + (x if frontend else -x) * p
         py = box[3] - (y - (clear - 0.04)) * p
+        # stay inside the outline of that row: the corners above a wide bumper are background
+        rows_ = frows if frontend else brows
+        c0, c1 = rows_[int(np.clip(py - box[2], 2, len(rows_) - 3))]
+        if c1 - c0 > (box[1] - box[0]) * 0.5: px = float(np.clip(px, c0 + 0.045 * (c1 - c0), c1 - 0.045 * (c1 - c0)))
         u = (px - box[0]) / (box[1] - box[0]); v = (py - box[2]) / (box[3] - box[2])
         return (float(np.clip(u * 128, 0.6, 127.4)) + (0 if frontend else 128), 212 + float(np.clip(v * 44, 0.8, 43.2)))
 
@@ -191,12 +204,17 @@ def car(name, L, W, clear, beltrow, wheel):
             m = max(1, int(np.ceil((j - i) / ppm / (0.55 if detail else 1.3))))
             want += [int(round(i + (j - i) * t / m)) for t in range(m)]
         want.append(idx[-1])
+        # the two ends are a short rounded bevel: nothing else is cut closer to the tips than that
+        inner = [(L / 2 - (i + 0.5) / n * L, i) for i in want]
+        inner = [(z, i) for z, i in inner if abs(z) < L / 2 - BEVEL - 0.08]
+        iF = int(BEVEL / L * n); iR = n - 1 - iF
+        ends_w = lambda i: max(float(hw[i]), 0.93 * W / 2)
+        prof = [(L / 2, iF, 0.88 * W / 2, -0.07, 0.04), (L / 2 - BEVEL, iF, ends_w(iF), 0.0, 0.0)]
+        prof += [(z, i, float(hw[i]), 0.0, 0.0) for z, i in inner]
+        prof += [(-L / 2 + BEVEL, iR, ends_w(iR), 0.0, 0.0), (-L / 2, iR, 0.88 * W / 2, -0.07, 0.04)]
         st = []
-        for i in want:
-            z = L / 2 - (i + 0.5) / n * L
-            if i == 0: z = L / 2
-            if i == n - 1: z = -L / 2
-            t, b, w = float(yt[i]), float(yb[i]), float(hw[i])
+        for z, i, w, dt, db in prof:
+            t, b = float(yt[i]) + dt, float(yb[i]) + db
             bl = min(belt, t)
             g = t - belt > 0.14
             if g:
@@ -209,8 +227,10 @@ def car(name, L, W, clear, beltrow, wheel):
                 x3 = w * 0.88
                 pts = [(w * 0.92, b), (w, b + 0.45 * (bl - b)), (w * 0.98, bl - 0.04), (x3, t), (x3 * 0.94, t - 0.42), (0, t - 0.42)]
             else:
-                pts = [(w * 0.92, b), (w, b + 0.45 * (bl - b)), (w * 0.98, bl - (0.0 if g else 0.06)), (x3, t - (0 if g else 0.01)),
-                       (x3 * 0.62, t + 0.035), (0, t + 0.05)]
+                # the hood and deck are crowned a little, fading out toward the tips
+                crown = float(np.clip((L / 2 - abs(z)) / 0.6, 0.0, 1.0))
+                pts = [(w * 0.92, b), (w, b + 0.45 * (bl - b)), (w * 0.98, bl - (0.0 if g else 0.05)), (x3, t - (0 if g else 0.015)),
+                       (x3 * 0.62, t + 0.022 * crown), (0, t + 0.03 * crown)]
             st.append((z, pts, g))
         tris = []    # each: three (pos, uv), and a group for smoothing
         def tri(p, uv, out, grp):
@@ -222,13 +242,16 @@ def car(name, L, W, clear, beltrow, wheel):
             tris.append((q, uv, nn / np.linalg.norm(nn), grp))
         def quad(p, uv, out, grp):
             tri(p[:3], uv[:3], out, grp); tri([p[0], p[2], p[3]], [uv[0], uv[2], uv[3]], out, grp)
-        for (za, A, ga), (zb, B, gb) in zip(st, st[1:]):
+        for k, ((za, A, ga), (zb, B, gb)) in enumerate(zip(st, st[1:])):
+            bevel = 1 if k == 0 else (-1 if k == len(st) - 2 else 0)
             for s in (1, -1):                       # +x is the left side
                 for seg in range(5):
                     p = [(s * A[seg][0], A[seg][1], za), (s * B[seg][0], B[seg][1], zb),
                          (s * B[seg + 1][0], B[seg + 1][1], zb), (s * A[seg + 1][0], A[seg + 1][1], za)]
-                    sideways = seg < 2 or (seg == 2 and (ga or gb))
-                    if sideways: uv = [uv_side(s > 0, q[2], q[1]) for q in p]
+                    # near the tips the shoulder is painted from the side too: the plan view has its rounded corners there
+                    sideways = seg < 2 or (seg == 2 and (ga or gb or max(abs(za), abs(zb)) > L / 2 - 0.75))
+                    if bevel: uv = [uv_end(bevel > 0, q[0], q[1]) for q in p]
+                    elif sideways: uv = [uv_side(s > 0, q[2], q[1]) for q in p]
                     else: uv = [uv_top(q[0], q[2]) for q in p]
                     out = (s, 0.15, 0) if seg < 3 else (0, 1, 0)
                     quad(p, uv, out, 0 if seg < 2 else 1)
@@ -296,7 +319,8 @@ PAINT = {
     "coupe":    ((130, 195, 0.20, 1.0, 1.0), [RED, WHITE, NAVY]),
     "pickup":   ((18, 46, 0.22, 0.66, 1.0), [RED, BLUE, WHITE]),
     "beetle":   ((33, 62, 0.45, 1.0, 1.0), [RED, BLUE, GREEN, WHITE]),
-    "lowrider": ((192, 228, 0.28, 1.0, 1.0), [PURPLE, RED, BLACK]),
+    "lowrider": ((192, 228, 0.45, 1.0, 1.0), [PURPLE, RED, BLACK]),
+    "van":      ((198, 235, 0.25, 1.0, 1.0), [RED, BLACK, GREEN]),
     "riviera":  ((325, 20, 0.18, 1.0, 0.62), [NAVY, SILVER, BLACK]),
 }
 

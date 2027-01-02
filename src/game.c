@@ -33,7 +33,7 @@ typedef struct { int used; V3 p; float yaw, walk, hp, turn, down, speed; int loo
 static const char *good_name[N_GOODS]={"COKE","SPEED","ACID","SHROOMS","WEED","LUDES","HEROIN"};
 static const int glo[N_GOODS]={15000,1500,1000,600,300,10,5000}, ghi[N_GOODS]={29000,4400,4400,1500,900,60,14000};
 static const uint8_t gbias[6][N_GOODS]={{100,100,100,100,100,100,100},{105,135,90,100,95,100,115},{95,100,100,110,125,90,90},{125,90,130,100,100,100,105},{80,95,95,90,85,130,125},{100,85,90,75,80,80,80}};
-#define N_MODELS 35
+#define N_MODELS 38
 #define MDL_TOWN_POLICE 19
 #define MDL_POLICE 15
 #define MDL_LOW 16
@@ -206,13 +206,13 @@ static const struct{int style;uint32_t col;} mspec[N_MODELS]={{CK_SEDAN,RGBA(226
 #define V {-1,0}
 static const struct{int8_t skin,paint;} mskin[N_MODELS]={
   {CARTEX_SEDAN,0},{CARTEX_COUPE,0},{CARTEX_SEDAN,1},{CARTEX_SEDAN,2},{CARTEX_COUPE,1},{CARTEX_COUPE,2},
-  {CARTEX_SUV,0},{CARTEX_SUV,0},{CARTEX_SUV,0},{CARTEX_BEETLE,0},{CARTEX_BEETLE,1},V,V,{CARTEX_PICKUP,0},{CARTEX_PICKUP,1},
+  {CARTEX_SUV,0},{CARTEX_SUV,0},{CARTEX_SUV,0},{CARTEX_BEETLE,0},{CARTEX_BEETLE,1},{CARTEX_VAN,0},{CARTEX_VAN,1},{CARTEX_PICKUP,0},{CARTEX_PICKUP,1},
   {CARTEX_TROOPER,0},{CARTEX_LOWRIDER,1},{CARTEX_WAGON,0},{CARTEX_SEDAN,5},{CARTEX_POLICE,0},
   {CARTEX_SEDAN,3},{CARTEX_SEDAN,4},{CARTEX_COUPE,3},{CARTEX_BEETLE,2},{CARTEX_BEETLE,3},{CARTEX_BEETLE,4},{CARTEX_PICKUP,2},{CARTEX_PICKUP,3},
-  {CARTEX_LOWRIDER,0},{CARTEX_LOWRIDER,2},{CARTEX_LOWRIDER,3},{CARTEX_RIVIERA,0},{CARTEX_RIVIERA,1},{CARTEX_RIVIERA,2},{CARTEX_RIVIERA,3}};
+  {CARTEX_LOWRIDER,0},{CARTEX_LOWRIDER,2},{CARTEX_LOWRIDER,3},{CARTEX_RIVIERA,0},{CARTEX_RIVIERA,1},{CARTEX_RIVIERA,2},{CARTEX_RIVIERA,3},{CARTEX_VAN,2},{CARTEX_VAN,3},{CARTEX_CANDY,0}};
 #undef V
 #define MDL_GOLD 18
-static const uint8_t civ_mdl[]={0,2,3,20,21,1,4,5,22,6,9,10,23,24,25,11,12,17,28,29,30,31,32,33,34,0,1,6};
+static const uint8_t civ_mdl[]={0,2,3,20,21,1,4,5,22,6,9,10,23,24,25,11,12,17,28,29,30,31,32,33,34,35,36,37,0,1,6};
 static const uint8_t pickup_mdl[]={13,14,26,27};
 static float kind_vmax(int k){ return k==CK_POLICE?36:k==CK_LOWRIDER?27:k==CK_PICKUP?26:31; }
 /* the model from the pool that looks least like the cars already near this spot: never the same car in the same
