@@ -24,7 +24,7 @@ static void shell(CarModel*c,float z0,float w0,float b0,float t0,float z1,float 
   flat(&c->body,A,D,H,E,dark); }
 static void wheel(Mesh*m,float r,float w){
   uint32_t tyre=RGBA(30,30,32,255),wall=RGBA(46,46,48,255),rim=RGBA(196,200,206,255),hub=RGBA(214,170,40,255);
-  mdl_round=1;   /* see-through hexagons otherwise */
+  mdl_round=2;   /* see-through hexagons otherwise */
   m_tube(m,v3(-w*0.5f,0,0),v3(w*0.5f,0,0),r,r,tyre,12,1.0f);
   if(mdl_detail==0){ m_tube(m,v3(w*0.5f,0,0),v3(w*0.5f+0.03f,0,0),r*0.5f,r*0.5f,rim,8,1.0f); mdl_round=0; return; }
   m_tube(m,v3(w*0.5f,0,0),v3(w*0.5f+0.012f,0,0),r*0.82f,r*0.82f,wall,12,1.0f);

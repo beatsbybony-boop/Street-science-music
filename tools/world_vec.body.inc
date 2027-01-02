@@ -198,7 +198,8 @@ static void ob_box(float x,float z,float ux,float uz,float hl,float hw){ if(n_ob
 static float road_level(float x,float z,float g);
 static float gnd0(float x,float z){ return base_y(x,z)+oval_bank(x,z); }   /* the land itself */
 /* what something at height y stands on: a deck if it is up there already, else the land below */
-float surf_y(float x,float z,float y){ float g=gnd0(x,z),h; if(deck_at(x,z,y,&h)&&h>g) return h; return g; }
+int rail_deck(float x,float z,float*h,float*off);   /* game.c: the train trestle */
+float surf_y(float x,float z,float y){ float g=gnd0(x,z),h,off; if(deck_at(x,z,y,&h)&&h>g) g=h; if(rail_deck(x,z,&h,&off)&&y>h-1.5f&&h>g) g=h; return g; }
 float ground_y(float x,float z){ return surf_y(x,z,1.0e9f); }
 int world_under_deck(float x,float z){ float h; return deck_cell(x,z)&&deck_at(x,z,1.0e9f,&h)&&h-gnd0(x,z)>1.5f; }   /* a bridge passes overhead */
 /* Streets are graded level from side to side: near a road the land takes the height found on the road's centre line,
@@ -266,6 +267,7 @@ static int parapet_at(float x,float z){
   return 0; }
 int solid_at(float x,float z){ int tx=(int)floorf(x/TS),ty=(int)floorf(z/TS); if(!inb(tx,ty)) return 1; int g=MAP_GROUND(tx,ty);
   if(parapet_at(x,z)) return 1;
+  if(probe_y<1.0e8f){ float h,off; if(rail_deck(x,z,&h,&off)&&probe_y>h-1.5f&&probe_y<h+2.5f) return off>3.85f&&h-terrain_y(x,z)>1.2f; }   /* on the trestle: its guard rails, and no river underfoot */
   if(probe_y<1.0e8f){ float h; if(deck_at(x,z,probe_y,&h)&&h-terrain_y(x,z)>0.3f&&probe_y<h+2.5f) return 0; }   /* up on a bridge: nothing below is in the way */ if(!oval_walls_off&&oval_wall_at(x,z)) return 1; if(g==T_ROAD||g==T_DIRT_TRACK) return 0; if(g==T_WATER0) return 1; return bld_at(x,z)>=0; }
 const char *street_name_at(float x,float z){
   int cx=(int)(x/CH),cz=(int)(z/CH); float best=14.0f*14.0f; int name=0;
