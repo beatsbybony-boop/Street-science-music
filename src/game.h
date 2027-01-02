@@ -20,6 +20,7 @@ void game_debug_jobs(void);
 void game_debug_job_step(void);
 #endif
 void game_debug_race(void);
+void game_debug_train(float back,float off);
 int game_debug_sweep(int i);
 void game_debug_turn(float yaw);
 void game_debug_scene(void);

@@ -326,6 +326,7 @@ int tile_road(int x,int y){ if(!inb(x,y)) return 0; int g=MAP_GROUND(x,y); retur
 int tile_walk(int x,int y){ return inb(x,y)&&MAP_GROUND(x,y)==T_WALK; }
 /* real terrain: USGS 3DEP heights, one sample per 10 m, split into the same two triangles the ground mesh uses */
 static inline float dem_h(int i,int j){ return dem_dm[j*DEM_N+i]*0.1f; }
+int rail_lifted(float x,float z);   /* game.c: the train trestle */
 static float terrain_y(float x,float z){
   float fx=x/DEM_STEP,fz=z/DEM_STEP; if(fx<0)fx=0; if(fz<0)fz=0; if(fx>DEM_N-1.001f)fx=DEM_N-1.001f; if(fz>DEM_N-1.001f)fz=DEM_N-1.001f;
   int i=(int)fx,j=(int)fz; fx-=i; fz-=j;
@@ -1316,9 +1317,12 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empt
     float len=sqrtf((p->bx-p->ax)*(p->bx-p->ax)+(p->bz-p->az)*(p->bz-p->az));
     tri_deck=l->kind!=3&&l->kind!=4&&on_deck(p->ax,p->az,p->bx,p->bz,&tri_ref);
     if(l->kind==3){ strip(&c->g[G_WATER],p,0,w,lit(255,255,255,1),0.08f,step,0,len); disc(&c->g[G_WATER],p->ax,p->az,w,lit(255,255,255,1),0.08f); disc(&c->g[G_WATER],p->bx,p->bz,w,lit(255,255,255,1),0.08f); }
-    else if(l->kind==4){ strip(&c->g[G_RAIL],p,0,1.5f,lit(128,118,106,1),1,step,0,len);
-      if(near) for(float t=fmodf(1.6f-fmodf(p->d0,1.6f),1.6f);t<len;t+=1.6f) strip(&c->g[G_RAIL],p,0,1.15f,lit(84,60,42,1),1,3.0f,t,t+0.35f);
-      strip(&c->g[G_RAIL],p,-0.72f,0.07f,lit(172,176,182,1),1,step,0,len); strip(&c->g[G_RAIL],p,0.72f,0.07f,lit(172,176,182,1),1,step,0,len); }
+    else if(l->kind==4){   /* where the train's trestle carries the line, no flat track underneath it */
+      float ux=(p->bx-p->ax)/(len+0.001f),uz=(p->bz-p->az)/(len+0.001f); int high=0; for(float t=0;t<=len;t+=5.0f) high|=rail_lifted(p->ax+ux*t,p->az+uz*t);
+      for(float a0=0;a0<len;a0+=high?5.0f:len){ float a1=high?fminf(len,a0+5.0f):len; if(high&&rail_lifted(p->ax+ux*(a0+a1)*0.5f,p->az+uz*(a0+a1)*0.5f)) continue;
+        strip(&c->g[G_RAIL],p,0,1.5f,lit(128,118,106,1),1,step,a0,a1);
+        if(near) for(float t=a0+fmodf(1.6f-fmodf(p->d0+a0,1.6f),1.6f);t<a1;t+=1.6f) strip(&c->g[G_RAIL],p,0,1.15f,lit(84,60,42,1),1,3.0f,t,t+0.35f);
+        strip(&c->g[G_RAIL],p,-0.72f,0.07f,lit(172,176,182,1),1,step,a0,a1); strip(&c->g[G_RAIL],p,0.72f,0.07f,lit(172,176,182,1),1,step,a0,a1); } }
     else {
       int bk=l->kind==2?G_DIRT:G_ROAD; uint32_t col=l->kind==1?lit(214,208,200,1):lit(245,245,250,1);
       strip(&c->g[bk],p,0,w,col,0.22f,step,0,len); disc(&c->g[bk],p->ax,p->az,w,col,0.22f); disc(&c->g[bk],p->bx,p->bz,w,col,0.22f);

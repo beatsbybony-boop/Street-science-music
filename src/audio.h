@@ -1,7 +1,7 @@
 #ifndef AUDIO_H
 #define AUDIO_H
 enum { MUS_NONE, MUS_MENU, MUS_WALK, MUS_DRIVE, MUS_COPS, MUS_RACE };
-enum { SFX_PISTOL, SFX_SMG, SFX_SHOTGUN, SFX_ROCKET, SFX_EXPLODE, SFX_PUNCH, SFX_SWISH, SFX_CRASH, SFX_CASH, SFX_CLICK, SFX_EMPTY, SFX_FLAME, SFX_HIT, SFX_HORN, SFX_BEEP, SFX_GO, SFX_BELL, SFX_CHEER, SFX_FLAG, SFX_N };
+enum { SFX_PISTOL, SFX_SMG, SFX_SHOTGUN, SFX_ROCKET, SFX_EXPLODE, SFX_PUNCH, SFX_SWISH, SFX_CRASH, SFX_CASH, SFX_CLICK, SFX_EMPTY, SFX_FLAME, SFX_HIT, SFX_HORN, SFX_BEEP, SFX_GO, SFX_BELL, SFX_CHEER, SFX_FLAG, SFX_TRAINHORN, SFX_N };
 void sfx_play(int id,float vol);  /* one-shot effect */
 void sfx_engine(float x);         /* 0 = off, 0..1 engine revs */
 void sfx_siren(float v);          /* 0 = off, 0..1 loudness */

@@ -18,6 +18,7 @@ int main(int argc,char**argv){
     else if(!strcmp(cmd,"tp")){ float x,y,yw; sscanf(line,"tp %f %f %f",&x,&y,&yw); game_debug_teleport(x,y,yw); }
     else if(!strcmp(cmd,"car")) game_debug_enter_car();
     else if(!strcmp(cmd,"race")) game_debug_race();
+    else if(!strcmp(cmd,"train")){ float b=30,o=14; sscanf(line,"train %f %f",&b,&o); game_debug_train(b,o); }
     else if(!strcmp(cmd,"scene")) game_debug_scene();
     else if(!strcmp(cmd,"ch3")){ extern void game_debug_ch3(int); int s=0; sscanf(line,"ch3 %d",&s); game_debug_ch3(s); }
     else if(!strcmp(cmd,"faronly")){ extern int far_only; far_only^=1; }

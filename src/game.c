@@ -698,6 +698,7 @@ static int load_game(void){
   }
   fclose(f); return ok;
 }
+static void train_init(void); static void train_update(float dt); static int train_blocks(const Car*c); static void train_draw(V3 eye,V3 fw,float amb,float r,float g,float b);
 void game_init(void){
   world_init(); build_props(); node_bins_init();
   /* Bony himself is built below with the other photo people (original PSP and fallback only) */
@@ -761,7 +762,7 @@ hst[i]
  { long a0=0,a1=0; for(int i=0;i<NPC_USE;i++) for(int j=0;j<BONY_N;j++){ a0+=npc[i].part[j].n; a1+=npc_far[i].part[j].n; } printf("NPCVERTS near %ld far %ld  (x20B = %ld / %ld KB)\n",a0,a1,a0*20/1024,a1*20/1024); }
 #endif
  for(int i=0;i<W_N;i++) mesh_trim(&wmesh[i]); } save_found=load_game(); opts_load(); season_load();
-  snap_init(); respawn(house_pos()); pl.yaw=3.14159f; cam_yaw=3.14159f;
+  snap_init(); train_init(); respawn(house_pos()); pl.yaw=3.14159f; cam_yaw=3.14159f;
   int road_node=0; float road_dist=1.0e9f; for(int n=0;n<N_NODES;n++){ V3 q=tilev(node_pos[n][0]/NODE_SUB,node_pos[n][1]/NODE_SUB); float d=v3len(v3sub(q,pl.p)); if(d<road_dist){road_dist=d;road_node=n;} } int road_next=-1; float road_len=-1; for(int k=0;k<6;k++){ int n=node_link[road_node][k]; if(n<0)continue; V3 q=tilev(node_pos[n][0]/NODE_SUB,node_pos[n][1]/NODE_SUB); float d=v3len(v3sub(q,tilev(node_pos[road_node][0]/NODE_SUB,node_pos[road_node][1]/NODE_SUB))); if(d>road_len){road_len=d;road_next=n;} } V3 car_spawn=tilev(node_pos[road_node][0]/NODE_SUB,node_pos[road_node][1]/NODE_SUB),car_dir=v3(0,0,1); if(road_next>=0){ V3 q=tilev(node_pos[road_next][0]/NODE_SUB,node_pos[road_next][1]/NODE_SUB); car_dir=v3norm(v3sub(q,car_spawn)); } V3 lane_off=v3(-car_dir.z*1.8f,0,car_dir.x*1.8f); car_spawn=v3add(car_spawn,lane_off); if(solid_at(car_spawn.x,car_spawn.z))car_spawn=v3sub(car_spawn,v3mul(lane_off,2)); Car*c=car_new(CK_LOWRIDER,AI_PARKED,car_spawn,atan2f(car_dir.x,car_dir.z),RGBA(122,52,170,255)); if(c)c->mdl=9;
   for(int i=0;i<N_PARKED;i++){ Car*pc=car_new(parked_pos[i][0]==2?CK_PICKUP:CK_SEDAN,AI_PARKED,tilev(parked_pos[i][1]+0.5f,parked_pos[i][2]+0.5f),parked_pos[i][3]*6.2831853f/4096,carcol[i%8]); }
 }
@@ -1267,6 +1268,7 @@ static void race_audio(const Pad*p,float dt,float*ev){
   if(cheer>0) cheer-=dt;
   sfx_race(1,rev,pack,prv,pan,race_go?0.8f:0.6f); }
 #include "scene.inc"
+#include "train.inc"
 void game_frame(const Pad*p,float dt){
   if(state==9){ scene_frame(p,dt); return; }
   { float ev=0,sv=0; if(state==0&&!paused&&pl.car>=0){ ev=fabsf(cars[pl.car].v)/32.0f; if(ev>1)ev=1; ev=0.1f+ev*0.9f; } if(state==0&&!paused&&!cheat_nowanted){ float md=1e9f; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_COP){ float d=v3len(v3sub(cars[i].p,pl.p)); if(d<md) md=d; } if(md<110) sv=(1.0f-md/110.0f); } race_audio(p,dt,&ev); sfx_engine(ev); sfx_siren(sv); }
@@ -1322,8 +1324,9 @@ void game_frame(const Pad*p,float dt){
     /* world sim */ weapon_update(p,dt,pl.car<0);
     PROF(PR_UPDATE); for(int i=0;i<N_CARS;i++){ if(!cars[i].used) continue; if(cars[i].ai==AI_WRECK){ cars[i].wreck_t+=dt; if(cars[i].wreck_t>15.0f){ cars[i].used=0; continue; } } if(cars[i].ai==AI_PLAYER) continue;
       /* traffic well away from the player takes its turn every other frame, with a double step */
-      if(cars[i].ai==AI_TRAFFIC){ float dx=cars[i].p.x-pl.p.x,dz=cars[i].p.z-pl.p.z; int every=dx*dx+dz*dz>90.0f*90.0f?4:dx*dx+dz*dz>40.0f*40.0f?2:1; if(every>1){ if((i+ai_turn)%every) continue; car_ai(&cars[i],dt*(float)every); continue; } }
-      car_ai(&cars[i],dt); } ai_turn++; car_collisions(dt); PROF(PR_AI);
+      if(cars[i].ai==AI_TRAFFIC&&!train_blocks(&cars[i])){ float dx=cars[i].p.x-pl.p.x,dz=cars[i].p.z-pl.p.z; int every=dx*dx+dz*dz>90.0f*90.0f?4:dx*dx+dz*dz>40.0f*40.0f?2:1; if(every>1){ if((i+ai_turn)%every) continue; car_ai(&cars[i],dt*(float)every); continue; } }
+      if(cars[i].ai==AI_TRAFFIC&&train_blocks(&cars[i])){ cars[i].v=0; continue; }
+      car_ai(&cars[i],dt); } ai_turn++; car_collisions(dt); train_update(dt); PROF(PR_AI);
     for(int i=0;i<N_PEDS;i++) if(peds[i].used){ float dx=peds[i].p.x-pl.p.x,dz=peds[i].p.z-pl.p.z; if(dx*dx+dz*dz>28.0f*28.0f){ if(!((i+ai_turn)&1)) ped_update(&peds[i],dt*2.0f); } else ped_update(&peds[i],dt); }   /* far walkers take turns */
     PROF(PR_WALK);
     int tc=0,pcnt=0; for(int i=0;i<N_CARS;i++) if(cars[i].used&&cars[i].ai==AI_TRAFFIC) tc++; for(int i=0;i<N_PEDS;i++) if(peds[i].used)pcnt++; float dens=0.4f+0.6f*(daylight>0.3f?1:0.4f); static unsigned turn; turn++; if(tc<(int)(11*dens)&&(turn&7)==0) spawn_traffic(ppos); if(pcnt<(int)(16*dens)&&(turn&3)==1) spawn_ped(ppos);
@@ -1420,6 +1423,7 @@ void game_frame(const Pad*p,float dt){
   float hx=(svcm[3][0]+0.5f)*TS,hz=(svcm[3][1]+0.5f)*TS; V3 hp_=v3(hx,ground_y(hx,hz)+0.1f,hz); draw_marker(hp_,tm,RGBA(60,230,120,255)); mission_markers(tm);
   story_draw(tm);
   if(dutch_waiting()||ch3_ready()||ch4_ready()||story_ready()){ V3 d=dutch_pos(); if(v3len(v3sub(d,eye))<200) draw_marker(v3(d.x,d.y+0.1f,d.z),tm,RGBA(230,90,230,255)); }
+  train_draw(eye,fw,amb,tr,tg,tb); gfx_model(I);
   PROF(PR_ENT); /* cars */ for(int i=0;i<N_CARS;i++){ Car*c=&cars[i]; if(!c->used) continue; float dx=c->p.x-eye.x,dz=c->p.z-eye.z; float d2=dx*dx+dz*dz; if(d2>130*130) continue; if(!in_view(dx,dz,fw,6)) continue;
     float car_ground=surf_y(c->p.x,c->p.z,c->p.y); draw_blob_shadow(v3(c->p.x,car_ground,c->p.z),3.1f,0.45f); V3 pp=c->p; pp.y=car_ground; draw_car(c->mdl>=MDL_SPRINT?((c->ai==AI_PLAYER||d2<13*13)?&spr[c->mdl-MDL_SPRINT]:&spr_far[c->mdl-MDL_SPRINT]):d2<24*24?&models[c->mdl]:&models_far[c->mdl],pp,c->yaw,c->roll,c->pitch,c->spin,c->steer,amb,0,0);
     if(daylight<0.5f||c->ai==AI_COP){ float k=c->ai==AI_COP?1:(0.5f-daylight)*2; float s=sinf(c->yaw),co=cosf(c->yaw),cg=surf_y(c->p.x,c->p.z,c->p.y); gfx_blend(1); for(int sx=-1;sx<=1;sx+=2){ float hx=c->p.x+s*2.3f+co*sx*0.62f,hz=c->p.z+co*2.3f-s*sx*0.62f; V3 hl=v3(hx,surf_y(hx,hz,c->p.y)+0.65f,hz); if(daylight<0.5f) glow_quad(hl,0.7f,RGBA(255,246,200,(int)(200*k))); float tx=c->p.x-s*2.34f+co*sx*0.68f,tz=c->p.z-co*2.34f-s*sx*0.68f; V3 tl=v3(tx,ground_y(tx,tz)+0.65f,tz); glow_quad(tl,0.5f,RGBA(255,40,40,(int)(170*(c->ai==AI_PLAYER&&p->held&B_SQUARE?1:0.5f)))); }

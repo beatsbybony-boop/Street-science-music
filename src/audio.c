@@ -16,6 +16,7 @@ static void gen(int id,float secs,float decay,float lp,float f0,float f1,float t
 static float jing_t,jing_v,cheer_t=9,cheer_v; static int jing=-1;
 static float jingle(void){
   float t=jing_t; jing_t+=1.0f/44100.0f;
+  if(jing==SFX_TRAINHORN){ if(t>1.8f){ jing=-1; return 0; } float e=t<0.08f?t/0.08f:t>1.45f?(1.8f-t)/0.35f:1.0f, v=0; static const float nt[3]={277,330,415}; for(int k=0;k<3;k++){ float a=6.2831853f*nt[k]*t; v+=sinf(a)+0.5f*sinf(2*a)+0.25f*sinf(3*a); } return v*0.14f*e*jing_v; }
   if(jing==SFX_BEEP){ if(t>0.22f){ jing=-1; return 0; } return sinf(6.2831853f*700*t)*expf(-t*7)*0.5f*jing_v; }
   if(jing==SFX_GO){ if(t>0.75f){ jing=-1; return 0; } return sinf(6.2831853f*1400*t)*expf(-t*2.2f)*0.6f*jing_v; }
   if(jing==SFX_BELL){ if(t>1.4f){ jing=-1; return 0; } float u=fmodf(t,0.28f), e=expf(-u*9.0f)*(t<1.12f?1.0f:expf(-(t-1.12f)*12.0f)); return (sinf(6.2831853f*1046*t)*0.6f+sinf(6.2831853f*1568*t)*0.3f+sinf(6.2831853f*2637*t)*0.15f)*e*0.55f*jing_v; }
@@ -56,7 +57,7 @@ static float v8(V8*e,float rev,float detune){ float f=(62.0f+rev*330.0f)*detune;
 /* n stereo frames at 44100 Hz */
 static void sfx_mix(short*out,int n){
   static float s_ep,s_ep2,s_sp,s_lfo,s_es,s_ss,s_ey; static V8 me,p1,p2; static float on,rv,pk,pv,pan,cr,clo,chi,swell;
-  while(q_t!=q_h){ int id=q_id[q_t]; float v=q_vol[q_t]; q_t=(q_t+1)&15; if(id==SFX_CHEER){ cheer_t=0; cheer_v=v; continue; } if(id==SFX_BEEP||id==SFX_GO||id==SFX_BELL||id==SFX_FLAG){ jing=id; jing_t=0; jing_v=v; continue; } if(id<0||id>=SFX_N||!sfx_len[id]) continue; int k=0,best=0; float bp=-1; for(k=0;k<10;k++){ if(vc[k].vol<=0){ best=k; bp=1e9f; break; } if(vc[k].pos>bp){ bp=vc[k].pos; best=k; } } vc[best].id=id; vc[best].pos=0; vc[best].vol=v*sfx_gain[id]; }
+  while(q_t!=q_h){ int id=q_id[q_t]; float v=q_vol[q_t]; q_t=(q_t+1)&15; if(id==SFX_CHEER){ cheer_t=0; cheer_v=v; continue; } if(id==SFX_BEEP||id==SFX_GO||id==SFX_BELL||id==SFX_FLAG||id==SFX_TRAINHORN){ jing=id; jing_t=0; jing_v=v; continue; } if(id<0||id>=SFX_N||!sfx_len[id]) continue; int k=0,best=0; float bp=-1; for(k=0;k<10;k++){ if(vc[k].vol<=0){ best=k; bp=1e9f; break; } if(vc[k].pos>bp){ bp=vc[k].pos; best=k; } } vc[best].id=id; vc[best].pos=0; vc[best].vol=v*sfx_gain[id]; }
   float master=g_sfxvol/10.0f; float et=g_eng, st=g_sir, ot=r_on, rt=r_rev, kt=r_pack, vt=r_prev, nt=r_pan, ct=r_crowd;
   /* work on locals: these change 44100 times a second */
   float ep=s_ep,ep2=s_ep2,sp=s_sp,lfo=s_lfo,es=s_es,ss=s_ss,ey=s_ey;
