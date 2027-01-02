@@ -1,4 +1,4 @@
-/* MP3 music streamer for PSP. Tracks live in music/trackNN.mp3 next to the EBOOT. */
+/* MP3 music streamer for PSP. The soundtrack is music.bin (made by tools/pack_music.py), kept in the same folder as EBOOT.PBP. */
 #include "audio.h"
 #include <math.h>
 #include <stdlib.h>
@@ -95,7 +95,7 @@ static int pick(int mode,int last){
   do{ t=l[rand()%n]; }while(t==last&&tries++<8); return t; }
 static char mp3buf[16*1024] __attribute__((aligned(64)));
 static short pcmbuf[16*(1152/2)] __attribute__((aligned(64)));
-static FILE*mf; static unsigned psar_base, tab_off[32], tab_sz[32]; static unsigned cur_base;
+static FILE*mf; static unsigned pack_base, tab_off[32], tab_sz[32]; static unsigned cur_base;
 static int fill(int h,FILE*f){ unsigned char*dst; int want=0,pos=0; if(sceMp3GetInfoToAddStreamData(h,(void*)&dst,(void*)&want,(void*)&pos)<0) return -1;
   if(fseek(f,cur_base+pos,SEEK_SET)!=0) return -1; int n=(int)fread(dst,1,want,f); if(n<0) n=0; if(sceMp3NotifyAddStreamData(h,n)<0) return -1; return n; }
 static int music_thread(SceSize a,void*b){
@@ -105,7 +105,7 @@ static int music_thread(SceSize a,void*b){
     int want=g_mode; if(want==MUS_NONE){ sceKernelDelayThread(50000); cur_mode=MUS_NONE; continue; }
     int tr=pick(want,last); last=tr; char path[48]; snprintf(path,48,"track%02d",tr);
     FILE*f=mf; if(!f||tab_sz[tr]==0){ printf("MUSIC: missing %s\n",path); sceKernelDelayThread(500000); if(!g_run) break; if(g_mode==want) { g_mode=MUS_NONE; } continue; }
-    cur_base=psar_base+tab_off[tr]; int sz=(int)tab_sz[tr];
+    cur_base=pack_base+tab_off[tr]; int sz=(int)tab_sz[tr];
     SceMp3InitArg arg; memset(&arg,0,sizeof arg); arg.mp3StreamStart=0; arg.mp3StreamEnd=sz; arg.mp3Buf=(void*)mp3buf; arg.mp3BufSize=sizeof mp3buf; arg.pcmBuf=(void*)pcmbuf; arg.pcmBufSize=sizeof pcmbuf;
     int h=sceMp3ReserveMp3Handle(&arg); if(h<0){ printf("MUSIC: reserve failed %08x\n",h); sceKernelDelayThread(500000); continue; }
     fill(h,f); int r=sceMp3Init(h); if(r<0){ printf("MUSIC: init failed %08x\n",r); sceMp3ReleaseMp3Handle(h); sceKernelDelayThread(500000); continue; }
@@ -129,7 +129,15 @@ static int sfx_thread(SceSize a,void*b){
   while(g_run){ sfx_mix(out,512);
     sceAudioOutputBlocking(ch,PSP_AUDIO_VOLUME_MAX,out); { static int nb; if(++nb==60) printf("SFX: mixer running, %d sounds synthesized\n",SFX_N); } }
   sceAudioChRelease(ch); return 0; }
-static int open_pack(const char*self){ const char*cand[3]={self,"EBOOT.PBP","./EBOOT.PBP"}; for(int i=0;i<3;i++){ if(!cand[i]) continue; FILE*f=fopen(cand[i],"rb"); if(!f) continue; unsigned char h[0x28]; if(fread(h,1,0x28,f)!=0x28||memcmp(h+1,"PBP",3)){ fclose(f); continue; } unsigned po=*(unsigned*)(h+0x24); unsigned char t[8+32*8]; if(fseek(f,po,SEEK_SET)||fread(t,1,sizeof t,f)!=sizeof t||memcmp(t,"SSMU",4)){ fclose(f); continue; } for(int k=0;k<32;k++){ tab_off[k]=*(unsigned*)(t+8+k*8); tab_sz[k]=*(unsigned*)(t+12+k*8); } psar_base=po; mf=f; printf("MUSIC: pack found in %s\n",cand[i]); return 1; } printf("MUSIC: no embedded music pack\n"); return 0; }
+static int open_pack(const char*self){
+  char path[256]; path[0]=0; const char*cut=self?strrchr(self,'/'):NULL;
+  if(cut && (size_t)(cut-self)+sizeof "/music.bin"<sizeof path){ int n=(int)(cut-self)+1; memcpy(path,self,n); strcpy(path+n,"music.bin"); }
+  const char*cand[2]={path,"music.bin"};
+  for(int i=0;i<2;i++){ if(!cand[i][0]) continue; FILE*f=fopen(cand[i],"rb"); if(!f) continue;
+    unsigned char t[8+32*8]; if(fread(t,1,sizeof t,f)!=sizeof t||memcmp(t,"SSMU",4)){ fclose(f); continue; }
+    for(int k=0;k<32;k++){ tab_off[k]=*(unsigned*)(t+8+k*8); tab_sz[k]=*(unsigned*)(t+12+k*8); }
+    pack_base=0; mf=f; printf("MUSIC: pack found in %s\n",cand[i]); return 1; }
+  printf("MUSIC: music.bin not found, playing without the soundtrack\n"); return 0; }
 void audio_init(const char*self){
   if(g_run) return; if(!open_pack(self)){ }
   if(sceUtilityLoadModule(PSP_MODULE_AV_AVCODEC)<0||sceUtilityLoadModule(PSP_MODULE_AV_MP3)<0){ printf("MUSIC: codec modules failed\n"); return; }

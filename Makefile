@@ -11,9 +11,6 @@ EXTRA_TARGETS = EBOOT.PBP
 PSP_EBOOT_TITLE = Street Science PSP
 PSP_EBOOT_ICON = ICON0.PNG
 PSP_EBOOT_PIC1 = PIC1.PNG
-ifdef MUSIC
-PSP_EBOOT_PSAR = assets/music.bin
-endif
 PSP_LARGE_MEMORY = 1
 PSPSDK = $(shell psp-config --pspsdk-path)
 include $(PSPSDK)/lib/build.mak
