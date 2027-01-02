@@ -5,7 +5,8 @@ from pathlib import Path
 from PIL import Image, ImageOps
 d = Path(__file__).resolve().parent.parent / "assets/vehicles/sprint-cars"
 # livery name -> where its big number sits on the sideboard panel (goes on the tail, seen from the chase camera)
-WRAPS = {"bony-42": (56, 668, 236, 790), "abreu-24": (52, 668, 222, 790), "larson-57": (272, 684, 482, 814)}
+WRAPS = {"bony-42": (56, 668, 236, 790), "abreu-24": (52, 668, 222, 790), "larson-57": (272, 684, 482, 814),
+         "macri-39m": (52, 668, 222, 778), "dietrich-48": (52, 672, 222, 780)}
 
 def fit(name, number):
     src = ImageOps.exif_transpose(Image.open(d / (name + "-wrap-source.jpg"))).convert("RGB")

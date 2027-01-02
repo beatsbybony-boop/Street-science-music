@@ -301,7 +301,7 @@ static void quad_uv(Bk*b,V3 a,V3 bb,V3 c,V3 d,float u0,float v0,float u1,float v
 static float tint[3]={1,1,1};
 static uint32_t lit(int r,int g,int b,float k){ int R=r*k*tint[0],G=g*k*tint[1],B=b*k*tint[2]; return RGBA(R>255?255:R,G>255?255:G,B>255?255:B,255); }
 
-enum { G_GRASS, G_PAVE, G_ROCK, G_WATER, G_WALK, G_ROAD, G_DIRT, G_PAINT, G_RAIL, G_N };
+enum { G_GRASS, G_PAVE, G_ROCK, G_WATER, G_SHORE, G_WALK, G_ROAD, G_DIRT, G_PAINT, G_RAIL, G_N };
 enum { S_FLAT=36, S_WMETAL, S_RSHINGLE, S_RMETAL, S_RCLAY, S_WALLPHOTO, S_SIGNPHOTO, S_MWALL, S_MSIGN, S_OWALL, S_OSIGN, S_OAWN, S_CWALL, S_CSIGN, S_GLYPH, S_FOUND, S_STEP, S_N };   /* 0..35 facade (style*2+groundfloor), then untextured, metal wall, and three roof materials */
 #define NBK (G_N+S_N+1)
 typedef struct { Bk g[G_N], s[S_N+1]; } Scratch;
@@ -870,6 +870,24 @@ static void build_building(Scratch*c,const VBld*b,int near){
       quad_uv(fl,v3(x,H+0.9f,z),v3(x+1.8f,H+0.9f,z),v3(x+1.8f,H+0.9f,z+1.4f),v3(x,H+0.9f,z+1.4f),0,0,0,0,u);
       quad_uv(fl,v3(x,H,z+1.4f),v3(x+1.8f,H,z+1.4f),v3(x+1.8f,H+0.9f,z+1.4f),v3(x,H+0.9f,z+1.4f),0,0,0,0,lit(120,124,130,1)); } }
 }
+/* A strip of muddy bank along one stretch of water's edge from (ax,az) to (bx,bz); (ox,oz) points to land.
+   Only the part whose middle lies in this square is laid. It fades out into the water and into the grass. */
+static void shore_edge(Bk*b,float ax,float az,float bx,float bz,float ox,float oz,float x0,float z0,float step,int clip){   /* clip: keep only what lies in the square */
+  float len=hypotf(bx-ax,bz-az); if(len<0.5f) return;
+  if(clip&&(fminf(ax,bx)>x0+CH||fmaxf(ax,bx)<x0||fminf(az,bz)>z0+CH||fmaxf(az,bz)<z0)) return;
+  static const float off[4]={-2.6f,-0.9f,2.6f,4.6f},uu[4]={0.0f,0.23f,0.77f,1.0f}; static const uint8_t al[4]={0,255,255,0};
+  int m=(int)(len/step)+1; uint32_t base=lit(255,255,255,1)&0x00FFFFFFu;
+  for(int s=0;s<m;s++){ float t0=len*s/m,t1=len*(s+1)/m,tm=(t0+t1)*0.5f/len,mx=ax+(bx-ax)*tm,mz=az+(bz-az)*tm;
+    if((clip&&(mx<x0||mz<z0||mx>=x0+CH||mz>=z0+CH))||mx<2.0f||mz<2.0f||mx>MAP_W*TS-2.0f||mz>MAP_H*TS-2.0f) continue;
+    { int tx=(int)((mx+ox*4.0f)/TS),tz=(int)((mz+oz*4.0f)/TS); if(!inb(tx,tz)) continue; int g=MAP_GROUND(tx,tz); if(g==T_WATER0||g==T_ROAD) continue; }   /* water both sides, or a street there */
+    Vtx v[2][4]; for(int e=0;e<2;e++){ float t=e?t1:t0,px=ax+(bx-ax)*t/len,pz=az+(bz-az)*t/len;
+      for(int c=0;c<4;c++){ float x=px+ox*off[c],z=pz+oz*off[c]; v[e][c]=(Vtx){uu[c],t/8.4f,base|((uint32_t)al[c]<<24),x,base_y(x,z)+0.14f,z}; } }
+    for(int c=0;c<3;c++){ Vtx*q=bk_add(b,6); q[0]=v[0][c]; q[1]=v[0][c+1]; q[2]=v[1][c+1]; q[3]=v[0][c]; q[4]=v[1][c+1]; q[5]=v[1][c]; } } }
+static void build_shore(Bk*b,float x0,float z0,float step){
+  for(int w=0;w<N_WPOLY;w++){ int n=wpoly[w][1]; if(n<3) continue; const uint16_t*q=&wpoly_xy[wpoly[w][0]*2];
+    float area=0; for(int i=0,j=n-1;i<n;j=i++) area+=((float)q[j*2]*q[i*2+1]-(float)q[i*2]*q[j*2+1]);
+    for(int i=0,j=n-1;i<n;j=i++){ float ax=q[j*2]*MAP_U,az=q[j*2+1]*MAP_U,bx=q[i*2]*MAP_U,bz=q[i*2+1]*MAP_U,l=hypotf(bx-ax,bz-az)+1e-6f,s=area>0?1.0f:-1.0f;
+      shore_edge(b,ax,az,bx,bz,s*(bz-az)/l,-s*(bx-ax)/l,x0,z0,step,1); } } }
 
 static void box(Bk*b,float x,float y,float z,float hx,float hy,float hz,uint32_t c,uint32_t c2){
   V3 p[8]; for(int i=0;i<8;i++) p[i]=v3(x+((i&1)?hx:-hx),y+((i&4)?hy:-hy),z+((i&2)?hz:-hz));
@@ -1080,10 +1098,12 @@ static void build_chunk(Chunk*dst,int cx,int cz,int lod){ world_builds++; g_empt
     float k=0.95f+(hash2(cx*16+i,cz*16+j)%10)*0.01f; int layer=paved?G_PAVE:G_GRASS; int rock=0; if(paved){ float cxm=x0+(i+0.5f)*gs,czm=z0+(j+0.5f)*gs; float sx=gnd0(cxm+gs*0.5f,czm)-gnd0(cxm-gs*0.5f,czm),sz=gnd0(cxm,czm+gs*0.5f)-gnd0(cxm,czm-gs*0.5f); if(sx*sx+sz*sz>0.09f*gs*gs){ rock=1; layer=G_ROCK; } }
     uint32_t col=rock?lit(170,166,128,k):paved?lit(245,245,250,1):lit(226,232,208,k); { float us=paved?0.22f:0.2f; tri(&c->g[layer],a,b,e,col,us); tri(&c->g[layer],a,e,d,col,us); } }
   float step=near?5.0f:25.0f;
+  build_shore(&c->g[G_SHORE],x0,z0,near?6.0f:18.0f);
   for(int k=ch_piece[cz][cx];k>=0;k=pc[k].next){ build_yield(); const Piece*p=&pc[k]; const VLine*l=&vline[p->line]; float w=l->w_dm*0.05f;
     float len=sqrtf((p->bx-p->ax)*(p->bx-p->ax)+(p->bz-p->az)*(p->bz-p->az));
     tri_deck=l->kind!=3&&l->kind!=4&&on_deck(p->ax,p->az,p->bx,p->bz,&tri_ref);
-    if(l->kind==3){ strip(&c->g[G_WATER],p,0,w,lit(255,255,255,1),0.08f,step,0,len); disc(&c->g[G_WATER],p->ax,p->az,w,lit(255,255,255,1),0.08f); disc(&c->g[G_WATER],p->bx,p->bz,w,lit(255,255,255,1),0.08f); }
+    if(l->kind==3){ strip(&c->g[G_WATER],p,0,w,lit(255,255,255,1),0.08f,step,0,len); disc(&c->g[G_WATER],p->ax,p->az,w,lit(255,255,255,1),0.08f); disc(&c->g[G_WATER],p->bx,p->bz,w,lit(255,255,255,1),0.08f);   /* creek and river banks, both sides */
+      float nx=-(p->bz-p->az)/(len+0.001f),nz=(p->bx-p->ax)/(len+0.001f); for(int e=-1;e<=1;e+=2) shore_edge(&c->g[G_SHORE],p->ax+e*nx*w,p->az+e*nz*w,p->bx+e*nx*w,p->bz+e*nz*w,e*nx,e*nz,x0,z0,near?6.0f:18.0f,0); }
     else if(l->kind==4){   /* where the train's trestle carries the line, no flat track underneath it */
       float ux=(p->bx-p->ax)/(len+0.001f),uz=(p->bz-p->az)/(len+0.001f); int high=0; for(float t=0;t<=len;t+=5.0f) high|=rail_lifted(p->ax+ux*t,p->az+uz*t);
       for(float a0=0;a0<len;a0+=high?5.0f:len){ float a1=high?fminf(len,a0+5.0f):len; if(high&&rail_lifted(p->ax+ux*(a0+a1)*0.5f,p->az+uz*(a0+a1)*0.5f)) continue;
@@ -1304,11 +1324,11 @@ void world_draw(V3 eye,V3 fwd,float tm){
   gfx_blend(0);
   far_draw(eye,fwd,tk);
   /* flat ground is painted back-to-front by layer, without writing depth, so nothing flickers */
-  static const int gtex[G_N]={2,0,4,3,1,0,4,8,-1};
+  static const int gtex[G_N]={2,0,4,3,-1,1,0,4,8,-1};
   gfx_depth_write(1);   /* the bare terrain (grass, paving) writes depth so hills hide what is behind them */
   for(int g=G_GRASS;g<=G_ROCK;g++){ SKIPG_CHECK(g) gfx_tex(tex_ground[gtex[g]]); for(int i=0;i<nv;i++) if(vis[i]->cnt[g]) gfx_static_tris(vis[i]->buf+vis[i]->off[g],vis[i]->cnt[g],vis[i]->ox,vis[i]->oz); }
   gfx_depth_ro(0.0004f); /* everything painted on it is depth-tested against it but never writes */
-  for(int g=G_WATER;g<G_N;g++){ SKIPG_CHECK(g) gfx_tex(gtex[g]<0?-1:tex_ground[gtex[g]]);
+  for(int g=G_WATER;g<G_N;g++){ SKIPG_CHECK(g) gfx_tex(g==G_SHORE?tex_shore:gtex[g]<0?-1:tex_ground[gtex[g]]); gfx_blend(g==G_SHORE);   /* the shoreline fades into water and grass */
     if(g==G_WATER&&nwtri){ for(int i=0;i+2<nwtri;i+=3){ V3 m=wtri[i]; float wy=fminf(gnd0(wtri[i].x,wtri[i].z),fminf(gnd0(wtri[i+1].x,wtri[i+1].z),gnd0(wtri[i+2].x,wtri[i+2].z)))+0.12f; float dx=m.x-eye.x,dz=m.z-eye.z; if(dx*dx+dz*dz>300.0f*300.0f) continue; Vtx*v=gfx_alloc(3); if(!v) continue; for(int k=0;k<3;k++)v[k]=(Vtx){wtri[i+k].x*0.08f,wtri[i+k].z*0.08f,lit(255,255,255,1),wtri[i+k].x,wy,wtri[i+k].z}; gfx_tris(v,3); } }
     for(int i=0;i<nv;i++) if(vis[i]->cnt[g]) gfx_static_tris(vis[i]->buf+vis[i]->off[g],vis[i]->cnt[g],vis[i]->ox,vis[i]->oz); }
   gfx_depth_write(1);

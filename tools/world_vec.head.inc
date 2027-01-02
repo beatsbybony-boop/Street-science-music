@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 int tex_shadow, tex_font, tex_glow; float daylight=0.75f; int world_R=40;
-static int tex_ground[9], tex_roof, tex_roof_metal, tex_roof_clay, tex_wall_metal, tex_found, tex_step, tex_curb, tex_fac[18][2][2], tex_photo[9]; /* style,night,gf */
+static int tex_shore, tex_ground[9], tex_roof, tex_roof_metal, tex_roof_clay, tex_wall_metal, tex_found, tex_step, tex_curb, tex_fac[18][2][2], tex_photo[9]; /* style,night,gf */
 static unsigned rs=12345; static unsigned rnd(void){ rs=rs*1664525u+1013904223u; return rs>>8; }
 static unsigned hash2(int x,int y){ unsigned h=x*374761393u+y*668265263u; h=(h^(h>>13))*1274126177u; return h^(h>>16); }
 /* Pick a neighboring façade treatment from the same material family. This
@@ -192,8 +192,10 @@ static void make_textures(void){
   make_seamless(buf); avg_ground[1]=tex_avg(buf,n*n); tex_ground[1]=gfx_tex_create(n,n,buf,1); /* photo-derived sidewalk concrete */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(6,x,y);
   make_seamless(buf); avg_ground[2]=tex_avg(buf,n*n); tex_ground[2]=gfx_tex_create(n,n,buf,1); /* natural grass */
-  for(int y=0;y<64;y++)for(int x=0;x<64;x++){int w=(int)(sinf(x*0.4f+y*0.2f)*10+sinf(y*0.55f)*8);buf[y*64+x]=PX(clampi(40+w),clampi(86+w),clampi(124+w));}
-  avg_ground[3]=tex_avg(buf,n*n); tex_ground[3]=gfx_tex_create(n,n,buf,1); /* water */
+  { extern const uint8_t river_water[],river_shore[]; extern const uint32_t river_water_pal[],river_shore_pal[];
+    for(int i=0;i<64*64;i++) buf[i]=river_water_pal[river_water[i]];
+    avg_ground[3]=tex_avg(buf,n*n); tex_ground[3]=gfx_tex_create(n,n,buf,1); /* the owner's river water */
+    tex_shore=gfx_tex_static8(64,128,river_shore,river_shore_pal); gfx_tex_repeat(tex_shore); }
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(7,x,y);
   make_seamless(buf); avg_ground[4]=tex_avg(buf,n*n); tex_ground[4]=gfx_tex_create(n,n,buf,1); /* packed dirt */
   for(int y=0;y<64;y++)for(int x=0;x<64;x++)buf[y*64+x]=surface_pixel(10,x,y);
