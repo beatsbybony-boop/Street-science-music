@@ -1,0 +1,25 @@
+loaded: heap in use 8167 KB, largest free block 33283 KB
+LATE AT frame 32: build 12.2 ai 0.1 world 0.3 ent 2.4 cars 0.8 peds 0.5 walk 0.4 spawn 0.0 vbl 15.7
+LATE AT frame 33: build 12.5 ai 1.2 world 0.3 ent 2.4 cars 0.8 peds 0.5 walk 0.2 spawn 0.0 vbl 14.5
+LATE AT frame 34: build 12.0 ai 0.1 world 0.3 ent 2.4 cars 0.8 peds 1.0 walk 0.4 spawn 0.1 vbl 15.0
+LATE AT frame 35: build 12.8 ai 1.0 world 0.3 ent 2.4 cars 0.8 peds 1.0 walk 0.4 spawn 0.0 vbl 13.8
+LATE AT frame 36: build 12.2 ai 0.1 world 0.3 ent 2.4 cars 0.8 peds 1.0 walk 0.6 spawn 0.0 vbl 14.7
+LATE AT frame 37: build 12.7 ai 1.0 world 0.3 ent 2.4 cars 0.8 peds 1.0 walk 0.4 spawn 0.0 vbl 13.8
+LATE AT frame 38: build 12.5 ai 0.1 world 0.3 ent 2.4 cars 0.8 peds 1.0 walk 0.6 spawn 0.0 vbl 14.4
+LATE AT frame 39: build 13.0 ai 1.0 world 0.3 ent 2.4 cars 0.4 peds 1.0 walk 0.4 spawn 0.0 vbl 13.8
+LATE AT frame 40: build 12.6 ai 0.1 world 0.3 ent 2.4 cars 0.4 peds 1.0 walk 0.6 spawn 0.0 vbl 14.7
+LATE AT frame 41: build 13.1 ai 1.0 world 0.3 ent 2.4 cars 0.4 peds 1.0 walk 0.4 spawn 0.0 vbl 13.8
+LATE AT frame 42: build 12.0 ai 0.1 world 0.3 ent 2.4 cars 0.4 peds 1.0 walk 0.6 spawn 0.0 vbl 15.2
+LATE AT frame 43: build 12.4 ai 1.0 world 0.3 ent 2.4 cars 0.4 peds 1.0 walk 0.4 spawn 0.0 vbl 14.4
+LATE AT frame 44: build 12.2 ai 0.1 world 0.4 ent 2.4 cars 0.4 peds 1.0 walk 0.6 spawn 0.0 vbl 15.1
+LATE AT frame 45: build 12.1 ai 1.0 world 0.3 ent 2.4 cars 0.4 peds 1.0 walk 0.4 spawn 0.0 vbl 14.8
+LATE AT frame 46: build 12.7 ai 0.1 world 0.3 ent 2.4 cars 0.4 peds 1.0 walk 0.6 spawn 0.0 vbl 14.5
+LATE AT frame 47: build 13.3 ai 1.0 world 0.3 ent 2.4 cars 0.5 peds 1.0 walk 0.4 spawn 0.0 vbl 13.4
+LATE AT frame 48: build 12.6 ai 0.1 world 0.3 ent 2.4 cars 0.5 peds 1.0 walk 0.4 spawn 0.0 vbl 14.8
+LATE AT frame 49: build 12.6 ai 1.1 world 0.3 ent 2.4 cars 0.9 peds 1.0 walk 0.4 spawn 1.2 vbl 12.5
+LATE FRAMES 18 ms: update 0.2 sky 0.1 world 0.3 build 12.5 ent 2.4 hud 0.5 gpu 0.0 vblank 14.4 trees 0.3 lamps 0.0 cars 0.6 peds 0.9 cam 0.0 ai 0.6 walk 0.5 spawn 0.1
+freemem 668 KB maxfree 512 KB
+PROF avg ms: update 0.0 sky 0.1 world 0.4 build 1.8 ent 2.4 hud 0.5 gpu 0.0 vblank 7.2 trees 0.3 lamps 0.0 cars 1.7 peds 1.4 cam 0.0 ai 2.3 walk 0.5 spawn 0.1
+builds 29 fail 0 path 0 bytes 0 cache 0
+AUTOTEST 5: 150 frames in 2.80 emulated s (53.5 fps), slow frames 18, worst 33.3 ms, heap used 9845 KB, tris 17651, calls 235
+Screenshot saved to: res/spot0.png

@@ -1,0 +1,2 @@
+   text	   data	    bss	    dec	    hex	filename
+6726300	   3028	5632984	12362312	 bca248	StreetSciencePSP.elf

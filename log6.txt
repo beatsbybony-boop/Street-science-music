@@ -1,0 +1,13 @@
+MUSIC: pack found in host0:/music.bin
+loaded: heap in use 8474 KB, largest free block 33123 KB
+MUSIC: playing track04 mode 2
+SFX: mixer running, 20 sounds synthesized
+MUSIC: decoding ok, 40 blocks, gain 0.48
+MUSIC: playing track19 mode 3
+MUSIC: decoding ok, 40 blocks, gain 0.48
+MUSIC: playing track05 mode 4
+MUSIC: decoding ok, 40 blocks, gain 0.48
+freemem 556 KB maxfree 496 KB
+PROF avg ms: update 0.1 sky 0.1 world 0.7 build 0.4 ent 0.3 hud 1.4 gpu 0.2 vblank 9.4 trees 0.0 lamps 0.1 cars 2.5 peds 0.8 cam 0.0 ai 0.6 walk 0.2 spawn 0.0
+builds 63 fail 0 path 0 bytes 0 cache 0
+AUTOTEST 6: 870 frames in 14.51 emulated s (59.9 fps), slow frames 0, worst 16.7 ms, heap used 15321 KB, tris 16912, calls 277

@@ -1,0 +1,6 @@
+loaded: heap in use 8167 KB, largest free block 33283 KB
+freemem 668 KB maxfree 512 KB
+PROF avg ms: update 0.0 sky 0.1 world 0.6 build 0.0 ent 2.4 hud 1.0 gpu 0.0 vblank 10.1 trees 0.0 lamps 0.0 cars 1.6 peds 0.5 cam 0.0 ai 0.3 walk 0.1 spawn 0.0
+builds 29 fail 0 path 0 bytes 0 cache 0
+AUTOTEST 5: 150 frames in 2.50 emulated s (59.9 fps), slow frames 0, worst 16.7 ms, heap used 10923 KB, tris 21757, calls 354
+Screenshot saved to: res/spot4.png

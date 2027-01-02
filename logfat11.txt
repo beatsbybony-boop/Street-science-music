@@ -1,0 +1,7 @@
+loaded: heap in use 8167 KB, largest free block 33287 KB
+CINE detail high
+freemem 668 KB maxfree 512 KB
+PROF avg ms: update 0.0 sky 0.0 world 0.0 build 1.1 ent 0.0 hud 11.1 gpu 0.3 vblank 4.2 trees 0.0 lamps 0.0 cars 0.0 peds 0.0 cam 0.0 ai 0.0 walk 0.0 spawn 0.0
+builds 41 fail 0 path 0 bytes 0 cache 0
+AUTOTEST 11: 150 frames in 2.50 emulated s (59.9 fps), slow frames 0, worst 16.7 ms, heap used 12474 KB, tris 24954, calls 251
+Screenshot saved to: res/fat11.png

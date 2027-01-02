@@ -1,0 +1,6 @@
+loaded: heap in use 8167 KB, largest free block 33287 KB
+freemem 668 KB maxfree 512 KB
+PROF avg ms: update 0.1 sky 0.1 world 0.7 build 1.2 ent 0.1 hud 1.3 gpu 0.4 vblank 9.3 trees 0.0 lamps 0.1 cars 1.8 peds 1.0 cam 0.0 ai 0.5 walk 0.2 spawn 0.0
+builds 45 fail 0 path 0 bytes 0 cache 0
+AUTOTEST 2: 150 frames in 2.50 emulated s (59.9 fps), slow frames 0, worst 16.7 ms, heap used 13844 KB, tris 23924, calls 365
+Screenshot saved to: res/shot2.png

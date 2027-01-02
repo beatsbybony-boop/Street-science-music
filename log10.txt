@@ -1,0 +1,8 @@
+loaded: heap in use 8167 KB, largest free block 33283 KB
+LATE FRAMES 11 ms: update 1.1 sky 0.3 world 1.5 build 5.4 ent 0.1 hud 1.7 gpu 0.8 vblank 13.9 trees 0.2 lamps 0.1 cars 1.1 peds 1.1 cam 0.0 ai 5.7 walk 0.4 spawn 0.0
+FAST DRIVE: 661 of 3539 frames had a block missing, 0 within 120 m, most 10
+freemem 668 KB maxfree 512 KB
+PROF avg ms: update 0.2 sky 0.1 world 0.7 build 1.6 ent 0.1 hud 0.8 gpu 0.4 vblank 9.3 trees 0.1 lamps 0.1 cars 1.3 peds 0.7 cam 0.0 ai 1.1 walk 0.2 spawn 0.0
+builds 297 fail 0 path 0 bytes 0 cache 0
+AUTOTEST 10: 3570 frames in 59.74 emulated s (59.8 fps), slow frames 11, worst 33.3 ms, heap used 26425 KB, tris 30942, calls 427
+Screenshot saved to: res/shot10.png
