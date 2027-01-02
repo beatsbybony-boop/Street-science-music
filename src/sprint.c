@@ -22,16 +22,7 @@ static void shell(CarModel*c,float z0,float w0,float b0,float t0,float z1,float 
   panel(c,C,G,H,D,STRIPE);            /* right side (-x) */
   panel(c,G,C,B,F,STRIPE);            /* top */
   flat(&c->body,A,D,H,E,dark); }
-static void wheel(Mesh*m,float r,float w){
-  uint32_t tyre=RGBA(30,30,32,255),wall=RGBA(46,46,48,255),rim=RGBA(196,200,206,255),hub=RGBA(214,170,40,255);
-  mdl_round=2;   /* see-through hexagons otherwise */
-  m_tube(m,v3(-w*0.5f,0,0),v3(w*0.5f,0,0),r,r,tyre,12,1.0f);
-  if(mdl_detail==0){ m_tube(m,v3(w*0.5f,0,0),v3(w*0.5f+0.03f,0,0),r*0.5f,r*0.5f,rim,8,1.0f); mdl_round=0; return; }
-  m_tube(m,v3(w*0.5f,0,0),v3(w*0.5f+0.012f,0,0),r*0.82f,r*0.82f,wall,12,1.0f);
-  m_tube(m,v3(w*0.5f,0,0),v3(w*0.5f+0.03f,0,0),r*0.55f,r*0.55f,rim,12,1.0f);
-  mdl_round=0;
-  tube(m,v3(w*0.5f+0.03f,0,0),v3(w*0.5f+0.10f,0,0),r*0.16f,r*0.10f,hub,6,1.0f);
-  m_box(m,v3(w*0.5f+0.032f,-0.025f,0),v3(0.012f,0.05f,r*0.95f),RGBA(60,62,66,255)); }
+/* the wheels are painted from the tyre sheet: see build_sprint_tyre in model.c */
 void build_sprint(CarModel*c,uint32_t trim){
   uint32_t steel=RGBA(58,62,70,255),alum=RGBA(176,182,190,255),dark=RGBA(34,34,38,255),white=RGBA(226,228,232,255);
   Mesh*B=&c->body;
@@ -90,5 +81,4 @@ void build_sprint(CarModel*c,uint32_t trim){
       if(s>0) panel(c,a,b,d,e,SIDE); else panel(c,b,a,e,d,SIDE);
       tube(B,v3(s*0.2f,0.55f,1.72f),v3(s*0.3f,0.69f,1.76f),0.02f,0.02f,alum,4,1.0f); } }
   /* staggered wheels: small fronts, big left rear, huge right rear (-x) */
-  wheel(&c->wheel,0.33f,0.20f); wheel(&c->wheel_rl,0.42f,0.34f); wheel(&c->wheel_rr,0.52f,0.50f);
   c->wheel_x=0.90f; c->wheel_zf=1.28f; c->wheel_zr=-0.95f; c->wheel_r=0.33f; c->rl_r=0.42f; c->rr_r=0.52f; c->len=4.0f; c->wid=2.1f; }

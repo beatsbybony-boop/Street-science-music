@@ -6,7 +6,7 @@
 #if defined(__GLIBC__)
 #include <malloc.h>
 #endif
-#define MAXTEX 128
+#define MAXTEX 192
 #define SS 2
 static uint32_t *fb; static float *zb;
 static float P[16], Vw[16], M[16], PV[16];

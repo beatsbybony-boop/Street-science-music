@@ -15,7 +15,7 @@ static unsigned int __attribute__((aligned(16))) list[65536];   /* 256 KB: a fra
 static Vtx __attribute__((aligned(16))) pool[POOL_N]; /* one buffer: gfx_end waits for the GE before it is reused */
 static int pn;
 typedef struct { int w,h,rep; uint32_t *px;  int fmt16; const uint32_t *pal; } Tex;
-static Tex tx[128]; static int ntx, cur=-1, mode2d;
+static Tex tx[192]; static int ntx, cur=-1, mode2d;
 int gfx_frame_tris, gfx_frame_calls, gfx_heap_kb;
 void gfx_init(void){
   sceGuInit(); sceGuStart(GU_DIRECT,list);
@@ -70,17 +70,17 @@ void gfx_set_cam(const float*p,const float*v){
 void gfx_model(const float*m){ model_plain=1; for(int i=0;i<16;i++) if(m[i]!=((i%5)==0?1.0f:0.0f)){ model_plain=0; break; } load_model(m); }
 void gfx_fog(float n,float f,uint32_t c){ if(f>0){ sceGuFog(n,f,c); sceGuEnable(GU_FOG);} else sceGuDisable(GU_FOG); }
 int gfx_tex_create(int w,int h,const uint32_t*px,int rep){
-  if(ntx>=128||w<=0||h<=0||!px) return -1;
+  if(ntx>=192||w<=0||h<=0||!px) return -1;
   Tex*t=&tx[ntx]; t->w=w;t->h=h;t->rep=rep; t->px=(uint32_t*)memalign(16,w*h*4); if(!t->px) return -1; memcpy(t->px,px,w*h*4);
   sceKernelDcacheWritebackRange(t->px,w*h*4); return ntx++; }
 int gfx_tex_static(int w,int h,const uint32_t*px){
-  if(ntx>=128||!px) return -1;
+  if(ntx>=192||!px) return -1;
   Tex*t=&tx[ntx]; t->w=w;t->h=h;t->rep=0; t->px=(uint32_t*)px; sceKernelDcacheWritebackRange(t->px,w*h*4); return ntx++; }
 int gfx_tex_static16(int w,int h,const uint16_t*px){
-  if(ntx>=128||!px) return -1;
+  if(ntx>=192||!px) return -1;
   Tex*t=&tx[ntx]; t->w=w;t->h=h;t->rep=0; t->px=(uint32_t*)px; t->fmt16=1; sceKernelDcacheWritebackRange((void*)px,w*h*2); return ntx++; }
 int gfx_tex_static8(int w,int h,const uint8_t*px,const uint32_t*pal){
-  if(ntx>=128||!px||!pal) return -1;
+  if(ntx>=192||!px||!pal) return -1;
   Tex*t=&tx[ntx]; t->w=w;t->h=h;t->rep=0; t->px=(uint32_t*)px; t->pal=pal; sceKernelDcacheWritebackRange((void*)px,w*h); sceKernelDcacheWritebackRange((void*)pal,1024); return ntx++; }
 void gfx_tex_repeat(int id){ if(id>=0&&id<ntx) tx[id].rep=1; }
 void gfx_tex_update8(int id,const uint8_t*px,const uint32_t*pal){ if(id<0||id>=ntx) return; tx[id].px=(uint32_t*)px; sceKernelDcacheWritebackRange((void*)px,tx[id].w*tx[id].h); sceKernelDcacheWritebackRange((void*)pal,1024); sceGuTexFlush(); }

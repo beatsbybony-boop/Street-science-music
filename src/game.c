@@ -33,7 +33,8 @@ typedef struct { int used; V3 p; float yaw, walk, hp, turn, down, speed; int loo
 static const char *good_name[N_GOODS]={"COKE","SPEED","ACID","SHROOMS","WEED","LUDES","HEROIN"};
 static const int glo[N_GOODS]={15000,1500,1000,600,300,10,5000}, ghi[N_GOODS]={29000,4400,4400,1500,900,60,14000};
 static const uint8_t gbias[6][N_GOODS]={{100,100,100,100,100,100,100},{105,135,90,100,95,100,115},{95,100,100,110,125,90,90},{125,90,130,100,100,100,105},{80,95,95,90,85,130,125},{100,85,90,75,80,80,80}};
-#define N_MODELS 19
+#define N_MODELS 35
+#define MDL_TOWN_POLICE 19
 #define MDL_POLICE 15
 #define MDL_LOW 16
 #define SLADE 8   /* driver / livery number of Tommy Slade */
@@ -199,17 +200,39 @@ static void build_props(void){
 }
 /* ---------- cars ---------- */
 static const uint32_t carcol[]={RGBA(226,228,230,255),RGBA(150,154,160,255),RGBA(26,26,30,255),RGBA(34,48,88,255),RGBA(112,30,38,255),RGBA(34,66,52,255),RGBA(184,170,138,255),RGBA(88,108,130,255)};
-static const struct{int style;uint32_t col;} mspec[N_MODELS]={{CK_SEDAN,RGBA(226,228,230,255)},{CK_SEDAN,RGBA(150,154,160,255)},{CK_SEDAN,RGBA(26,26,30,255)},{CK_SEDAN,RGBA(34,48,88,255)},{CK_SEDAN,RGBA(112,30,38,255)},{CK_SEDAN,RGBA(34,66,52,255)},{CKS_SUV,RGBA(142,146,152,255)},{CKS_SUV,RGBA(28,28,32,255)},{CKS_SUV,RGBA(220,222,226,255)},{CKS_HATCH,RGBA(166,34,36,255)},{CKS_HATCH,RGBA(88,108,130,255)},{CKS_VAN,RGBA(222,224,226,255)},{CKS_VAN,RGBA(176,158,120,255)},{CK_PICKUP,RGBA(108,30,30,255)},{CK_PICKUP,RGBA(218,220,222,255)},{CK_POLICE,RGBA(24,26,34,255)},{CK_LOWRIDER,RGBA(84,38,112,255)},{CKS_WAGON,RGBA(170,150,112,255)},{CK_SEDAN,RGBA(214,168,36,255)}};   /* the last one is the gold sedan: never in traffic */
+static const struct{int style;uint32_t col;} mspec[N_MODELS]={{CK_SEDAN,RGBA(226,228,230,255)},{CK_SEDAN,RGBA(150,154,160,255)},{CK_SEDAN,RGBA(26,26,30,255)},{CK_SEDAN,RGBA(34,48,88,255)},{CK_SEDAN,RGBA(112,30,38,255)},{CK_SEDAN,RGBA(34,66,52,255)},{CKS_SUV,RGBA(142,146,152,255)},{CKS_SUV,RGBA(28,28,32,255)},{CKS_SUV,RGBA(220,222,226,255)},{CKS_HATCH,RGBA(166,34,36,255)},{CKS_HATCH,RGBA(88,108,130,255)},{CKS_VAN,RGBA(222,224,226,255)},{CKS_VAN,RGBA(176,158,120,255)},{CK_PICKUP,RGBA(108,30,30,255)},{CK_PICKUP,RGBA(218,220,222,255)},{CK_POLICE,RGBA(24,26,34,255)},{CK_LOWRIDER,RGBA(84,38,112,255)},{CKS_WAGON,RGBA(170,150,112,255)},{CK_SEDAN,RGBA(214,168,36,255)},{CK_POLICE,RGBA(24,26,34,255)}};   /* entries past these are repaints; 18 is the gold sedan: never in traffic */
+/* Each model: which textured car (-1 = no sheet yet, vertex-coloured van; 18 is the gold story sedan) and which of its paints.
+   Repaints are palettes only, so they share the mesh and the pixels. Paint numbers follow PAINT in tools/gen_car_tex.py. */
+#define V {-1,0}
+static const struct{int8_t skin,paint;} mskin[N_MODELS]={
+  {CARTEX_SEDAN,0},{CARTEX_COUPE,0},{CARTEX_SEDAN,1},{CARTEX_SEDAN,2},{CARTEX_COUPE,1},{CARTEX_COUPE,2},
+  {CARTEX_SUV,0},{CARTEX_SUV,0},{CARTEX_SUV,0},{CARTEX_BEETLE,0},{CARTEX_BEETLE,1},V,V,{CARTEX_PICKUP,0},{CARTEX_PICKUP,1},
+  {CARTEX_TROOPER,0},{CARTEX_LOWRIDER,1},{CARTEX_WAGON,0},{CARTEX_SEDAN,5},{CARTEX_POLICE,0},
+  {CARTEX_SEDAN,3},{CARTEX_SEDAN,4},{CARTEX_COUPE,3},{CARTEX_BEETLE,2},{CARTEX_BEETLE,3},{CARTEX_BEETLE,4},{CARTEX_PICKUP,2},{CARTEX_PICKUP,3},
+  {CARTEX_LOWRIDER,0},{CARTEX_LOWRIDER,2},{CARTEX_LOWRIDER,3},{CARTEX_RIVIERA,0},{CARTEX_RIVIERA,1},{CARTEX_RIVIERA,2},{CARTEX_RIVIERA,3}};
+#undef V
 #define MDL_GOLD 18
-static const int civ_mdl[]={0,1,2,3,4,5,6,7,8,9,10,11,12,17,1,0,1,2,6,9};
+static const uint8_t civ_mdl[]={0,2,3,20,21,1,4,5,22,6,9,10,23,24,25,11,12,17,28,29,30,31,32,33,34,0,1,6};
+static const uint8_t pickup_mdl[]={13,14,26,27};
 static float kind_vmax(int k){ return k==CK_POLICE?36:k==CK_LOWRIDER?27:k==CK_PICKUP?26:31; }
+/* the model from the pool that looks least like the cars already near this spot: never the same car in the same
+   paint next door if it can be helped, and preferably not the same car at all */
+static int pick_model(const Car*me,const uint8_t*pool,int n,unsigned start){
+  int best=pool[start%n], best_pen=1<<30;
+  for(int t=0;t<n;t++){ int m=pool[(start+t)%n], pen=0;
+    for(int i=0;i<N_CARS;i++){ const Car*o=&cars[i]; if(o==me||!o->used||o->mdl>=MDL_SPRINT) continue;
+      float dx=o->p.x-me->p.x, dz=o->p.z-me->p.z, d2=dx*dx+dz*dz; if(d2>70.0f*70.0f) continue;
+      int w=d2<25.0f*25.0f?4:1;
+      if(o->mdl==m) pen+=20*w; else if(mskin[o->mdl].skin>=0&&mskin[o->mdl].skin==mskin[m].skin) pen+=3*w; }
+    if(pen<best_pen){ best_pen=pen; best=m; if(!pen) break; } }
+  return best; }
 static Car* car_new(int kind,int ai,V3 p,float yaw,uint32_t col){
   int slot=-1, wreck=-1;
   for(int i=0;i<N_CARS;i++){ if(!cars[i].used){ slot=i; break; } if(cars[i].ai==AI_WRECK&&(wreck<0||cars[i].wreck_t>cars[wreck].wreck_t)) wreck=i; }
   if(slot<0) slot=wreck;
   if(slot<0) return NULL;
   Car*c=&cars[slot]; memset(c,0,sizeof*c); c->used=1; c->kind=kind; c->ai=ai; c->p=p; c->yaw=yaw; c->hp=100; c->col=col; c->lane=1.8f; c->na=c->nb=-1;
-  { unsigned hh=(unsigned)(fabsf(p.x)*7.3f+fabsf(p.z)*3.1f)*2654435761u; hh^=hh>>15; c->mdl=kind==CK_POLICE?MDL_POLICE:kind==CK_LOWRIDER?MDL_LOW:kind==CK_PICKUP?13+(int)(hh&1):civ_mdl[(hh>>3)%(sizeof civ_mdl/sizeof*civ_mdl)]; } return c; }
+  { unsigned hh=(unsigned)(fabsf(p.x)*7.3f+fabsf(p.z)*3.1f)*2654435761u; hh^=hh>>15; c->mdl=kind==CK_POLICE?((hh&1)?MDL_POLICE:MDL_TOWN_POLICE):kind==CK_LOWRIDER?MDL_LOW:pick_model(c,kind==CK_PICKUP?pickup_mdl:civ_mdl,kind==CK_PICKUP?(int)sizeof pickup_mdl:(int)sizeof civ_mdl,hh>>3); } return c; }
 static int model_for(int kind,uint32_t col){ if(kind==CK_POLICE) return 8; if(kind==CK_LOWRIDER) return 9; if(kind==CK_PICKUP) return 10+((col&7)&1); for(int i=0;i<8;i++) if(carcol[i]==col) return i; return 0; }
 static int traffic_spawn_blocked(V3 p,float yaw){
   float sn=sinf(yaw),cs=cosf(yaw); const float L[3]={-1.7f,0,1.7f};
@@ -736,18 +759,29 @@ hst[i]
         mdl_detail=me?2:d?NPC_FAR_D:NPC_NEAR_D; hum_style=ph[i].style; build_human(h,jk[0],jk[0]&0xFF7F7F7F,pn[0],sk[6],hr[0],0,0); humanoid_atlas(h,t,&ph[i].f);
         if(!wom) for(int k=0;k<BONY_N;k++) for(int q=0;q<h->part[k].n;q++){ h->part[k].p[q].x*=1.08f; h->part[k].p[q].z*=1.06f; } } }   /* the men are as broad as their pictures */
     hum_style=0; }
+  int wheel_tex=gfx_tex_static8(256,256,ct_wheels,ct_wheels_pal), skin_id[N_MODELS];
   for(int d=0;d<2;d++){ mdl_detail=d?0:1; CarModel*set=d?models_far:models;
-  for(int i=0;i<N_MODELS;i++) build_car(&set[i],mspec[i].style,mspec[i].col,i==MDL_LOW?RGBA(226,200,90,255):0); }
+  for(int i=0;i<N_MODELS;i++){ int car=mskin[i].skin;
+    if(car<0){ build_car(&set[i],mspec[i].style,mspec[i].col,0); mesh_free(&set[i].wheel); build_car_wheel(&set[i].wheel,3,set[i].wheel_r,d,wheel_tex); continue; }
+    const CarSkin*sk=&car_skins[car];
+    if(!d) skin_id[i]=gfx_tex_static8(256,256,sk->px,sk->pal[mskin[i].paint<sk->colours?mskin[i].paint:0]);
+    int same=-1; for(int j=0;j<i;j++) if(mskin[j].skin==car && (i==18)==(j==18)){ same=j; break; }   /* the gold car has its own rims */
+    if(same>=0){ set[i]=set[same]; set[i].body.tex=skin_id[i]+1; continue; }   /* one mesh per car type, however many paints */
+    build_car_skin(&set[i],sk,skin_id[i],d); build_car_wheel(&set[i].wheel,i==18?5:sk->wheel,sk->wheel_r,d,wheel_tex); } }
   { static const uint8_t*const tp[SPRINT_N]={sprint_tex0,sprint_tex1,sprint_tex2,sprint_tex3,sprint_tex4,sprint_tex5,sprint_tex6,sprint_tex7,sprint_tex8};
     static const uint32_t*const pp[SPRINT_N]={sprint_tex0_pal,sprint_tex1_pal,sprint_tex2_pal,sprint_tex3_pal,sprint_tex4_pal,sprint_tex5_pal,sprint_tex6_pal,sprint_tex7_pal,sprint_tex8_pal};
     static const uint32_t trim[SPRINT_N]={RGBA(190,138,40,255),RGBA(23,100,170,255),RGBA(194,31,39,255),RGBA(231,91,23,255),RGBA(26,107,173,255),RGBA(36,74,170,255),RGBA(192,32,28,255),RGBA(238,103,22,255),RGBA(158,14,20,255)};
+    int tyre_tex=gfx_tex_static8(256,128,ct_tyres,ct_tyres_pal);
     for(int i=0;i<SPRINT_N;i++){ int t=gfx_tex_static8(256,256,tp[i],pp[i])+1;
-      for(int d=0;d<2;d++){ CarModel*c=d?&spr_far[i]:&spr[i]; mdl_detail=d?0:1; build_sprint(c,d?RGBA(120,124,132,255):trim[i]); c->skin.tex=t;   /* far cars share one model: plain steel frame */
+      for(int d=0;d<2;d++){ CarModel*c=d?&spr_far[i]:&spr[i]; mdl_detail=d?0:1; build_sprint(c,d?RGBA(120,124,132,255):trim[i]); c->skin.tex=t;
+        build_sprint_tyre(&c->wheel,0,c->wheel_r,0.10f,d,tyre_tex); build_sprint_tyre(&c->wheel_rl,1,c->rl_r,0.17f,d,tyre_tex); build_sprint_tyre(&c->wheel_rr,2,c->rr_r,0.25f,d,tyre_tex);   /* far cars share one model: plain steel frame */
         mesh_trim(&c->body); mesh_trim(&c->skin); mesh_trim(&c->wheel); mesh_trim(&c->wheel_rl); mesh_trim(&c->wheel_rr);
         /* memory is tight: the field shares one set of panels and wheels (and one whole far model); only the livery and frame colour differ */
         if(i){ const CarModel*one=d?&spr_far[0]:&spr[0];
           mesh_free(&c->skin); c->skin=one->skin; c->skin.tex=t; mesh_free(&c->wheel); c->wheel=one->wheel; mesh_free(&c->wheel_rl); c->wheel_rl=one->wheel_rl; mesh_free(&c->wheel_rr); c->wheel_rr=one->wheel_rr;
-          if(d){ mesh_free(&c->body); c->body=one->body; } } } } }
+          if(d){ mesh_free(&c->body); c->body=one->body; } } } }
+    /* Bony's car (the first) gets gold rear wheels; the others already hold copies of the shared set */
+    build_sprint_tyre(&spr[0].wheel_rl,3,spr[0].rl_r,0.17f,0,tyre_tex); build_sprint_tyre(&spr[0].wheel_rr,3,spr[0].rr_r,0.25f,0,tyre_tex); }
   mdl_detail=2;
   memset(wmesh,0,sizeof wmesh);
   { uint32_t dk=RGBA(40,42,48,255),gr=RGBA(120,124,132,255),wd=RGBA(120,78,40,255);
@@ -763,7 +797,7 @@ hst[i]
 #endif
  for(int i=0;i<W_N;i++) mesh_trim(&wmesh[i]); } save_found=load_game(); opts_load(); season_load();
   snap_init(); train_init(); respawn(house_pos()); pl.yaw=3.14159f; cam_yaw=3.14159f;
-  int road_node=0; float road_dist=1.0e9f; for(int n=0;n<N_NODES;n++){ V3 q=tilev(node_pos[n][0]/NODE_SUB,node_pos[n][1]/NODE_SUB); float d=v3len(v3sub(q,pl.p)); if(d<road_dist){road_dist=d;road_node=n;} } int road_next=-1; float road_len=-1; for(int k=0;k<6;k++){ int n=node_link[road_node][k]; if(n<0)continue; V3 q=tilev(node_pos[n][0]/NODE_SUB,node_pos[n][1]/NODE_SUB); float d=v3len(v3sub(q,tilev(node_pos[road_node][0]/NODE_SUB,node_pos[road_node][1]/NODE_SUB))); if(d>road_len){road_len=d;road_next=n;} } V3 car_spawn=tilev(node_pos[road_node][0]/NODE_SUB,node_pos[road_node][1]/NODE_SUB),car_dir=v3(0,0,1); if(road_next>=0){ V3 q=tilev(node_pos[road_next][0]/NODE_SUB,node_pos[road_next][1]/NODE_SUB); car_dir=v3norm(v3sub(q,car_spawn)); } V3 lane_off=v3(-car_dir.z*1.8f,0,car_dir.x*1.8f); car_spawn=v3add(car_spawn,lane_off); if(solid_at(car_spawn.x,car_spawn.z))car_spawn=v3sub(car_spawn,v3mul(lane_off,2)); Car*c=car_new(CK_LOWRIDER,AI_PARKED,car_spawn,atan2f(car_dir.x,car_dir.z),RGBA(122,52,170,255)); if(c)c->mdl=9;
+  int road_node=0; float road_dist=1.0e9f; for(int n=0;n<N_NODES;n++){ V3 q=tilev(node_pos[n][0]/NODE_SUB,node_pos[n][1]/NODE_SUB); float d=v3len(v3sub(q,pl.p)); if(d<road_dist){road_dist=d;road_node=n;} } int road_next=-1; float road_len=-1; for(int k=0;k<6;k++){ int n=node_link[road_node][k]; if(n<0)continue; V3 q=tilev(node_pos[n][0]/NODE_SUB,node_pos[n][1]/NODE_SUB); float d=v3len(v3sub(q,tilev(node_pos[road_node][0]/NODE_SUB,node_pos[road_node][1]/NODE_SUB))); if(d>road_len){road_len=d;road_next=n;} } V3 car_spawn=tilev(node_pos[road_node][0]/NODE_SUB,node_pos[road_node][1]/NODE_SUB),car_dir=v3(0,0,1); if(road_next>=0){ V3 q=tilev(node_pos[road_next][0]/NODE_SUB,node_pos[road_next][1]/NODE_SUB); car_dir=v3norm(v3sub(q,car_spawn)); } V3 lane_off=v3(-car_dir.z*1.8f,0,car_dir.x*1.8f); car_spawn=v3add(car_spawn,lane_off); if(solid_at(car_spawn.x,car_spawn.z))car_spawn=v3sub(car_spawn,v3mul(lane_off,2)); Car*c=car_new(CK_LOWRIDER,AI_PARKED,car_spawn,atan2f(car_dir.x,car_dir.z),RGBA(122,52,170,255)); if(c)c->mdl=MDL_LOW;
   for(int i=0;i<N_PARKED;i++){ Car*pc=car_new(parked_pos[i][0]==2?CK_PICKUP:CK_SEDAN,AI_PARKED,tilev(parked_pos[i][1]+0.5f,parked_pos[i][2]+0.5f),parked_pos[i][3]*6.2831853f/4096,carcol[i%8]); }
 }
 /* ---------- drawing helpers ---------- */

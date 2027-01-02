@@ -328,6 +328,26 @@ void build_car(CarModel*c,int kind,uint32_t col,uint32_t trim){
     }
   }
 }
+static int mesh_exact(Mesh*m,int n,int tex){ memset(m,0,sizeof*m); m->p=malloc(n*sizeof(V3)); m->nm=malloc((size_t)n*4); m->uv=malloc((size_t)n*2*sizeof(float)); if(!m->p||!m->nm||!m->uv){ mesh_free(m); return 0; } m->n=m->cap=n; m->tex=tex+1; return 1; }
+static void set_v(Mesh*m,int i,V3 p,V3 n,float u,float v){ m->p[i]=p; m->nm[i*4]=(int8_t)lrintf(n.x*127); m->nm[i*4+1]=(int8_t)lrintf(n.y*127); m->nm[i*4+2]=(int8_t)lrintf(n.z*127); m->nm[i*4+3]=0; m->uv[i*2]=u/256.0f; m->uv[i*2+1]=v/256.0f; }
+/* wheel axis along x, outer face toward +x. The face is a 64px square at (fu,fv) of the sheet, the tread a strip from
+   row tv0 to tv1; th is the sheet's height */
+static void wheel_mesh(Mesh*m,float r,float w,float fu,float fv,float tv0,float tv1,int th,int lod,int tex){
+  int seg=lod?8:14, i=0; if(!mesh_exact(m,seg*12,tex)) return;
+  float cu=fu+32.0f, cv=fv+32.0f, k2=256.0f/th;
+  for(int k=0;k<seg;k++){ float a=6.2831853f*k/seg, b=6.2831853f*(k+1)/seg, ca=cosf(a),sa=sinf(a),cb=cosf(b),sb=sinf(b);
+    V3 A=v3(w,sa*r,ca*r),B=v3(w,sb*r,cb*r),C=v3(-w,sb*r,cb*r),D=v3(-w,sa*r,ca*r),X=v3(1,0,0),na=v3(0,sa,ca),nb=v3(0,sb,cb);
+    set_v(m,i++,v3(w,0,0),X,cu,cv*k2); set_v(m,i++,A,X,cu-ca*31,(cv-sa*31)*k2); set_v(m,i++,B,X,cu-cb*31,(cv-sb*31)*k2);
+    float u0=1+254.0f*k/seg, u1=1+254.0f*(k+1)/seg, va=(tv0+0.7f)*k2, vb=(tv1-0.7f)*k2;
+    set_v(m,i++,A,na,u0,va); set_v(m,i++,B,nb,u1,va); set_v(m,i++,C,nb,u1,vb);
+    set_v(m,i++,A,na,u0,va); set_v(m,i++,C,nb,u1,vb); set_v(m,i++,D,na,u0,vb);
+    V3 Y=v3(-1,0,0); set_v(m,i++,v3(-w,0,0),Y,254,254); set_v(m,i++,D,Y,254,254); set_v(m,i++,C,Y,254,254); } }
+void build_car_wheel(Mesh*m,int face,float r,int lod,int tex){ wheel_mesh(m,r,0.12f,(face%4)*64,(face/4)*64,192+face*6,198+face*6,256,lod,tex); }
+void build_sprint_tyre(Mesh*m,int face,float r,float w,int lod,int tex){ wheel_mesh(m,r,w,face*64,0,64+face*16,80+face*16,128,lod,tex); }
+void build_car_skin(CarModel*c,const CarSkin*s,int tex,int lod){
+  memset(c,0,sizeof*c); const CarVtx*q=s->mesh[lod]; if(!mesh_exact(&c->body,s->n[lod],tex)) return;
+  for(int i=0;i<s->n[lod];i++,q++) set_v(&c->body,i,v3(q->x*0.001f,q->y*0.001f,q->z*0.001f),v3(q->nx/127.0f,q->ny/127.0f,q->nz/127.0f),q->u,q->v);
+  c->wheel_x=s->wheel_x; c->wheel_zf=s->wheel_zf; c->wheel_zr=s->wheel_zr; c->wheel_r=s->wheel_r; c->len=s->len; c->wid=s->wid; }
 void draw_car(const CarModel*c,V3 pos,float yaw,float roll,float pitch,float spin,float steer,float amb,int lights,float glow){
   float T[16],R[16],Rr[16],Rp[16],M0[16],M[16]; mat_trans(T,pos.x,pos.y,pos.z); mat_roty(R,yaw); mat_rotz(Rr,roll); mat_rotx(Rp,pitch);
   mat_mul(M0,T,R); mat_mul(M0,M0,Rp); mat_mul(M0,M0,Rr);

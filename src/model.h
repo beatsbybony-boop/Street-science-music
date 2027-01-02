@@ -35,5 +35,10 @@ extern int hum_style;
 typedef struct { Mesh body, wheel; float wheel_x, wheel_zf, wheel_zr, wheel_r, len, wid;
   Mesh skin, wheel_rl, wheel_rr; float rl_r, rr_r; /* sprint cars: UV-mapped panels and bigger rear tyres */ } CarModel;
 void build_car(CarModel*c,int kind,uint32_t color,uint32_t trim);
+/* textured street cars (src/car_tex.c): the body from its sheet, and wheels painted from the wheel sheet */
+#include "car_tex.h"
+void build_car_skin(CarModel*c,const CarSkin*s,int tex,int lod);
+void build_car_wheel(Mesh*m,int face,float r,int lod,int tex);
+void build_sprint_tyre(Mesh*m,int face,float r,float half_w,int lod,int tex);
 void draw_car(const CarModel*c,V3 pos,float yaw,float roll,float pitch,float wheelspin,float steer,float amb,int lights,float glow);
 #endif
